@@ -640,6 +640,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get llmEmptyReply => 'The provider returned an empty reply.';
 
   @override
+  String get llmInterrupted =>
+      'The reply was interrupted. Retry to get a complete answer.';
+
+  @override
   String llmProviderDetail(String detail) {
     return 'Provider reply: $detail';
   }

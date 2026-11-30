@@ -116,16 +116,28 @@ class _ChatScreenState extends State<ChatScreen> {
     if (trimmed.isEmpty || _viewModel.streaming || _viewModel.session == null) {
       return;
     }
-    _input.clear();
-    _viewModel.send(trimmed).then((_) {
-      if (mounted && _viewModel.persistenceError != null) {
-        showDevmateNotice(
-          context,
-          context.l10n.chatHistorySaveError,
-          kind: DevmateNoticeKind.error,
-        );
-      }
-    });
+    final originalInput = _input.text;
+    _viewModel
+        .send(
+          trimmed,
+          onAccepted: () {
+            if (!mounted) return;
+            if (_input.text == originalInput) {
+              _input.clear();
+            } else if (_input.text.startsWith(originalInput)) {
+              _input.text = _input.text.substring(originalInput.length);
+            }
+          },
+        )
+        .then((_) {
+          if (mounted && _viewModel.persistenceError != null) {
+            showDevmateNotice(
+              context,
+              context.l10n.chatHistorySaveError,
+              kind: DevmateNoticeKind.error,
+            );
+          }
+        });
   }
 
   KeyEventResult _inputKeyHandler(FocusNode node, KeyEvent event) {
@@ -402,9 +414,13 @@ class _ChatScreenState extends State<ChatScreen> {
     ],
   );
 
-  String _messageText(LlmChatMessage message) => message.failed
-      ? context.llmErrorText(message.errorKind ?? LlmErrorKind.connection)
-      : message.text;
+  String _messageText(LlmChatMessage message) {
+    if (!message.failed) return message.text;
+    final error = context.llmErrorText(
+      message.errorKind ?? LlmErrorKind.connection,
+    );
+    return message.text.isEmpty ? error : '${message.text}\n\n$error';
+  }
 
   Future<void> _shareMessage(LlmChatMessage message) async {
     final text = _messageText(message);

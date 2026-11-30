@@ -1232,6 +1232,12 @@ abstract class AppLocalizations {
   /// **'Провайдер вернул пустой ответ.'**
   String get llmEmptyReply;
 
+  /// No description provided for @llmInterrupted.
+  ///
+  /// In ru, this message translates to:
+  /// **'Ответ прервался. Повторите запрос, чтобы получить полный ответ.'**
+  String get llmInterrupted;
+
   /// No description provided for @llmProviderDetail.
   ///
   /// In ru, this message translates to:

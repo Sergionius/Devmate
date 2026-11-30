@@ -18,6 +18,7 @@ extension LlmErrorText on BuildContext {
     LlmErrorKind.connection => l10n.llmConnectionError,
     LlmErrorKind.emptyTestResponse => l10n.llmTestEmptyResponse,
     LlmErrorKind.emptyReply => l10n.llmEmptyReply,
+    LlmErrorKind.interrupted => l10n.llmInterrupted,
   };
 }
 

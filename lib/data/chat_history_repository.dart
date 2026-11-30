@@ -154,44 +154,80 @@ class ChatHistoryRepository {
 
   Future<void> saveMessages(String id, List<LlmChatMessage> messages) async {
     final db = await database;
-    await db.transaction((transaction) async {
-      final existing = await _chats.record(id).get(transaction);
-      if (existing == null) {
-        throw StateError('This conversation was deleted or does not exist');
-      }
+    await db.transaction(
+      (transaction) => _writeMessages(transaction, id, messages),
+    );
+  }
+
+  /// Only replace an interrupted placeholder if no newer turn has been saved.
+  Future<bool> saveInterruptedIfPending(
+    String id,
+    List<LlmChatMessage> messages,
+  ) async {
+    if (messages.isEmpty) return false;
+    final db = await database;
+    return db.transaction((transaction) async {
       final previous = await _messages.find(
         transaction,
         finder: Finder(filter: Filter.equals('chatId', id)),
       );
-      for (final record in previous) {
-        final index = record.value['index'];
-        if (index is! int || index >= messages.length) {
-          await _messages.record(record.key).delete(transaction);
-        }
-      }
-      for (var index = 0; index < messages.length; index++) {
-        await _messages.record('$id:$index').put(transaction, {
-          'chatId': id,
-          'index': index,
-          ...messageToJson(messages[index]),
-        });
-      }
-      final original = SavedChat.parse(existing);
-      final first = messages
-          .where((message) => message.role == LlmRole.user)
+      if (previous.length != messages.length) return false;
+      final last = previous
+          .where((record) => record.key == '$id:${messages.length - 1}')
           .firstOrNull;
-      final title = first == null
-          ? original.title
-          : first.text.trim().replaceAll(RegExp(r'\s+'), ' ');
-      final updated = SavedChat(
-        id: id,
-        title: title.runes.length > 60
-            ? '${String.fromCharCodes(title.runes.take(60))}…'
-            : title,
-        updatedAt: DateTime.now(),
-      );
-      await _chats.record(id).put(transaction, updated.toJson());
+      if (last == null ||
+          last.value['role'] != 'assistant' ||
+          last.value['failed'] != true ||
+          last.value['errorKind'] != LlmErrorKind.interrupted.name ||
+          last.value['text'] != '') {
+        return false;
+      }
+      await _writeMessages(transaction, id, messages);
+      return true;
     });
+  }
+
+  Future<void> _writeMessages(
+    Transaction transaction,
+    String id,
+    List<LlmChatMessage> messages,
+  ) async {
+    final existing = await _chats.record(id).get(transaction);
+    if (existing == null) {
+      throw StateError('This conversation was deleted or does not exist');
+    }
+    final previous = await _messages.find(
+      transaction,
+      finder: Finder(filter: Filter.equals('chatId', id)),
+    );
+    for (final record in previous) {
+      final index = record.value['index'];
+      if (index is! int || index >= messages.length) {
+        await _messages.record(record.key).delete(transaction);
+      }
+    }
+    for (var index = 0; index < messages.length; index++) {
+      await _messages.record('$id:$index').put(transaction, {
+        'chatId': id,
+        'index': index,
+        ...messageToJson(messages[index]),
+      });
+    }
+    final original = SavedChat.parse(existing);
+    final first = messages
+        .where((message) => message.role == LlmRole.user)
+        .firstOrNull;
+    final title = first == null
+        ? original.title
+        : first.text.trim().replaceAll(RegExp(r'\s+'), ' ');
+    final updated = SavedChat(
+      id: id,
+      title: title.runes.length > 60
+          ? '${String.fromCharCodes(title.runes.take(60))}…'
+          : title,
+      updatedAt: DateTime.now(),
+    );
+    await _chats.record(id).put(transaction, updated.toJson());
   }
 
   Future<void> delete(String id) async {

@@ -60,6 +60,8 @@ class ChatViewModel extends ChangeNotifier {
   Object? _settingsError;
   bool historyLoadFailed = false;
   bool _streaming = false;
+  bool _replyInFlight = false;
+  bool _streamInterrupted = false;
   bool _draftSaving = false;
   TopicDraft? _draft;
   AnswerUpdate? _answerUpdate;
@@ -199,36 +201,77 @@ class ChatViewModel extends ChangeNotifier {
     if (prompt != null) await send(prompt, retry: true);
   }
 
-  Future<void> send(String text, {bool retry = false}) async {
+  Future<void> send(
+    String text, {
+    bool retry = false,
+    VoidCallback? onAccepted,
+  }) async {
     text = text.trim();
     final session = _session;
     if (text.isEmpty || _streaming || session == null) return;
     _streaming = true;
     _notify();
+
+    if (!retry && historyRepository != null && chatId != null) {
+      final pending = [
+        ...session.history,
+        LlmChatMessage(LlmRole.user, text),
+        LlmChatMessage(LlmRole.assistant, '')
+          ..failed = true
+          ..errorKind = LlmErrorKind.interrupted,
+      ];
+      try {
+        await historyRepository!.saveMessages(chatId!, pending);
+        persistenceError = null;
+        _savedMessages = pending;
+      } catch (error) {
+        persistenceError = error;
+        _streaming = false;
+        debugPrint('ChatViewModel: failed to save history: $error');
+        _notify();
+        return;
+      }
+    }
+
+    if (_disposed) {
+      _streaming = false;
+      return;
+    }
+    onAccepted?.call();
+    _replyInFlight = true;
     try {
       await for (final _ in session.sendMessageStream(text, retry: retry)) {}
     } catch (error) {
       debugPrint('ChatViewModel: response stream failed: $error');
     } finally {
-      _streaming = false;
+      _replyInFlight = false;
       _parseReplyActions();
       _notify();
     }
 
     if (historyRepository != null && chatId != null) {
-      if (_disposed &&
+      if (_streamInterrupted &&
           session.history.isNotEmpty &&
           session.history.last.role == LlmRole.assistant &&
-          session.history.last.text.isEmpty &&
           !session.history.last.failed) {
         session.history.last
           ..failed = true
-          ..errorKind = LlmErrorKind.emptyReply;
+          ..errorKind = LlmErrorKind.interrupted;
       }
       try {
-        await historyRepository!.saveMessages(chatId!, session.history);
-        persistenceError = null;
-        _savedMessages = session.history;
+        var saved = true;
+        if (_streamInterrupted) {
+          saved = await historyRepository!.saveInterruptedIfPending(
+            chatId!,
+            session.history,
+          );
+        } else {
+          await historyRepository!.saveMessages(chatId!, session.history);
+        }
+        if (saved) {
+          persistenceError = null;
+          _savedMessages = session.history;
+        }
       } catch (error) {
         persistenceError = error;
         debugPrint('ChatViewModel: failed to save history: $error');
@@ -236,6 +279,8 @@ class ChatViewModel extends ChangeNotifier {
       }
     }
 
+    _streaming = false;
+    _notify();
     if (_reloadPending) {
       _reloadPending = false;
       await reloadSettings();
@@ -328,6 +373,7 @@ class ChatViewModel extends ChangeNotifier {
 
   @override
   void dispose() {
+    _streamInterrupted = _replyInFlight;
     _detachSession();
     _disposed = true;
     super.dispose();

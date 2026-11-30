@@ -60,6 +60,7 @@ enum LlmErrorKind {
   connection,
   emptyTestResponse,
   emptyReply,
+  interrupted,
 }
 
 const List<String> _quotaMarkers = [

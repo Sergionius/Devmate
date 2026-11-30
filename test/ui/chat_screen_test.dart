@@ -379,6 +379,49 @@ void main() {
     );
   }
 
+  testWidgets('failed general-chat save keeps the typed message', (
+    tester,
+  ) async {
+    final history = _FailingChatHistoryRepository();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: devmateTheme(),
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: ChatScreen(
+          title: 'AI',
+          systemPrompt: 'sys',
+          intro: 'Intro',
+          settingsRepository: repoWith(configuredStorage),
+          historyRepository: history,
+          chatId: 'chat',
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byType(TextField), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Keep this question');
+    await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      'Keep this question',
+    );
+    expect(find.text('Could not save this conversation'), findsOneWidget);
+  });
+
   testWidgets('model JSON reply renders as a readable list', (tester) async {
     const reply =
         '{"questions":[{"prompt":"What is a commit?",'
@@ -543,6 +586,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Retry'), findsOneWidget);
     expect(session.history, hasLength(2));
+    await tester.longPress(
+      find.textContaining('Partial answer', findRichText: true).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Copy'));
+    await tester.pumpAndSettle();
+    expect(copied, contains('Partial answer'));
+    expect(copied, contains('The reply was interrupted'));
     await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
     expect(session.history, hasLength(2));
@@ -623,8 +674,9 @@ class _FailingSession extends ChangeNotifier implements ChatSession {
     notifyListeners();
     attempts++;
     if (attempts == 1) {
+      answer.text = 'Partial answer';
       answer.failed = true;
-      answer.errorKind = LlmErrorKind.connection;
+      answer.errorKind = LlmErrorKind.interrupted;
     } else {
       answer.text = 'Recovered';
     }
@@ -658,6 +710,20 @@ class _SlowStartSession extends ChangeNotifier implements ChatSession {
     _history.last.text += 'answer';
     notifyListeners();
     yield 'answer';
+  }
+}
+
+class _FailingChatHistoryRepository extends ChatHistoryRepository {
+  @override
+  Future<SavedChat?> get(String id) async =>
+      SavedChat(id: id, title: '', updatedAt: DateTime.now());
+
+  @override
+  Future<List<LlmChatMessage>> loadMessages(String id) async => [];
+
+  @override
+  Future<void> saveMessages(String id, List<LlmChatMessage> messages) async {
+    throw StateError('Storage unavailable');
   }
 }
 

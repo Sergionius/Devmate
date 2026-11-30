@@ -53,6 +53,36 @@ void main() {
   });
 
   test(
+    'late interrupted replies never overwrite newer conversation data',
+    () async {
+      final history = repository();
+      final chat = await history.create();
+      final pending = [
+        LlmChatMessage(LlmRole.user, 'Question'),
+        LlmChatMessage(LlmRole.assistant, '', failed: true)
+          ..errorKind = LlmErrorKind.interrupted,
+      ];
+      final partial = [
+        pending.first,
+        LlmChatMessage(LlmRole.assistant, 'Partial', failed: true)
+          ..errorKind = LlmErrorKind.interrupted,
+      ];
+      await history.saveMessages(chat.id, pending);
+      expect(await history.saveInterruptedIfPending(chat.id, partial), isTrue);
+      expect((await history.loadMessages(chat.id)).last.text, 'Partial');
+      expect(await history.saveInterruptedIfPending(chat.id, partial), isFalse);
+
+      await history.saveMessages(chat.id, pending);
+      await history.saveMessages(chat.id, [
+        ...pending,
+        ...transcript('New question'),
+      ]);
+      expect(await history.saveInterruptedIfPending(chat.id, partial), isFalse);
+      expect(await history.loadMessages(chat.id), hasLength(4));
+    },
+  );
+
+  test(
     'export, merge idempotently, resolve collisions, replace, preserve empty',
     () async {
       final source = repository();

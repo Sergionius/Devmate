@@ -646,6 +646,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get llmEmptyReply => 'Провайдер вернул пустой ответ.';
 
   @override
+  String get llmInterrupted =>
+      'Ответ прервался. Повторите запрос, чтобы получить полный ответ.';
+
+  @override
   String llmProviderDetail(String detail) {
     return 'Ответ провайдера: $detail';
   }

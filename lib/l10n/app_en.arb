@@ -230,6 +230,7 @@
   "llmConnectionError": "Could not connect to the provider. Check settings and internet.",
   "llmTestEmptyResponse": "The provider replied with an empty message.",
   "llmEmptyReply": "The provider returned an empty reply.",
+  "llmInterrupted": "The reply was interrupted. Retry to get a complete answer.",
   "llmProviderDetail": "Provider reply: {detail}",
   "@llmProviderDetail": {
     "placeholders": {

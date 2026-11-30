@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:devmate/data/chat_history_repository.dart';
 import 'package:devmate/data/llm_chat_provider.dart';
@@ -154,6 +156,108 @@ Future<LlmSettingsRepository> _configuredRepo() async {
   return repo;
 }
 
+class _FailingChatHistoryRepository extends ChatHistoryRepository {
+  _FailingChatHistoryRepository()
+    : super(
+        openDatabase: () =>
+            databaseFactoryMemory.openDatabase('failing-chat-history'),
+      );
+
+  @override
+  Future<void> saveMessages(String id, List<LlmChatMessage> messages) async {
+    throw StateError('Storage unavailable');
+  }
+}
+
+class _DelayedFinalSaveRepository extends ChatHistoryRepository {
+  _DelayedFinalSaveRepository(String databaseName)
+    : super(
+        openDatabase: () => databaseFactoryMemory.openDatabase(databaseName),
+      );
+
+  final started = Completer<void>();
+  final release = Completer<void>();
+  int writes = 0;
+
+  @override
+  Future<void> saveMessages(String id, List<LlmChatMessage> messages) async {
+    writes++;
+    if (writes == 2) {
+      started.complete();
+      await release.future;
+    }
+    await super.saveMessages(id, messages);
+  }
+}
+
+class _DelayedInterruptedSaveRepository extends ChatHistoryRepository {
+  _DelayedInterruptedSaveRepository()
+    : super(
+        openDatabase: () =>
+            databaseFactoryMemory.openDatabase('race-final-save'),
+      );
+
+  final started = Completer<void>();
+  final release = Completer<void>();
+
+  @override
+  Future<bool> saveInterruptedIfPending(
+    String id,
+    List<LlmChatMessage> messages,
+  ) async {
+    started.complete();
+    await release.future;
+    return super.saveInterruptedIfPending(id, messages);
+  }
+}
+
+Future<HttpServer> _pausedServer(
+  Completer<void> started,
+  Completer<void> release, {
+  String? firstChunk,
+}) async {
+  final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+  server.listen((request) async {
+    try {
+      await utf8.decoder.bind(request).join();
+      request.response.headers.contentType = ContentType(
+        'text',
+        'event-stream',
+        charset: 'utf8',
+      );
+      request.response.bufferOutput = false;
+      if (firstChunk != null) {
+        for (var i = 0; i < 12; i++) {
+          request.response.write(
+            'data: ${jsonEncode({
+              'id': 'chatcmpl-test',
+              'object': 'chat.completion.chunk',
+              'created': 1700000000,
+              'model': 'test-model',
+              'choices': [
+                {
+                  'index': 0,
+                  'delta': {'content': firstChunk},
+                  'finish_reason': null,
+                },
+              ],
+            })}\n\n',
+          );
+          await request.response.flush();
+          await Future<void>.delayed(const Duration(milliseconds: 30));
+        }
+      }
+      await request.response.flush();
+      if (!started.isCompleted) started.complete();
+      await release.future;
+      await request.response.close();
+    } catch (_) {
+      if (!started.isCompleted) started.complete();
+    }
+  });
+  return server;
+}
+
 const _draftJson =
     '{"title":"Docker","description":"Basics","questions":'
     '[{"prompt":"What is an image?","answer":"A filesystem template"}]}';
@@ -194,6 +298,237 @@ void main() {
     expect(missing.settingsPhase, ChatSettingsPhase.error);
     expect(missing.historyLoadFailed, isTrue);
     missing.dispose();
+  });
+
+  test(
+    'free chat persists an interrupted reply before the network responds',
+    () async {
+      final oldOverrides = HttpOverrides.current;
+      HttpOverrides.global = null;
+      addTearDown(() => HttpOverrides.global = oldOverrides);
+      final started = Completer<void>();
+      final release = Completer<void>();
+      final server = await _pausedServer(started, release);
+      addTearDown(() => server.close(force: true));
+      final settings = _settingsRepo();
+      await settings.save(
+        LlmSettings(
+          baseUrl: 'http://127.0.0.1:${server.port}/v1',
+          model: 'test-model',
+          apiKey: 'k',
+        ),
+      );
+      final history = ChatHistoryRepository(
+        openDatabase: () =>
+            databaseFactoryMemory.openDatabase('pending-history'),
+      );
+      final chat = await history.create();
+      final model = ChatViewModel(
+        settingsRepository: settings,
+        historyRepository: history,
+        chatId: chat.id,
+      );
+      await model.loadSettings();
+      model.ensureSession();
+
+      var accepted = false;
+      final sending = model.send('Question', onAccepted: () => accepted = true);
+      await started.future.timeout(const Duration(seconds: 3));
+      expect(accepted, isTrue);
+      final pending = await history.loadMessages(chat.id);
+      expect(pending.map((m) => m.text), ['Question', '']);
+      expect(pending.last.failed, isTrue);
+      expect(pending.last.errorKind, LlmErrorKind.interrupted);
+
+      final restored = ChatViewModel(
+        settingsRepository: settings,
+        historyRepository: history,
+        chatId: chat.id,
+      );
+      await restored.loadSettings();
+      restored.ensureSession();
+      expect(restored.retryPrompt, 'Question');
+
+      model.dispose();
+      release.complete();
+      await sending.timeout(const Duration(seconds: 3));
+      final interrupted = await history.loadMessages(chat.id);
+      expect(interrupted, hasLength(2));
+      expect(interrupted.last.errorKind, LlmErrorKind.interrupted);
+
+      await restored.retry().timeout(const Duration(seconds: 3));
+      expect(restored.messages, hasLength(2));
+      expect(restored.messages.first.text, 'Question');
+      restored.dispose();
+    },
+  );
+
+  test('leaving during a partial reply saves it as interrupted', () async {
+    final oldOverrides = HttpOverrides.current;
+    HttpOverrides.global = null;
+    addTearDown(() => HttpOverrides.global = oldOverrides);
+    final started = Completer<void>();
+    final release = Completer<void>();
+    final server = await _pausedServer(started, release, firstChunk: 'Partial');
+    addTearDown(() => server.close(force: true));
+    final settings = _settingsRepo();
+    await settings.save(
+      LlmSettings(
+        baseUrl: 'http://127.0.0.1:${server.port}/v1',
+        model: 'test-model',
+        apiKey: 'k',
+      ),
+    );
+    final history = ChatHistoryRepository(
+      openDatabase: () => databaseFactoryMemory.openDatabase('partial-history'),
+    );
+    final chat = await history.create();
+    final model = ChatViewModel(
+      settingsRepository: settings,
+      historyRepository: history,
+      chatId: chat.id,
+    );
+    await model.loadSettings();
+    model.ensureSession();
+    final received = Completer<void>();
+    model.session!.addListener(() {
+      if (model.messages.last.text.startsWith('Partial') &&
+          !received.isCompleted) {
+        received.complete();
+      }
+    });
+
+    final sending = model.send('Question');
+    await started.future.timeout(
+      const Duration(seconds: 3),
+      onTimeout: () => throw StateError('Server never received request'),
+    );
+    await received.future.timeout(
+      const Duration(seconds: 3),
+      onTimeout: () => throw StateError(
+        'Reply chunk was not observed: ${model.messages.map((m) => '${m.role}: ${m.text} (${m.errorKind})').toList()}',
+      ),
+    );
+    model.dispose();
+    release.complete();
+    await sending.timeout(const Duration(seconds: 3));
+    final saved = await history.loadMessages(chat.id);
+    expect(saved, hasLength(2));
+    expect(saved.last.text, startsWith('Partial'));
+    expect(saved.last.failed, isTrue);
+    expect(saved.last.errorKind, LlmErrorKind.interrupted);
+  });
+
+  test(
+    'a new send is rejected while the previous reply is persisted',
+    () async {
+      final oldOverrides = HttpOverrides.current;
+      HttpOverrides.global = null;
+      addTearDown(() => HttpOverrides.global = oldOverrides);
+      final started = Completer<void>();
+      final release = Completer<void>()..complete();
+      final server = await _pausedServer(started, release);
+      addTearDown(() => server.close(force: true));
+      final settings = _settingsRepo();
+      await settings.save(
+        LlmSettings(
+          baseUrl: 'http://127.0.0.1:${server.port}/v1',
+          model: 'test-model',
+          apiKey: 'k',
+        ),
+      );
+      final history = _DelayedFinalSaveRepository('delayed-final-save');
+      final chat = await history.create();
+      final model = ChatViewModel(
+        settingsRepository: settings,
+        historyRepository: history,
+        chatId: chat.id,
+      );
+      addTearDown(model.dispose);
+      await model.loadSettings();
+      model.ensureSession();
+
+      final sending = model.send('First');
+      await history.started.future.timeout(const Duration(seconds: 3));
+      expect(model.streaming, isTrue);
+      await model.send('Second');
+      expect(history.writes, 2);
+      history.release.complete();
+      await sending.timeout(const Duration(seconds: 3));
+      expect((await history.loadMessages(chat.id)).first.text, 'First');
+      expect(await history.loadMessages(chat.id), hasLength(2));
+    },
+  );
+
+  test('an old disposed chat cannot overwrite a newer retry', () async {
+    final oldOverrides = HttpOverrides.current;
+    HttpOverrides.global = null;
+    addTearDown(() => HttpOverrides.global = oldOverrides);
+    final started = Completer<void>();
+    final release = Completer<void>();
+    final server = await _pausedServer(started, release, firstChunk: 'Partial');
+    addTearDown(() => server.close(force: true));
+    final settings = _settingsRepo();
+    await settings.save(
+      LlmSettings(
+        baseUrl: 'http://127.0.0.1:${server.port}/v1',
+        model: 'test-model',
+        apiKey: 'k',
+      ),
+    );
+    final history = _DelayedInterruptedSaveRepository();
+    final chat = await history.create();
+    final first = ChatViewModel(
+      settingsRepository: settings,
+      historyRepository: history,
+      chatId: chat.id,
+    );
+    await first.loadSettings();
+    first.ensureSession();
+    final sending = first.send('Question');
+    await started.future.timeout(const Duration(seconds: 3));
+    first.dispose();
+    release.complete();
+    await history.started.future.timeout(const Duration(seconds: 3));
+
+    final reopened = ChatViewModel(
+      settingsRepository: settings,
+      historyRepository: history,
+      chatId: chat.id,
+    );
+    await reopened.loadSettings();
+    reopened.ensureSession();
+    expect(reopened.retryPrompt, 'Question');
+    await reopened.retry().timeout(const Duration(seconds: 3));
+    final current = await history.loadMessages(chat.id);
+    expect(current.last.failed, isFalse);
+
+    history.release.complete();
+    await sending.timeout(const Duration(seconds: 3));
+    final afterOldSave = await history.loadMessages(chat.id);
+    expect(afterOldSave.last.text, current.last.text);
+    expect(afterOldSave.last.failed, current.last.failed);
+    reopened.dispose();
+  });
+
+  test('failed pre-save does not send or accept the input', () async {
+    final history = _FailingChatHistoryRepository();
+    final chat = await history.create();
+    final model = ChatViewModel(
+      settingsRepository: await _configuredRepo(),
+      historyRepository: history,
+      chatId: chat.id,
+    );
+    addTearDown(model.dispose);
+    await model.loadSettings();
+    model.ensureSession();
+    var accepted = false;
+
+    await model.send('Still editable', onAccepted: () => accepted = true);
+    expect(accepted, isFalse);
+    expect(model.messages, isEmpty);
+    expect(model.streaming, isFalse);
+    expect(model.persistenceError, isA<StateError>());
   });
 
   test('send consumes the stream to the end and fills the history', () async {
