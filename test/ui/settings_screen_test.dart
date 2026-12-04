@@ -402,6 +402,130 @@ void main() {
     });
   });
 
+  testWidgets('macOS choices open compact anchored menus and persist', (
+    tester,
+  ) async {
+    await withPlatform(tester, TargetPlatform.macOS, () async {
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.withData({});
+      final preferences = AppPreferencesRepository();
+      final locale = ValueNotifier<Locale?>(null);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: devmateTheme(),
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: SettingsScreen(appLocale: locale, appPreferences: preferences),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(DropdownButtonFormField<AppLanguage>), findsNothing);
+      expect(find.byType(DevmateChoiceField<AppLanguage>), findsOneWidget);
+      final languageField = find.widgetWithText(OutlinedButton, 'App language');
+      final arrow = find.descendant(
+        of: languageField,
+        matching: find.byIcon(Icons.arrow_drop_down_rounded),
+      );
+      final fieldRight = tester.getTopRight(languageField).dx;
+      expect(fieldRight - tester.getTopRight(arrow).dx, lessThanOrEqualTo(24));
+      await tester.tap(languageField);
+      await tester.pumpAndSettle();
+      final menu = find.byType(MenuItemButton);
+      expect(menu, findsNWidgets(3));
+      expect(tester.getSize(menu.first).width, lessThanOrEqualTo(280));
+      expect(
+        (fieldRight - tester.getTopRight(menu.first).dx).abs(),
+        lessThan(24),
+      );
+      await tester.tap(find.text('English').last);
+      await tester.pumpAndSettle();
+      expect(locale.value, const Locale('en'));
+      expect(await preferences.loadLanguage(), AppLanguage.english);
+    });
+  });
+
+  testWidgets('macOS provider menu applies the selected preset', (
+    tester,
+  ) async {
+    await withPlatform(tester, TargetPlatform.macOS, () async {
+      final repo = LlmSettingsRepository(storage: MemorySecureStorage());
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: devmateTheme(),
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: AiSettingsScreen(settingsRepository: repo),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(DropdownButtonFormField<LlmPreset>), findsNothing);
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Provider'));
+      await tester.pumpAndSettle();
+      expect(find.byType(MenuItemButton), findsNWidgets(llmPresets.length));
+      await tester.tap(find.text('OpenAI').last);
+      await tester.pumpAndSettle();
+      final baseUrl = tester.widget<TextField>(find.byType(TextField).first);
+      expect(baseUrl.controller!.text, 'https://api.openai.com/v1');
+    });
+  });
+
+  testWidgets('macOS theme and search provider use the shared menus', (
+    tester,
+  ) async {
+    await withPlatform(tester, TargetPlatform.macOS, () async {
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.withData({});
+      final preferences = AppPreferencesRepository();
+      final mode = ValueNotifier<ThemeMode>(ThemeMode.dark);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: devmateTheme(),
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: SettingsScreen(themeMode: mode, appPreferences: preferences),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Appearance'));
+      await tester.pumpAndSettle();
+      expect(find.byType(MenuItemButton), findsNWidgets(3));
+      await tester.tap(find.text('Light').last);
+      await tester.pumpAndSettle();
+      expect(mode.value, ThemeMode.light);
+      expect(await preferences.loadTheme(), AppThemePreference.light);
+
+      final repo = LlmSettingsRepository(storage: MemorySecureStorage());
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: devmateTheme(),
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: AiSettingsScreen(settingsRepository: repo),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final search = find.widgetWithText(OutlinedButton, 'Search provider');
+      await tester.scrollUntilVisible(
+        search,
+        120,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(search);
+      await tester.pumpAndSettle();
+      expect(find.byType(MenuItemButton), findsNWidgets(3));
+      await tester.tap(find.text('Brave Search').last);
+      await tester.pumpAndSettle();
+      expect(
+        find.widgetWithText(OutlinedButton, 'Brave Search'),
+        findsOneWidget,
+      );
+    });
+  });
+
   testWidgets('theme dropdown on Android applies and persists', (tester) async {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.withData({});

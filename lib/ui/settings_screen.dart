@@ -1,4 +1,3 @@
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -153,91 +152,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
-  Future<void> _chooseLanguage() async {
-    final selected = await showCupertinoModalPopup<AppLanguage>(
-      context: context,
-      builder: (sheetContext) => CupertinoTheme(
-        data: CupertinoThemeData(
-          brightness: Theme.of(sheetContext).brightness,
-          primaryColor: context.colors.accent,
-          scaffoldBackgroundColor: context.colors.canvas,
-          barBackgroundColor: context.colors.surfaceRaised,
-        ),
-        child: CupertinoActionSheet(
-          title: Text(context.l10n.settingsLanguage),
-          actions: [
-            for (final language in AppLanguage.values)
-              CupertinoActionSheetAction(
-                onPressed: () => Navigator.pop(sheetContext, language),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(switch (language) {
-                      AppLanguage.system => context.l10n.settingsLanguageSystem,
-                      AppLanguage.russian => 'Russian',
-                      AppLanguage.english => 'English',
-                    }),
-                    if (language == _language) ...[
-                      const SizedBox(width: 8),
-                      const Icon(CupertinoIcons.check_mark, size: 18),
-                    ],
-                  ],
-                ),
-              ),
-          ],
-          cancelButton: CupertinoActionSheetAction(
-            onPressed: () => Navigator.pop(sheetContext),
-            child: Text(context.l10n.cancelAction),
-          ),
-        ),
-      ),
-    );
-    if (selected != null && mounted) await _changeLanguage(selected);
-  }
-
   String _themeLabel(AppThemePreference theme) => switch (theme) {
     AppThemePreference.dark => context.l10n.settingsThemeDark,
     AppThemePreference.light => context.l10n.settingsThemeLight,
     AppThemePreference.system => context.l10n.settingsThemeSystem,
   };
-
-  Future<void> _chooseTheme() async {
-    final selected = await showCupertinoModalPopup<AppThemePreference>(
-      context: context,
-      builder: (sheetContext) => CupertinoTheme(
-        data: CupertinoThemeData(
-          brightness: Theme.of(sheetContext).brightness,
-          primaryColor: context.colors.accent,
-          scaffoldBackgroundColor: context.colors.canvas,
-          barBackgroundColor: context.colors.surfaceRaised,
-        ),
-        child: CupertinoActionSheet(
-          title: Text(context.l10n.settingsTheme),
-          actions: [
-            for (final theme in AppThemePreference.values)
-              CupertinoActionSheetAction(
-                onPressed: () => Navigator.pop(sheetContext, theme),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Flexible(child: Text(_themeLabel(theme))),
-                    if (theme == _theme) ...[
-                      const SizedBox(width: 8),
-                      const Icon(CupertinoIcons.check_mark, size: 18),
-                    ],
-                  ],
-                ),
-              ),
-          ],
-          cancelButton: CupertinoActionSheetAction(
-            onPressed: () => Navigator.pop(sheetContext),
-            child: Text(context.l10n.cancelAction),
-          ),
-        ),
-      ),
-    );
-    if (selected != null && mounted) await _changeTheme(selected);
-  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -248,77 +167,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(24, 18, 24, 40),
           children: [
-            if (!kIsWeb && Theme.of(context).platform == TargetPlatform.iOS)
-              OutlinedButton(
-                onPressed: _chooseLanguage,
-                child: Row(
-                  children: [
-                    Expanded(child: Text(context.l10n.settingsLanguage)),
-                    Text(switch (_language) {
-                      AppLanguage.system => context.l10n.settingsLanguageSystem,
-                      AppLanguage.russian => 'Russian',
-                      AppLanguage.english => 'English',
-                    }),
-                    const SizedBox(width: 8),
-                    const Icon(CupertinoIcons.chevron_down, size: 16),
-                  ],
-                ),
-              )
-            else
-              DropdownButtonFormField<AppLanguage>(
-                initialValue: _language,
-                items: [
-                  DropdownMenuItem(
-                    value: AppLanguage.system,
-                    child: Text(context.l10n.settingsLanguageSystem),
-                  ),
-                  const DropdownMenuItem(
-                    value: AppLanguage.russian,
-                    child: Text('Russian'),
-                  ),
-                  const DropdownMenuItem(
-                    value: AppLanguage.english,
-                    child: Text('English'),
-                  ),
-                ],
-                onChanged: (language) => _changeLanguage(language!),
-                decoration: InputDecoration(
-                  labelText: context.l10n.settingsLanguage,
-                ),
-              ),
+            DevmateChoiceField<AppLanguage>(
+              label: context.l10n.settingsLanguage,
+              value: _language,
+              options: [
+                (AppLanguage.system, context.l10n.settingsLanguageSystem),
+                (AppLanguage.russian, 'Russian'),
+                (AppLanguage.english, 'English'),
+              ],
+              onChanged: _changeLanguage,
+              cancelLabel: context.l10n.cancelAction,
+              iosOutlined: true,
+            ),
             const SizedBox(height: 8),
             Text(
               context.l10n.settingsLanguageRestartNote,
               style: TextStyle(color: context.colors.muted, height: 1.5),
             ),
             const SizedBox(height: 24),
-            if (!kIsWeb && Theme.of(context).platform == TargetPlatform.iOS)
-              OutlinedButton(
-                onPressed: _chooseTheme,
-                child: Row(
-                  children: [
-                    Expanded(child: Text(context.l10n.settingsTheme)),
-                    Text(_themeLabel(_theme)),
-                    const SizedBox(width: 8),
-                    const Icon(CupertinoIcons.chevron_down, size: 16),
-                  ],
-                ),
-              )
-            else
-              DropdownButtonFormField<AppThemePreference>(
-                initialValue: _theme,
-                items: [
-                  for (final theme in AppThemePreference.values)
-                    DropdownMenuItem(
-                      value: theme,
-                      child: Text(_themeLabel(theme)),
-                    ),
-                ],
-                onChanged: (theme) => _changeTheme(theme!),
-                decoration: InputDecoration(
-                  labelText: context.l10n.settingsTheme,
-                ),
-              ),
+            DevmateChoiceField<AppThemePreference>(
+              label: context.l10n.settingsTheme,
+              value: _theme,
+              options: [
+                for (final theme in AppThemePreference.values)
+                  (theme, _themeLabel(theme)),
+              ],
+              onChanged: _changeTheme,
+              cancelLabel: context.l10n.cancelAction,
+              iosOutlined: true,
+            ),
             const SizedBox(height: 24),
             Card(
               clipBehavior: Clip.antiAlias,

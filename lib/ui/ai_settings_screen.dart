@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -114,44 +113,6 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
     });
   }
 
-  Future<void> _choosePreset() async {
-    final selected = await showCupertinoModalPopup<LlmPreset>(
-      context: context,
-      builder: (sheetContext) => CupertinoTheme(
-        data: CupertinoThemeData(
-          brightness: Theme.of(sheetContext).brightness,
-          primaryColor: context.colors.accent,
-          scaffoldBackgroundColor: context.colors.canvas,
-          barBackgroundColor: context.colors.surfaceRaised,
-        ),
-        child: CupertinoActionSheet(
-          title: Text(context.l10n.providerLabel),
-          actions: [
-            for (final preset in llmPresets)
-              CupertinoActionSheetAction(
-                onPressed: () => Navigator.pop(sheetContext, preset),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Flexible(child: Text(context.presetLabel(preset))),
-                    if (preset == _preset) ...[
-                      const SizedBox(width: 8),
-                      const Icon(CupertinoIcons.check_mark, size: 18),
-                    ],
-                  ],
-                ),
-              ),
-          ],
-          cancelButton: CupertinoActionSheetAction(
-            onPressed: () => Navigator.pop(sheetContext),
-            child: Text(context.l10n.cancelAction),
-          ),
-        ),
-      ),
-    );
-    if (selected != null && mounted) _applyPreset(selected);
-  }
-
   static const _searchProviders = <String, String>{
     'exa': 'Exa',
     'brave': 'Brave Search',
@@ -167,44 +128,6 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
       _searchProvider = provider;
       _searchTestResult = null;
     });
-  }
-
-  Future<void> _chooseSearchProvider() async {
-    final selected = await showCupertinoModalPopup<String>(
-      context: context,
-      builder: (sheetContext) => CupertinoTheme(
-        data: CupertinoThemeData(
-          brightness: Theme.of(sheetContext).brightness,
-          primaryColor: context.colors.accent,
-          scaffoldBackgroundColor: context.colors.canvas,
-          barBackgroundColor: context.colors.surfaceRaised,
-        ),
-        child: CupertinoActionSheet(
-          title: Text(context.l10n.searchProviderLabel),
-          actions: [
-            for (final entry in _searchProviders.entries)
-              CupertinoActionSheetAction(
-                onPressed: () => Navigator.pop(sheetContext, entry.key),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Flexible(child: Text(entry.value)),
-                    if (entry.key == _searchProvider) ...[
-                      const SizedBox(width: 8),
-                      const Icon(CupertinoIcons.check_mark, size: 18),
-                    ],
-                  ],
-                ),
-              ),
-          ],
-          cancelButton: CupertinoActionSheetAction(
-            onPressed: () => Navigator.pop(sheetContext),
-            child: Text(context.l10n.cancelAction),
-          ),
-        ),
-      ),
-    );
-    if (selected != null && mounted) _applySearchProvider(selected);
   }
 
   LlmSettings _collect() => LlmSettings(
@@ -335,33 +258,23 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
                     ),
                   ],
                   const SizedBox(height: 24),
-                  if (!kIsWeb &&
-                      Theme.of(context).platform == TargetPlatform.iOS)
-                    DevmateSelectionField(
-                      label: context.l10n.providerLabel,
-                      value: context.presetLabel(_preset),
-                      onPressed: _choosePreset,
-                    )
-                  else
-                    DropdownButtonFormField<LlmPreset>(
-                      initialValue: _preset,
-                      items: [
-                        for (final preset in llmPresets)
-                          DropdownMenuItem(
-                            value: preset,
-                            child: Text(
-                              kIsWeb && preset.worksInBrowser
-                                  ? '${context.presetLabel(preset)} '
-                                        '${context.l10n.worksInBrowserSuffix}'
-                                  : context.presetLabel(preset),
-                            ),
-                          ),
-                      ],
-                      onChanged: (preset) => _applyPreset(preset!),
-                      decoration: InputDecoration(
-                        labelText: context.l10n.providerLabel,
-                      ),
-                    ),
+                  DevmateChoiceField<LlmPreset>(
+                    label: context.l10n.providerLabel,
+                    value: _preset,
+                    options: [
+                      for (final preset in llmPresets)
+                        (
+                          preset,
+                          kIsWeb && preset.worksInBrowser
+                              ? '${context.presetLabel(preset)} '
+                                    '${context.l10n.worksInBrowserSuffix}'
+                              : context.presetLabel(preset),
+                        ),
+                    ],
+                    selectedLabel: context.presetLabel(_preset),
+                    onChanged: _applyPreset,
+                    cancelLabel: context.l10n.cancelAction,
+                  ),
                   const SizedBox(height: 16),
                   TextField(
                     controller: _baseUrl,
@@ -391,28 +304,16 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  if (!kIsWeb &&
-                      Theme.of(context).platform == TargetPlatform.iOS)
-                    DevmateSelectionField(
-                      label: context.l10n.searchProviderLabel,
-                      value: _searchProviders[_searchProvider]!,
-                      onPressed: _chooseSearchProvider,
-                    )
-                  else
-                    DropdownButtonFormField<String>(
-                      initialValue: _searchProvider,
-                      items: [
-                        for (final entry in _searchProviders.entries)
-                          DropdownMenuItem(
-                            value: entry.key,
-                            child: Text(entry.value),
-                          ),
-                      ],
-                      onChanged: (value) => _applySearchProvider(value!),
-                      decoration: InputDecoration(
-                        labelText: context.l10n.searchProviderLabel,
-                      ),
-                    ),
+                  DevmateChoiceField<String>(
+                    label: context.l10n.searchProviderLabel,
+                    value: _searchProvider,
+                    options: [
+                      for (final entry in _searchProviders.entries)
+                        (entry.key, entry.value),
+                    ],
+                    onChanged: _applySearchProvider,
+                    cancelLabel: context.l10n.cancelAction,
+                  ),
                   const SizedBox(height: 16),
                   TextField(
                     key: ValueKey(_searchProvider),
