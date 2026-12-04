@@ -48,8 +48,14 @@ Distribution signing, an installer, publication, a macOS-specific UI redesign, a
 - Create: `macos/Runner/Assets.xcassets/AppIcon.appiconset/` — macOS icon images and `Contents.json`
 - Modify: `README.md`
 
-- [ ] Extend the existing icon generator to produce the standard macOS icon set from `assets/branding/devmate_source.png`, then apply it to the new app.
-- [ ] Document `flutter run -d macos`, explain that native requests are not subject to browser CORS, and show the existing local-key option using `--dart-define-from-file=config/local.json`. Retain the warning not to distribute builds containing embedded keys.
+- [x] Extend the existing icon generator to produce the standard macOS icon set from `assets/branding/devmate_source.png`, then apply it to the new app.
+- [x] Document `flutter run -d macos`, explain that native requests are not subject to browser CORS, and show the existing local-key option using `--dart-define-from-file=config/local.json`. Retain the warning not to distribute builds containing embedded keys.
+
+#### Task 2 Execution Notes
+
+- `tools/generate_icons.py` now reads `macos/Runner/Assets.xcassets/AppIcon.appiconset/Contents.json` and renders each mac-idiom entry (16–1024 px) from the opaque source artwork, mirroring the iOS section; running the script regenerated all 7 macOS PNGs at the sizes the existing `Contents.json` expects. As with iOS, the full-bleed opaque square artwork is used; no macOS-specific squircle/margin redesign was attempted (out of scope).
+- README changes: platform list and `Getting started` mention macOS (`flutter run -d macos`, SPM, no CocoaPods); the key-storage sentence now lists the macOS Keychain; the local-key example adds the macOS run line; the CORS section states native (iOS/Android/macOS) requests are not subject to browser CORS; the Icons section covers the macOS icon set. The do-not-distribute warning for builds made with `config/local.json` was already present and is retained unchanged.
+- Validation: `flutter analyze` — no issues; `flutter test` — 252 passed, 2 skipped (same as the Task 1 baseline; no Dart code changed); `flutter build macos --debug` — built `devmate.app`, and `xcrun assetutil --info` on the bundle's `Assets.car` shows 21 AppIcon entries, confirming the branded icon set compiled into the app. SPM re-confirmed: no `Podfile`/`*.podspec` under `macos/`, `FlutterGeneratedPluginSwiftPackage` still linked. Dock rendering of the new icon and all Manual checks (launch, Keychain persistence, import/export, live provider requests) were not exercised and remain manual verification.
 
 ## Validation
 Automated checks on a Mac with Flutter and Xcode: `flutter analyze`, `flutter test`, and `flutter build macos`. Inspect the generated macOS project to confirm SPM integration and the absence of a `Podfile`. A successful build does not establish that networking, Keychain access, or file picking works at runtime.

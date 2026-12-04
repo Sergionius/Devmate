@@ -4,7 +4,7 @@
 [![License: PolyForm Noncommercial 1.0.0](https://img.shields.io/badge/License-PolyForm%20Noncommercial%201.0.0-orange)](LICENSE)
 ![Flutter](https://img.shields.io/badge/Flutter-3.50.0-blue)
 
-An offline trainer for technical interview prep. A Flutter app for iOS, Android, and Web.
+An offline trainer for technical interview prep. A Flutter app for iOS, Android, macOS, and Web.
 
 [Open the Telegram Mini App](https://t.me/devmate_interview_bot/devmate)
 
@@ -36,13 +36,14 @@ flutter pub get
 flutter run -d chrome    # Web
 flutter run -d ios       # iOS: requires macOS and Xcode
 flutter run -d android   # Android: requires the SDK and an emulator or device
+flutter run -d macos     # macOS: requires macOS and Xcode (uses SPM, no CocoaPods)
 ```
 
 Checks: `flutter analyze` and `flutter test`. Web build: `flutter build web`.
 
 ## AI chat and keys
 
-On the home screen, open **AI settings**, pick a provider or enter your own OpenAI-compatible **Base URL**, model name, and API key. The "Test connection" button sends a short paid/metered request to the provider. Then open the AI chat from a topic or question screen. Requests go **directly** to the selected provider — Devmate has no server of its own. Settings are stored in `flutter_secure_storage` (iOS Keychain, Android encrypted storage, WebCrypto/LocalStorage in the current browser on web).
+On the home screen, open **AI settings**, pick a provider or enter your own OpenAI-compatible **Base URL**, model name, and API key. The "Test connection" button sends a short paid/metered request to the provider. Then open the AI chat from a topic or question screen. Requests go **directly** to the selected provider — Devmate has no server of its own. Settings are stored in `flutter_secure_storage` (iOS Keychain, macOS Keychain, Android encrypted storage, WebCrypto/LocalStorage in the current browser on web). On native platforms (iOS, Android, macOS) requests are not subject to browser CORS — the CORS limits below are web-only.
 
 For a ready-to-use **local test build**, copy the example and add your own provider credentials:
 
@@ -51,6 +52,7 @@ cp config/local.example.json config/local.json
 # Edit config/local.json, then run on your device:
 flutter run -d ios --dart-define-from-file=config/local.json
 # Or: flutter run -d android --dart-define-from-file=config/local.json
+# Or on your Mac: flutter run -d macos --dart-define-from-file=config/local.json
 # To test release locally: flutter run --release --dart-define-from-file=config/local.json
 ```
 
@@ -76,15 +78,15 @@ A browser can only call APIs that respond with CORS headers. Verified in Novembe
 | DeepSeek | ✅ — re-checked 2026-11-15: preflight and responses carry proper CORS headers (verified via probes; no live-key generation test was run) |
 | Ollama | only with `OLLAMA_ORIGINS=*` |
 
-The GLM Coding Plan subscription works through a separate endpoint, `https://api.z.ai/api/coding/paas/v4`, exposed as the "z.ai GLM Coding (subscription)" preset. Use it in the iOS/Android app: on web the endpoint rejects CORS preflight, so requests never leave the browser (the app shows `ClientException: Failed to fetch`). The regular `https://api.z.ai/api/paas/v4` charges tokens against your balance and returns error 1113 "Insufficient balance" once it runs out; the app surfaces this as a clear balance message.
+The GLM Coding Plan subscription works through a separate endpoint, `https://api.z.ai/api/coding/paas/v4`, exposed as the "z.ai GLM Coding (subscription)" preset. Use it in the iOS/Android/macOS app: on web the endpoint rejects CORS preflight, so requests never leave the browser (the app shows `ClientException: Failed to fetch`). The regular `https://api.z.ai/api/paas/v4` charges tokens against your balance and returns error 1113 "Insufficient balance" once it runs out; the app surfaces this as a clear balance message.
 
-On native iOS and Android, all providers work — the limitation is web-only. To use z.ai endpoints in a browser, you need your own proxy server.
+On native iOS, Android, and macOS, all providers work — the limitation is web-only, because native HTTP requests skip the browser's CORS preflight entirely. To use z.ai endpoints in a browser, you need your own proxy server.
 
 Questions live in `assets/data/questions.json` — the single source of truth. After editing the JSON, run `python3 tools/generate_catalog.py` and it will rebuild `lib/data/question_catalog.dart` (the generated file is not meant to be edited by hand). Models are in `lib/domain/`, progress storage in `lib/data/progress_repository.dart`, state and screens in `lib/ui/`. There is no automatic scoring of free-form answers yet: the user compares their answer against the reference on their own.
 
 ## Icons
 
-The source image is `assets/branding/devmate_source.png`. After changing it, install Pillow (`python3 -m pip install Pillow`) and run `python3 tools/generate_icons.py`: the script regenerates the iOS icon and the Android icons (regular, adaptive, and monochrome), plus the Web icon, favicon, and the monochrome Android notification icon `@drawable/ic_stat_devmate`. Use this asset as the small icon for local notifications. Push notifications are not set up yet; the Android manifest only carries reserved metadata for a possible future integration.
+The source image is `assets/branding/devmate_source.png`. After changing it, install Pillow (`python3 -m pip install Pillow`) and run `python3 tools/generate_icons.py`: the script regenerates the iOS and macOS app icons, the Android icons (regular, adaptive, and monochrome), plus the Web icon, favicon, and the monochrome Android notification icon `@drawable/ic_stat_devmate`. Use this asset as the small icon for local notifications. Push notifications are not set up yet; the Android manifest only carries reserved metadata for a possible future integration.
 
 ## Content provenance
 
