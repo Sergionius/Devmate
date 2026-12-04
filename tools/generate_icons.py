@@ -39,6 +39,14 @@ for entry in contents["images"]:
     scale = int(entry["scale"][0])
     save(IMAGE, f"ios/Runner/Assets.xcassets/AppIcon.appiconset/{entry['filename']}", round(points * scale))
 
+# macOS app icon: the same opaque artwork as iOS, at the standard mac idiom sizes.
+iconset = ROOT / "macos/Runner/Assets.xcassets/AppIcon.appiconset"
+contents = json.loads((iconset / "Contents.json").read_text())
+for entry in contents["images"]:
+    points = float(entry["size"].split("x")[0])
+    scale = int(entry["scale"][0])
+    save(IMAGE, f"macos/Runner/Assets.xcassets/AppIcon.appiconset/{entry['filename']}", round(points * scale))
+
 # Traditional Android launcher images; adaptive foreground remains transparent.
 densities = {"mdpi": 1, "hdpi": 1.5, "xhdpi": 2, "xxhdpi": 3, "xxxhdpi": 4}
 for density, factor in densities.items():
@@ -53,4 +61,4 @@ for size in (192, 512):
     save(IMAGE, f"web/icons/Icon-maskable-{size}.png", size)
 save(IMAGE, "web/favicon.png", 48)
 
-print("Generated iOS, Android launcher/adaptive/notification, and Web icons.")
+print("Generated iOS, macOS, Android launcher/adaptive/notification, and Web icons.")

@@ -111,7 +111,14 @@ LlmPreset? presetById(String id) {
 
 class LlmSettingsRepository {
   LlmSettingsRepository({FlutterSecureStorage? storage})
-    : _storage = storage ?? const FlutterSecureStorage();
+    // On macOS, the Data Protection Keychain requires Keychain Sharing and
+    // provisioning. Use the standard (file-based) Keychain instead so API keys
+    // persist locally without entitlements for keychain-access-groups.
+    : _storage =
+          storage ??
+          const FlutterSecureStorage(
+            mOptions: MacOsOptions(usesDataProtectionKeychain: false),
+          );
 
   static const _baseUrlKey = 'llm.baseUrl';
   static const _modelKey = 'llm.model';

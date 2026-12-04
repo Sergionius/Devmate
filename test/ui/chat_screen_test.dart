@@ -269,43 +269,10 @@ void main() {
     expect(find.text('Open settings'), findsOneWidget);
   });
 
-  testWidgets(
-    'hardware Enter sends the message and closes the keyboard, no newline',
-    (tester) async {
-      final repo = repoWith(configuredStorage);
-      await tester.pumpWidget(
-        MaterialApp(
-          locale: const Locale('en'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: ChatScreen(
-            title: 'AI',
-            systemPrompt: 'sys',
-            intro: 'Intro',
-            settingsRepository: repo,
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      final input = find.byType(TextField);
-      expect(input, findsOneWidget);
-      await tester.enterText(input, 'hello');
-      await tester.pump();
-
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await tester.pump();
-
-      expect(find.text('hello'), findsOneWidget);
-      final editable = tester.widget<EditableText>(find.byType(EditableText));
-      expect(editable.controller.text, isEmpty);
-
-      expect(editable.focusNode.hasFocus, isFalse);
-    },
-  );
-
-  testWidgets('empty input: Enter only closes the keyboard', (tester) async {
-    final repo = repoWith(configuredStorage);
+  testWidgets('Enter keeps the draft; only the send button submits', (
+    tester,
+  ) async {
+    final session = _FakeSession('Reply');
     await tester.pumpWidget(
       MaterialApp(
         locale: const Locale('en'),
@@ -315,23 +282,79 @@ void main() {
           title: 'AI',
           systemPrompt: 'sys',
           intro: 'Intro',
-          settingsRepository: repo,
+          settingsRepository: repoWith(configuredStorage),
+          sessionFactory: (_, _) => session,
         ),
       ),
     );
     await tester.pumpAndSettle();
-
     final input = find.byType(TextField);
-    await tester.enterText(input, '   ');
-    await tester.pump();
+    expect(
+      tester.widget<TextField>(input).textInputAction,
+      TextInputAction.newline,
+    );
+    await tester.enterText(input, 'hello');
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pump();
 
-    expect(find.text('   '), findsOneWidget);
+    final editable = tester.widget<EditableText>(find.byType(EditableText));
+    // Raw keys in widget tests do not insert text. A platform text update
+    // models the newline the real multiline keyboard commits after Enter.
+    expect(editable.controller.text, 'hello');
+    expect(editable.focusNode.hasFocus, isTrue);
+    expect(session.history, isEmpty);
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: 'hello\nworld',
+        selection: TextSelection.collapsed(offset: 11),
+      ),
+    );
+    await tester.pump();
+    expect(editable.controller.text, 'hello\nworld');
+    // Mobile keyboards deliver a newline action after inserting the character.
+    await tester.testTextInput.receiveAction(TextInputAction.newline);
+    await tester.pump();
+    expect(editable.focusNode.hasFocus, isTrue);
+    expect(editable.controller.text, 'hello\nworld');
+    expect(session.history, isEmpty);
+    await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+    await tester.pumpAndSettle();
+    expect(session.history.first.text, 'hello\nworld');
+    expect(editable.controller.text, isEmpty);
+  });
+
+  testWidgets('empty input: Enter does not send or dismiss focus', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: ChatScreen(
+          title: 'AI',
+          systemPrompt: 'sys',
+          intro: 'Intro',
+          settingsRepository: repoWith(configuredStorage),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '   ');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
     final editable = tester.widget<EditableText>(find.byType(EditableText));
     expect(editable.controller.text, '   ');
-
-    expect(editable.focusNode.hasFocus, isFalse);
+    expect(editable.focusNode.hasFocus, isTrue);
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: '   \n',
+        selection: TextSelection.collapsed(offset: 4),
+      ),
+    );
+    await tester.pump();
+    expect(editable.controller.text, '   \n');
+    expect(editable.focusNode.hasFocus, isTrue);
   });
 
   for (final theme in [devmateTheme(), devmateLightTheme()]) {
@@ -446,7 +469,7 @@ void main() {
 
     await tester.enterText(find.byType(TextField), 'add questions');
     await tester.pump();
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('What is a commit?'), findsWidgets);
@@ -478,7 +501,7 @@ void main() {
 
       await tester.enterText(find.byType(TextField), 'hi');
       await tester.pump();
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
       await tester.pump();
 
       expect(find.byType(DevmateDotsLoader), findsOneWidget);

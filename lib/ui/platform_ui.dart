@@ -150,6 +150,162 @@ class DevmateSelectionField extends StatelessWidget {
   );
 }
 
+/// One choice field with platform-appropriate presentation.
+///
+/// iOS uses the existing action sheet, macOS an anchored keyboard-accessible
+/// menu, and Android/web retain the Material form dropdown.
+class DevmateChoiceField<T> extends StatelessWidget {
+  const DevmateChoiceField({
+    super.key,
+    required this.label,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+    required this.cancelLabel,
+    this.iosOutlined = false,
+    this.selectedLabel,
+  });
+
+  final String label;
+  final T value;
+  final List<(T, String)> options;
+  final ValueChanged<T> onChanged;
+  final String cancelLabel;
+  final bool iosOutlined;
+  final String? selectedLabel;
+
+  String get _currentLabel =>
+      selectedLabel ?? options.firstWhere((option) => option.$1 == value).$2;
+
+  Future<void> _showIosChoices(BuildContext context) async {
+    final selected = await showCupertinoModalPopup<T>(
+      context: context,
+      builder: (sheetContext) => CupertinoTheme(
+        data: CupertinoThemeData(
+          brightness: Theme.of(sheetContext).brightness,
+          primaryColor: context.colors.accent,
+          scaffoldBackgroundColor: context.colors.canvas,
+          barBackgroundColor: context.colors.surfaceRaised,
+        ),
+        child: CupertinoActionSheet(
+          title: Text(label),
+          actions: [
+            for (final (option, text) in options)
+              CupertinoActionSheetAction(
+                onPressed: () => Navigator.pop(sheetContext, option),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Flexible(child: Text(text)),
+                    if (option == value) ...[
+                      const SizedBox(width: 8),
+                      const Icon(CupertinoIcons.check_mark, size: 18),
+                    ],
+                  ],
+                ),
+              ),
+          ],
+          cancelButton: CupertinoActionSheetAction(
+            onPressed: () => Navigator.pop(sheetContext),
+            child: Text(cancelLabel),
+          ),
+        ),
+      ),
+    );
+    if (selected != null && context.mounted) onChanged(selected);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final platform = Theme.of(context).platform;
+    if (!devmateIsWebLike && platform == TargetPlatform.iOS) {
+      if (!iosOutlined) {
+        return DevmateSelectionField(
+          label: label,
+          value: _currentLabel,
+          onPressed: () => _showIosChoices(context),
+        );
+      }
+      return OutlinedButton(
+        onPressed: () => _showIosChoices(context),
+        child: Row(
+          children: [
+            Expanded(child: Text(label)),
+            Text(_currentLabel),
+            const SizedBox(width: 8),
+            const Icon(CupertinoIcons.chevron_down, size: 16),
+          ],
+        ),
+      );
+    }
+    if (!devmateIsWebLike && platform == TargetPlatform.macOS) {
+      return MenuAnchor(
+        // Keep the popup under the value at the trailing edge, not the label.
+        alignmentOffset: const Offset(-280, 0),
+        style: MenuStyle(
+          alignment: AlignmentDirectional.bottomEnd,
+          minimumSize: const WidgetStatePropertyAll(Size(280, 0)),
+          maximumSize: const WidgetStatePropertyAll(Size(280, 400)),
+          backgroundColor: WidgetStatePropertyAll(context.colors.surfaceRaised),
+        ),
+        menuChildren: [
+          for (final (option, text) in options)
+            MenuItemButton(
+              onPressed: () => onChanged(option),
+              child: SizedBox(
+                width: 248,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(text, overflow: TextOverflow.ellipsis),
+                    ),
+                    if (option == value) ...[
+                      const SizedBox(width: 12),
+                      Icon(
+                        Icons.check_rounded,
+                        size: 18,
+                        color: context.colors.accent,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+        ],
+        builder: (context, controller, _) => OutlinedButton(
+          onPressed: controller.isOpen ? controller.close : controller.open,
+          child: Row(
+            children: [
+              Expanded(child: Text(label, overflow: TextOverflow.ellipsis)),
+              Flexible(
+                fit: FlexFit.tight,
+                child: Text(
+                  _currentLabel,
+                  textAlign: TextAlign.end,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Icon(Icons.arrow_drop_down_rounded),
+            ],
+          ),
+        ),
+      );
+    }
+    return DropdownButtonFormField<T>(
+      initialValue: value,
+      items: [
+        for (final (option, text) in options)
+          DropdownMenuItem(value: option, child: Text(text)),
+      ],
+      onChanged: (selected) {
+        if (selected != null) onChanged(selected);
+      },
+      decoration: InputDecoration(labelText: label),
+    );
+  }
+}
+
 /// Platform-adaptive tap target.
 ///
 /// - iOS/macOS: no Material ripple; a short soft dim (opacity) marks the

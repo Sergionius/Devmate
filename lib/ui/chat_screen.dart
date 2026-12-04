@@ -140,25 +140,6 @@ class _ChatScreenState extends State<ChatScreen> {
         });
   }
 
-  KeyEventResult _inputKeyHandler(FocusNode node, KeyEvent event) {
-    if (event is KeyUpEvent) return KeyEventResult.ignored;
-    final key = event.logicalKey;
-    final isEnter =
-        key == LogicalKeyboardKey.enter ||
-        key == LogicalKeyboardKey.numpadEnter;
-    if (!isEnter) return KeyEventResult.ignored;
-    if (HardwareKeyboard.instance.isShiftPressed) {
-      return KeyEventResult.ignored;
-    }
-
-    if (_input.value.composing != TextRange.empty) {
-      return KeyEventResult.ignored;
-    }
-    _sendFromInput(_input.text);
-    _inputFocus.unfocus();
-    return KeyEventResult.handled;
-  }
-
   Future<void> _retry() async {
     await _viewModel.retry();
     if (mounted && _viewModel.persistenceError != null) {
@@ -550,37 +531,30 @@ class _ChatScreenState extends State<ChatScreen> {
               border: Border.all(color: context.colors.border),
               borderRadius: BorderRadius.circular(24),
             ),
-            child: Focus(
-              onKeyEvent: _inputKeyHandler,
-              child: TextField(
-                controller: _input,
-                focusNode: _inputFocus,
-                minLines: 1,
-                maxLines: 5,
-                textInputAction: TextInputAction.send,
-                onSubmitted: (text) {
-                  _inputFocus.unfocus();
-                  _sendFromInput(text);
-                },
-                enabled: !_viewModel.streaming,
-                style: TextStyle(
-                  color: context.colors.primary,
-                  fontSize: 16,
-                  height: 1.4,
+            child: TextField(
+              controller: _input,
+              focusNode: _inputFocus,
+              minLines: 1,
+              maxLines: 5,
+              textInputAction: TextInputAction.newline,
+              enabled: !_viewModel.streaming,
+              style: TextStyle(
+                color: context.colors.primary,
+                fontSize: 16,
+                height: 1.4,
+              ),
+              decoration: InputDecoration(
+                filled: false,
+                hintText: context.l10n.chatInputHint,
+                hintStyle: TextStyle(color: context.colors.muted),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 14,
                 ),
-                decoration: InputDecoration(
-                  filled: false,
-                  hintText: context.l10n.chatInputHint,
-                  hintStyle: TextStyle(color: context.colors.muted),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 18,
-                    vertical: 14,
-                  ),
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  disabledBorder: InputBorder.none,
-                ),
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                disabledBorder: InputBorder.none,
               ),
             ),
           ),
