@@ -18,6 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sembast/sembast_memory.dart';
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
 import '../support/memory_secure_storage.dart';
 
@@ -471,6 +472,58 @@ void main() {
     );
   }
 
+  for (final theme in [devmateTheme(), devmateLightTheme()]) {
+    testWidgets(
+      'quoted replies have readable text in ${theme.brightness.name}',
+      (tester) async {
+        const reply =
+            '> First quote\n> still quoted\n\n> Another quote\n> — Author';
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            locale: const Locale('en'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: ChatScreen(
+              title: 'AI',
+              systemPrompt: 'sys',
+              intro: 'Intro',
+              settingsRepository: repoWith(configuredStorage),
+              sessionFactory: (_, _) => _FakeSession(reply, splitChunks: false),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), 'Show quotes');
+        await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+        await tester.pumpAndSettle();
+        final markdown = tester.widget<MarkdownBody>(
+          find.byType(MarkdownBody).last,
+        );
+        expect(
+          markdown.styleSheet!.blockquote!.color,
+          theme.extension<DevmatePalette>()!.primary,
+        );
+        expect(
+          find.textContaining('First quote', findRichText: true),
+          findsWidgets,
+        );
+        expect(
+          find.textContaining('Another quote', findRichText: true),
+          findsWidgets,
+        );
+        final renderedQuote = tester.widget<RichText>(
+          find.textContaining('First quote', findRichText: true).first,
+        );
+        expect(
+          _colorOfText(renderedQuote.text as TextSpan, 'First quote'),
+          theme.extension<DevmatePalette>()!.primary,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets('failed general-chat save keeps the typed message', (
     tester,
   ) async {
@@ -615,16 +668,24 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     final oldOffset = controller.offset;
     final oldMax = controller.position.maxScrollExtent;
-    expect(oldOffset, greaterThan(48));
+    expect(oldMax - oldOffset, greaterThan(48));
+    final archived = find.text('Archived question 27');
+    expect(archived, findsOneWidget);
+    final beforeY = tester.getTopLeft(archived).dy;
     session.addChunk(List.filled(120, 'extended answer').join(' '));
     await tester.pump();
-    await tester.pump();
-    expect(
-      controller.offset,
-      greaterThan(oldOffset),
-      reason:
-          'max before $oldMax, after ${controller.position.maxScrollExtent}',
-    );
+    expect(controller.offset, closeTo(oldOffset, 2));
+    expect(tester.getTopLeft(archived).dy, closeTo(beforeY, 2));
+    for (var i = 0; i < 10; i++) {
+      session.addChunk(' Additional streaming text for chunk $i.');
+      await tester.pump();
+      expect(controller.offset, closeTo(oldOffset, 2));
+      expect(tester.getTopLeft(archived).dy, closeTo(beforeY, 2));
+      expect(
+        controller.offset,
+        lessThanOrEqualTo(controller.position.maxScrollExtent),
+      );
+    }
     final drag = await tester.startGesture(tester.getCenter(list));
     await drag.moveBy(const Offset(0, 55));
     await tester.pump();
@@ -637,6 +698,120 @@ void main() {
     session.finish();
     await tester.pumpAndSettle();
   });
+
+  testWidgets('chat follows new reply while the reader is at the bottom', (
+    tester,
+  ) async {
+    final session = _ScrollSession();
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: ChatScreen(
+          title: 'AI',
+          systemPrompt: 'sys',
+          intro: 'Intro',
+          settingsRepository: repoWith(configuredStorage),
+          sessionFactory: (_, _) => session,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final controller = tester
+        .widget<ListView>(find.byType(ListView).first)
+        .controller!;
+    expect(controller.offset, closeTo(controller.position.maxScrollExtent, 2));
+    await tester.enterText(find.byType(TextField), 'new question');
+    await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+    await tester.pump();
+    session.addChunk(List.filled(40, 'streamed reply').join(' '));
+    await tester.pump();
+    await tester.pump();
+    expect(controller.offset, closeTo(controller.position.maxScrollExtent, 2));
+    session.finish();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('sending from older messages reveals the new reply', (
+    tester,
+  ) async {
+    final session = _ScrollSession();
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: ChatScreen(
+          title: 'AI',
+          systemPrompt: 'sys',
+          intro: 'Intro',
+          settingsRepository: repoWith(configuredStorage),
+          sessionFactory: (_, _) => session,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final list = find.byType(ListView).first;
+    final controller = tester.widget<ListView>(list).controller!;
+    await tester.drag(list, const Offset(0, 180));
+    await tester.pump(const Duration(seconds: 1));
+    expect(
+      controller.position.maxScrollExtent - controller.offset,
+      greaterThan(48),
+    );
+    await tester.enterText(find.byType(TextField), 'new question');
+    await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+    await tester.pump();
+    await tester.pump();
+    expect(controller.offset, closeTo(controller.position.maxScrollExtent, 2));
+    session.finish();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets(
+    'assistant links open externally and unsafe schemes are ignored',
+    (tester) async {
+      final launcher = _TestUrlLauncher();
+      final previous = UrlLauncherPlatform.instance;
+      UrlLauncherPlatform.instance = launcher;
+      addTearDown(() => UrlLauncherPlatform.instance = previous);
+      final session = _FakeSession('[Example](https://example.com/help)');
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: ChatScreen(
+            title: 'AI',
+            systemPrompt: 'sys',
+            intro: 'Intro',
+            settingsRepository: repoWith(configuredStorage),
+            sessionFactory: (_, _) => session,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'show link');
+      await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+      await tester.pumpAndSettle();
+      final markdown = tester.widget<MarkdownBody>(
+        find.byType(MarkdownBody).last,
+      );
+      expect(markdown.onTapLink, isNotNull);
+      await tester.tap(find.text('Example', findRichText: true));
+      await tester.pump();
+      expect(launcher.launched, 'https://example.com/help');
+      expect(launcher.mode, PreferredLaunchMode.externalApplication);
+      markdown.onTapLink!('unsafe', 'javascript:alert(1)', '');
+      await tester.pump();
+      expect(launcher.launches, 1);
+      launcher.succeed = false;
+      markdown.onTapLink!('Example', 'https://example.com/help', '');
+      await tester.pumpAndSettle();
+      expect(find.text("Couldn't open the link"), findsOneWidget);
+    },
+  );
 
   testWidgets('failed response can be retried and message actions open', (
     tester,
@@ -704,6 +879,36 @@ void main() {
     await tester.pumpAndSettle();
     expect(copied, 'hello');
   });
+}
+
+Color? _colorOfText(TextSpan span, String text, [Color? inherited]) {
+  final color = span.style?.color ?? inherited;
+  if ((span.text ?? '').contains(text)) return color;
+  for (final child in span.children ?? <TextSpan>[]) {
+    if (child is TextSpan) {
+      final found = _colorOfText(child, text, color);
+      if (found != null) return found;
+    }
+  }
+  return null;
+}
+
+class _TestUrlLauncher extends UrlLauncherPlatform {
+  @override
+  Null get linkDelegate => null;
+
+  String? launched;
+  PreferredLaunchMode? mode;
+  int launches = 0;
+  bool succeed = true;
+
+  @override
+  Future<bool> launchUrl(String url, LaunchOptions options) async {
+    launched = url;
+    mode = options.mode;
+    launches++;
+    return succeed;
+  }
 }
 
 class _ScrollSession extends ChangeNotifier implements ChatSession {

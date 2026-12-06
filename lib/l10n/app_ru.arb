@@ -12,6 +12,7 @@
   "@backupChatsInFile": {"placeholders": {"count": {"type": "int"}}},
   "chatHistoryWriteError": "Не удалось изменить историю чатов",
   "chatCopy": "Копировать",
+  "chatLinkOpenError": "Не удалось открыть ссылку",
   "chatShare": "Поделиться",
   "vacancyTitle": "Вопросы из вакансии",
   "vacancyCardSubtitle": "Вставьте описание вакансии и составьте вопросы с AI",
