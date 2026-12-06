@@ -472,6 +472,58 @@ void main() {
     );
   }
 
+  for (final theme in [devmateTheme(), devmateLightTheme()]) {
+    testWidgets(
+      'quoted replies have readable text in ${theme.brightness.name}',
+      (tester) async {
+        const reply =
+            '> First quote\n> still quoted\n\n> Another quote\n> — Author';
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            locale: const Locale('en'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: ChatScreen(
+              title: 'AI',
+              systemPrompt: 'sys',
+              intro: 'Intro',
+              settingsRepository: repoWith(configuredStorage),
+              sessionFactory: (_, _) => _FakeSession(reply, splitChunks: false),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), 'Show quotes');
+        await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+        await tester.pumpAndSettle();
+        final markdown = tester.widget<MarkdownBody>(
+          find.byType(MarkdownBody).last,
+        );
+        expect(
+          markdown.styleSheet!.blockquote!.color,
+          theme.extension<DevmatePalette>()!.primary,
+        );
+        expect(
+          find.textContaining('First quote', findRichText: true),
+          findsWidgets,
+        );
+        expect(
+          find.textContaining('Another quote', findRichText: true),
+          findsWidgets,
+        );
+        final renderedQuote = tester.widget<RichText>(
+          find.textContaining('First quote', findRichText: true).first,
+        );
+        expect(
+          _colorOfText(renderedQuote.text as TextSpan, 'First quote'),
+          theme.extension<DevmatePalette>()!.primary,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets('failed general-chat save keeps the typed message', (
     tester,
   ) async {
@@ -827,6 +879,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(copied, 'hello');
   });
+}
+
+Color? _colorOfText(TextSpan span, String text, [Color? inherited]) {
+  final color = span.style?.color ?? inherited;
+  if ((span.text ?? '').contains(text)) return color;
+  for (final child in span.children ?? <TextSpan>[]) {
+    if (child is TextSpan) {
+      final found = _colorOfText(child, text, color);
+      if (found != null) return found;
+    }
+  }
+  return null;
 }
 
 class _TestUrlLauncher extends UrlLauncherPlatform {

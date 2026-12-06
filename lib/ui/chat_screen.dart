@@ -814,6 +814,11 @@ class _Bubble extends StatelessWidget {
           border: Border.all(color: context.colors.border),
           borderRadius: BorderRadius.circular(10),
         ),
+        blockquote: TextStyle(
+          color: context.colors.primary,
+          fontSize: 15.5,
+          height: 1.5,
+        ),
         blockquoteDecoration: BoxDecoration(
           border: Border(
             left: BorderSide(color: context.colors.lavender, width: 3),
