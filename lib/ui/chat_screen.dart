@@ -520,8 +520,7 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   KeyEventResult _handleInputKey(FocusNode node, KeyEvent event) {
-    if (kIsWeb ||
-        defaultTargetPlatform != TargetPlatform.macOS ||
+    if ((!kIsWeb && defaultTargetPlatform != TargetPlatform.macOS) ||
         event is! KeyDownEvent ||
         (event.logicalKey != LogicalKeyboardKey.enter &&
             event.logicalKey != LogicalKeyboardKey.numpadEnter) ||

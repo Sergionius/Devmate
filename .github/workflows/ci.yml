@@ -31,6 +31,8 @@ jobs:
           git diff --exit-code lib/data/question_catalog.dart
 
       - run: flutter test --coverage
+      - name: Verify web chat keyboard shortcuts in Chrome
+        run: flutter test --platform chrome test/ui/chat_screen_test.dart --plain-name 'web Enter sends and Shift+Enter keeps a multiline draft'
 
       - name: Coverage summary
         run: |

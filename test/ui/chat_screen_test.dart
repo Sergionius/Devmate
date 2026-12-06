@@ -270,7 +270,7 @@ void main() {
     expect(find.text('Open settings'), findsOneWidget);
   });
 
-  testWidgets('Enter keeps the draft; only the send button submits', (
+  testWidgets('mobile Enter keeps the draft; only the send button submits', (
     tester,
   ) async {
     final session = _FakeSession('Reply');
@@ -322,67 +322,75 @@ void main() {
     await tester.pumpAndSettle();
     expect(session.history.first.text, 'hello\nworld');
     expect(editable.controller.text, isEmpty);
-  });
+  }, skip: kIsWeb);
 
-  testWidgets('macOS Enter sends and Shift+Enter keeps a multiline draft', (
-    tester,
-  ) async {
-    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
-    addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    final session = _FakeSession('Reply');
-    await tester.pumpWidget(
-      MaterialApp(
-        locale: const Locale('en'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: ChatScreen(
-          title: 'AI',
-          systemPrompt: 'sys',
-          intro: 'Intro',
-          settingsRepository: repoWith(configuredStorage),
-          sessionFactory: (_, _) => session,
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    final input = find.byType(TextField);
-    await tester.enterText(input, 'first');
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    expect(session.history, isEmpty);
-    // Raw widget-test key events do not commit characters to the text input.
-    tester.testTextInput.updateEditingValue(
-      const TextEditingValue(
-        text: 'first\nsecond',
-        selection: TextSelection.collapsed(offset: 12),
-      ),
-    );
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
-    await tester.pump();
-    expect(session.history, isEmpty);
-    expect(tester.widget<TextField>(input).controller!.text, 'first\nsecond');
+  // The Chrome test forces Linux to verify web shortcuts on non-macOS hosts.
+  for (final platform in [TargetPlatform.macOS, TargetPlatform.linux]) {
+    testWidgets(
+      '${platform == TargetPlatform.macOS ? 'macOS' : 'web'} Enter sends and Shift+Enter keeps a multiline draft',
+      (tester) async {
+        debugDefaultTargetPlatformOverride = platform;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        final session = _FakeSession('Reply');
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('en'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: ChatScreen(
+              title: 'AI',
+              systemPrompt: 'sys',
+              intro: 'Intro',
+              settingsRepository: repoWith(configuredStorage),
+              sessionFactory: (_, _) => session,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final input = find.byType(TextField);
+        await tester.enterText(input, 'first');
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        expect(session.history, isEmpty);
+        // Raw widget-test key events do not commit characters to the text input.
+        tester.testTextInput.updateEditingValue(
+          const TextEditingValue(
+            text: 'first\nsecond',
+            selection: TextSelection.collapsed(offset: 12),
+          ),
+        );
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.pump();
+        expect(session.history, isEmpty);
+        expect(
+          tester.widget<TextField>(input).controller!.text,
+          'first\nsecond',
+        );
 
-    tester.testTextInput.updateEditingValue(
-      const TextEditingValue(
-        text: 'first\nsecond',
-        selection: TextSelection.collapsed(offset: 12),
-        composing: TextRange(start: 6, end: 12),
-      ),
+        tester.testTextInput.updateEditingValue(
+          const TextEditingValue(
+            text: 'first\nsecond',
+            selection: TextSelection.collapsed(offset: 12),
+            composing: TextRange(start: 6, end: 12),
+          ),
+        );
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pump();
+        expect(session.history, isEmpty);
+        tester.testTextInput.updateEditingValue(
+          const TextEditingValue(
+            text: 'first\nsecond',
+            selection: TextSelection.collapsed(offset: 12),
+          ),
+        );
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        expect(session.history.first.text, 'first\nsecond');
+        expect(tester.widget<TextField>(input).controller!.text, isEmpty);
+      },
+      skip: platform == TargetPlatform.macOS ? kIsWeb : !kIsWeb,
     );
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pump();
-    expect(session.history, isEmpty);
-    tester.testTextInput.updateEditingValue(
-      const TextEditingValue(
-        text: 'first\nsecond',
-        selection: TextSelection.collapsed(offset: 12),
-      ),
-    );
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pumpAndSettle();
-    expect(session.history.first.text, 'first\nsecond');
-    expect(tester.widget<TextField>(input).controller!.text, isEmpty);
-  });
+  }
 
   testWidgets('empty input: Enter does not send or dismiss focus', (
     tester,
