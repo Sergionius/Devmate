@@ -668,7 +668,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String questionSystemPrompt(String prompt, String reference) {
-    return 'You\'re working through a question with the user: \"$prompt\". Your reference answer is: \"$reference\". Answer in English: do not reveal the whole reference at once — use leading questions and examples to help the user formulate the answer themselves, then compare with the reference and point out what to add. If the user asks to fix, extend or record the correct answer — reply with exactly one JSON object and no explanations: the field action with the value update_answer, the field prompt with the refined question text, the field answer with the new reference answer.';
+    return 'You\'re working through a question with the user: \"$prompt\". Your reference answer is: \"$reference\". Answer in English: do not reveal the whole reference at once — use leading questions and examples to help the user formulate the answer themselves, then compare with the reference and point out what to add. If the complete_current_question tool is available, call it once the user has demonstrated a solid understanding of this question. Only say progress was saved if the tool confirms success. Stay on this question and in this chat; never advance or close the chat. If the user asks to fix, extend or record the correct answer — reply with exactly one JSON object and no explanations: the field action with the value update_answer, the field prompt with the refined question text, the field answer with the new reference answer.';
   }
 
   @override

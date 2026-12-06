@@ -36,6 +36,7 @@ class ChatScreen extends StatefulWidget {
     this.editQuestionId,
     this.initialQuestion,
     this.initialInput,
+    this.completeQuestion,
     this.sessionFactory,
     this.historyRepository,
     this.chatId,
@@ -52,6 +53,7 @@ class ChatScreen extends StatefulWidget {
   final String? editQuestionId;
   final String? initialQuestion;
   final String? initialInput;
+  final Future<bool> Function()? completeQuestion;
   final List<String> suggestions;
   final String intro;
 
@@ -70,8 +72,6 @@ class _ChatScreenState extends State<ChatScreen> {
   final ScrollController _messageScroll = ScrollController();
   ChatSession? _observedSession;
   bool _followLatestScheduled = false;
-  bool _initialScrollScheduled = false;
-  bool _messagesVisible = false;
   late final ChatViewModel _viewModel;
   LlmChatMessage? _questionContext;
 
@@ -92,6 +92,7 @@ class _ChatScreenState extends State<ChatScreen> {
       catalog: widget.catalog,
       appendToTopic: widget.appendToTopic,
       editQuestionId: widget.editQuestionId,
+      completeQuestion: widget.completeQuestion,
       onSessionDetached: _detachObservedSession,
       historyRepository: widget.historyRepository,
       chatId: widget.chatId,
@@ -125,12 +126,12 @@ class _ChatScreenState extends State<ChatScreen> {
           trimmed,
           onAccepted: () {
             if (!mounted) return;
-            _jumpToLatestAfterFrame();
             if (_input.text == originalInput) {
               _input.clear();
             } else if (_input.text.startsWith(originalInput)) {
               _input.text = _input.text.substring(originalInput.length);
             }
+            _jumpToLatestAfterFrame();
           },
         )
         .then((_) {
@@ -197,10 +198,13 @@ class _ChatScreenState extends State<ChatScreen> {
             onPressed: () => context.go('/chat/free'),
             icon: const Icon(Icons.list_rounded),
           ),
-        IconButton(
-          tooltip: context.l10n.aiSettings,
-          onPressed: _openSettings,
-          icon: const Icon(Icons.settings_rounded),
+        Padding(
+          padding: const EdgeInsetsDirectional.only(end: 12),
+          child: IconButton(
+            tooltip: context.l10n.aiSettings,
+            onPressed: _openSettings,
+            icon: const Icon(Icons.settings_rounded),
+          ),
         ),
       ],
     ),
@@ -323,7 +327,7 @@ class _ChatScreenState extends State<ChatScreen> {
   void _jumpToLatestAfterFrame() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _messageScroll.hasClients) {
-        _messageScroll.jumpTo(_messageScroll.position.maxScrollExtent);
+        _messageScroll.jumpTo(_messageScroll.position.minScrollExtent);
       }
     });
   }
@@ -332,7 +336,7 @@ class _ChatScreenState extends State<ChatScreen> {
     if (!_messageScroll.hasClients || _followLatestScheduled) return;
     final position = _messageScroll.position;
     if (position.isScrollingNotifier.value ||
-        position.maxScrollExtent - position.pixels > 48) {
+        position.pixels - position.minScrollExtent > 48) {
       return;
     }
     final offset = position.pixels;
@@ -343,7 +347,7 @@ class _ChatScreenState extends State<ChatScreen> {
       final current = _messageScroll.position;
       if (!current.isScrollingNotifier.value &&
           (current.pixels - offset).abs() <= 2) {
-        _messageScroll.jumpTo(current.maxScrollExtent);
+        _messageScroll.jumpTo(current.minScrollExtent);
       }
     });
   }
@@ -355,38 +359,36 @@ class _ChatScreenState extends State<ChatScreen> {
   }) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Semantics(
-        onLongPress: () => _showMessageActions(message),
-        child: GestureDetector(
-          onLongPress: () => _showMessageActions(message),
-          child: SelectionArea(
-            contextMenuBuilder: (context, selection) =>
-                flutter_material.AdaptiveTextSelectionToolbar.buttonItems(
-                  anchors: selection.contextMenuAnchors,
-                  buttonItems: [
-                    flutter_material.ContextMenuButtonItem(
-                      label: context.l10n.chatCopy,
-                      onPressed: () {
-                        selection.hideToolbar();
-                        final text = _messageText(message);
-                        if (text.isNotEmpty) {
-                          Clipboard.setData(ClipboardData(text: text));
-                        }
-                      },
-                    ),
-                    flutter_material.ContextMenuButtonItem(
-                      label: context.l10n.chatShare,
-                      onPressed: () {
-                        selection.hideToolbar();
-                        _shareMessage(message);
-                      },
-                    ),
-                  ],
+      SelectionArea(
+        contextMenuBuilder: (context, selection) =>
+            flutter_material.AdaptiveTextSelectionToolbar.buttonItems(
+              anchors: selection.contextMenuAnchors,
+              buttonItems: [
+                ...selection.contextMenuButtonItems,
+                flutter_material.ContextMenuButtonItem(
+                  label: context.l10n.chatShare,
+                  onPressed: () {
+                    selection.hideToolbar();
+                    _shareMessage(message);
+                  },
                 ),
-            child: _Bubble(message: message, streaming: streaming),
+              ],
+            ),
+        child: _Bubble(message: message, streaming: streaming),
+      ),
+      if (!streaming && _messageText(message).isNotEmpty)
+        Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: GestureDetector(
+            onLongPress: () => _showMessageActions(message),
+            child: IconButton(
+              tooltip: context.l10n.chatCopy,
+              icon: const Icon(Icons.copy_rounded, size: 18),
+              onPressed: () =>
+                  Clipboard.setData(ClipboardData(text: _messageText(message))),
+            ),
           ),
         ),
-      ),
       if (retryable)
         Align(
           alignment: AlignmentDirectional.centerEnd,
@@ -492,55 +494,36 @@ class _ChatScreenState extends State<ChatScreen> {
       _observedSession = current;
       current?.addListener(_followLatestIfNeeded);
     }
-    if (!_messageScroll.hasClients && !_initialScrollScheduled) {
-      _initialScrollScheduled = true;
-      _messagesVisible = false;
-      _jumpToLatestAfterFrame();
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        // The first jump can land on an estimated sliver extent. Layout the
-        // latest items before settling on the exact bottom and revealing.
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
-          if (_messageScroll.hasClients) {
-            _messageScroll.jumpTo(_messageScroll.position.maxScrollExtent);
-          }
-          _initialScrollScheduled = false;
-          setState(() => _messagesVisible = true);
-        });
-      });
-    }
-    return Opacity(
-      opacity: _messagesVisible ? 1 : 0,
-      child: ListView.builder(
-        controller: _messageScroll,
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-        itemCount: messages.length + (_questionContext == null ? 0 : 1),
-        itemBuilder: (context, index) {
-          if (_questionContext != null && index == 0) {
-            return _messageItem(
-              _questionContext!,
-              streaming: false,
-              retryable: false,
-            );
-          }
-          final messageIndex = index - (_questionContext == null ? 0 : 1);
-          final message = messages[messageIndex];
-          final isLast = messageIndex == messages.length - 1;
-          final session = _viewModel.session;
-          if (!isLast || session == null) {
-            return _messageItem(message, streaming: false, retryable: false);
-          }
-
-          return AnimatedBuilder(
-            animation: session,
-            builder: (context, _) => _messageItem(
-              message,
-              streaming: _viewModel.streaming,
-              retryable: _viewModel.retryPrompt != null,
-            ),
+    return ListView.builder(
+      controller: _messageScroll,
+      reverse: true,
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      itemCount: messages.length + (_questionContext == null ? 0 : 1),
+      itemBuilder: (context, index) {
+        if (index == messages.length) {
+          return _messageItem(
+            _questionContext!,
+            streaming: false,
+            retryable: false,
           );
-        },
-      ),
+        }
+        final messageIndex = messages.length - 1 - index;
+        final message = messages[messageIndex];
+        final isLast = messageIndex == messages.length - 1;
+        final session = _viewModel.session;
+        if (!isLast || session == null) {
+          return _messageItem(message, streaming: false, retryable: false);
+        }
+
+        return AnimatedBuilder(
+          animation: session,
+          builder: (context, _) => _messageItem(
+            message,
+            streaming: _viewModel.streaming,
+            retryable: _viewModel.retryPrompt != null,
+          ),
+        );
+      },
     );
   }
 

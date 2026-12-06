@@ -81,6 +81,19 @@ class _PracticeScreenState extends State<PracticeScreen> {
     }
   }
 
+  Future<void> _discussWithAi(String draft) async {
+    await context.push(
+      '/chat/question/${widget.topic.id}/$_index',
+      extra: draft,
+    );
+    if (!mounted || widget.viewModel.scoreFor(_question) != 10) return;
+    setState(() {
+      _knewAnswer = true;
+      _stage = _Stage.finished;
+    });
+    _scrollToTop();
+  }
+
   void _scrollToTop() {
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
@@ -192,10 +205,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
                   aiDisabled: widget.aiDisabled,
                   topGap: const EdgeInsets.only(top: 12),
                   child: OutlinedButton.icon(
-                    onPressed: () => context.push(
-                      '/chat/question/${widget.topic.id}/$_index',
-                      extra: _answer.text,
-                    ),
+                    onPressed: () => _discussWithAi(_answer.text),
                     icon: const Icon(Icons.chat_rounded, size: 20),
                     label: Text(context.l10n.discussWithAi),
                   ),
@@ -258,10 +268,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
                         child: SizedBox(
                           width: double.infinity,
                           child: OutlinedButton.icon(
-                            onPressed: () => context.push(
-                              '/chat/question/${widget.topic.id}/$_index',
-                              extra: _answer.text,
-                            ),
+                            onPressed: () => _discussWithAi(_answer.text),
                             icon: const Icon(Icons.chat_rounded, size: 20),
                             label: Text(context.l10n.discussWithAi),
                           ),
@@ -315,9 +322,8 @@ class _PracticeScreenState extends State<PracticeScreen> {
                 DevmateAiVisibility(
                   aiDisabled: widget.aiDisabled,
                   child: OutlinedButton.icon(
-                    onPressed: () => context.push(
-                      '/chat/question/${widget.topic.id}/$_index',
-                      extra: _rewrite.text.trim().isNotEmpty
+                    onPressed: () => _discussWithAi(
+                      _rewrite.text.trim().isNotEmpty
                           ? _rewrite.text
                           : _answer.text,
                     ),

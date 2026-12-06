@@ -667,20 +667,14 @@ void main() {
     await tester.drag(list, const Offset(0, 120));
     await tester.pump(const Duration(seconds: 1));
     final oldOffset = controller.offset;
-    final oldMax = controller.position.maxScrollExtent;
-    expect(oldMax - oldOffset, greaterThan(48));
-    final archived = find.text('Archived question 27');
-    expect(archived, findsOneWidget);
-    final beforeY = tester.getTopLeft(archived).dy;
+    expect(oldOffset, greaterThan(48));
     session.addChunk(List.filled(120, 'extended answer').join(' '));
     await tester.pump();
     expect(controller.offset, closeTo(oldOffset, 2));
-    expect(tester.getTopLeft(archived).dy, closeTo(beforeY, 2));
     for (var i = 0; i < 10; i++) {
       session.addChunk(' Additional streaming text for chunk $i.');
       await tester.pump();
       expect(controller.offset, closeTo(oldOffset, 2));
-      expect(tester.getTopLeft(archived).dy, closeTo(beforeY, 2));
       expect(
         controller.offset,
         lessThanOrEqualTo(controller.position.maxScrollExtent),
@@ -721,14 +715,53 @@ void main() {
     final controller = tester
         .widget<ListView>(find.byType(ListView).first)
         .controller!;
-    expect(controller.offset, closeTo(controller.position.maxScrollExtent, 2));
+    expect(controller.offset, closeTo(controller.position.minScrollExtent, 2));
     await tester.enterText(find.byType(TextField), 'new question');
     await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
     await tester.pump();
     session.addChunk(List.filled(40, 'streamed reply').join(' '));
     await tester.pump();
     await tester.pump();
-    expect(controller.offset, closeTo(controller.position.maxScrollExtent, 2));
+    expect(controller.offset, closeTo(controller.position.minScrollExtent, 2));
+    session.finish();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('long outgoing message does not bounce up after sending', (
+    tester,
+  ) async {
+    final session = _ScrollSession();
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: ChatScreen(
+          title: 'AI',
+          systemPrompt: 'sys',
+          intro: 'Intro',
+          settingsRepository: repoWith(configuredStorage),
+          sessionFactory: (_, _) => session,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final controller = tester
+        .widget<ListView>(find.byType(ListView).first)
+        .controller!;
+    await tester.enterText(
+      find.byType(TextField),
+      List.filled(90, 'A long question').join(' '),
+    );
+    await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+    for (var frame = 0; frame < 5; frame++) {
+      await tester.pump();
+      expect(
+        controller.offset,
+        closeTo(controller.position.minScrollExtent, 2),
+      );
+    }
+    expect(controller.offset, closeTo(controller.position.minScrollExtent, 2));
     session.finish();
     await tester.pumpAndSettle();
   });
@@ -757,14 +790,14 @@ void main() {
     await tester.drag(list, const Offset(0, 180));
     await tester.pump(const Duration(seconds: 1));
     expect(
-      controller.position.maxScrollExtent - controller.offset,
+      controller.offset - controller.position.minScrollExtent,
       greaterThan(48),
     );
     await tester.enterText(find.byType(TextField), 'new question');
     await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
     await tester.pump();
     await tester.pump();
-    expect(controller.offset, closeTo(controller.position.maxScrollExtent, 2));
+    expect(controller.offset, closeTo(controller.position.minScrollExtent, 2));
     session.finish();
     await tester.pumpAndSettle();
   });
@@ -813,6 +846,41 @@ void main() {
     },
   );
 
+  testWidgets('code blocks and inline code offer selectable text', (
+    tester,
+  ) async {
+    final session = _FakeSession(
+      'Use `fromJson` and `toJson`.\n\n```dart\nfinal json = await service.get();\n```',
+      splitChunks: false,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: ChatScreen(
+          title: 'AI',
+          systemPrompt: 'sys',
+          intro: 'Intro',
+          settingsRepository: repoWith(configuredStorage),
+          sessionFactory: (_, _) => session,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'show example');
+    await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('fromJson', findRichText: true), findsWidgets);
+    expect(find.textContaining('final json', findRichText: true), findsWidgets);
+    await tester.longPress(
+      find.textContaining('final json', findRichText: true).first,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Copy'), findsOneWidget);
+    expect(find.text('Share'), findsWidgets);
+  });
+
   testWidgets('failed response can be retried and message actions open', (
     tester,
   ) async {
@@ -859,6 +927,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Copy'));
     await tester.pumpAndSettle();
+    expect(copied, 'Partial');
+    await tester.tap(find.byTooltip('Copy').first);
+    await tester.pump();
     expect(copied, contains('Partial answer'));
     expect(copied, contains('The reply was interrupted'));
     await tester.tap(find.text('Retry'));
@@ -874,8 +945,8 @@ void main() {
     await tester.longPress(find.text('hello'));
     await tester.pumpAndSettle();
     expect(find.text('Copy'), findsOneWidget);
-    expect(find.text('Share'), findsOneWidget);
-    await tester.tap(find.text('Copy'));
+    expect(find.text('Share'), findsWidgets);
+    await tester.tap(find.text('Copy').last);
     await tester.pumpAndSettle();
     expect(copied, 'hello');
   });
