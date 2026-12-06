@@ -519,6 +519,23 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
+  KeyEventResult _handleInputKey(FocusNode node, KeyEvent event) {
+    if (kIsWeb ||
+        defaultTargetPlatform != TargetPlatform.macOS ||
+        event is! KeyDownEvent ||
+        (event.logicalKey != LogicalKeyboardKey.enter &&
+            event.logicalKey != LogicalKeyboardKey.numpadEnter) ||
+        HardwareKeyboard.instance.isShiftPressed ||
+        HardwareKeyboard.instance.isAltPressed ||
+        HardwareKeyboard.instance.isControlPressed ||
+        HardwareKeyboard.instance.isMetaPressed ||
+        _input.value.composing != TextRange.empty) {
+      return KeyEventResult.ignored;
+    }
+    _sendFromInput(_input.text);
+    return KeyEventResult.handled;
+  }
+
   Widget _buildInput() => Padding(
     padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
     child: Row(
@@ -531,30 +548,34 @@ class _ChatScreenState extends State<ChatScreen> {
               border: Border.all(color: context.colors.border),
               borderRadius: BorderRadius.circular(24),
             ),
-            child: TextField(
-              controller: _input,
-              focusNode: _inputFocus,
-              minLines: 1,
-              maxLines: 5,
-              textInputAction: TextInputAction.newline,
-              enabled: !_viewModel.streaming,
-              style: TextStyle(
-                color: context.colors.primary,
-                fontSize: 16,
-                height: 1.4,
-              ),
-              decoration: InputDecoration(
-                filled: false,
-                hintText: context.l10n.chatInputHint,
-                hintStyle: TextStyle(color: context.colors.muted),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 18,
-                  vertical: 14,
+            child: Focus(
+              canRequestFocus: false,
+              onKeyEvent: _handleInputKey,
+              child: TextField(
+                controller: _input,
+                focusNode: _inputFocus,
+                minLines: 1,
+                maxLines: 5,
+                textInputAction: TextInputAction.newline,
+                enabled: !_viewModel.streaming,
+                style: TextStyle(
+                  color: context.colors.primary,
+                  fontSize: 16,
+                  height: 1.4,
                 ),
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                disabledBorder: InputBorder.none,
+                decoration: InputDecoration(
+                  filled: false,
+                  hintText: context.l10n.chatInputHint,
+                  hintStyle: TextStyle(color: context.colors.muted),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 14,
+                  ),
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  disabledBorder: InputBorder.none,
+                ),
               ),
             ),
           ),

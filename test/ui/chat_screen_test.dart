@@ -10,6 +10,7 @@ import 'package:devmate/router.dart';
 import 'package:devmate/ui/chat_screen.dart';
 import 'package:devmate/ui/design_system.dart';
 import 'package:devmate/ui/training_view_model.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -321,6 +322,66 @@ void main() {
     await tester.pumpAndSettle();
     expect(session.history.first.text, 'hello\nworld');
     expect(editable.controller.text, isEmpty);
+  });
+
+  testWidgets('macOS Enter sends and Shift+Enter keeps a multiline draft', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final session = _FakeSession('Reply');
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: ChatScreen(
+          title: 'AI',
+          systemPrompt: 'sys',
+          intro: 'Intro',
+          settingsRepository: repoWith(configuredStorage),
+          sessionFactory: (_, _) => session,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final input = find.byType(TextField);
+    await tester.enterText(input, 'first');
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(session.history, isEmpty);
+    // Raw widget-test key events do not commit characters to the text input.
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: 'first\nsecond',
+        selection: TextSelection.collapsed(offset: 12),
+      ),
+    );
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.pump();
+    expect(session.history, isEmpty);
+    expect(tester.widget<TextField>(input).controller!.text, 'first\nsecond');
+
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: 'first\nsecond',
+        selection: TextSelection.collapsed(offset: 12),
+        composing: TextRange(start: 6, end: 12),
+      ),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(session.history, isEmpty);
+    tester.testTextInput.updateEditingValue(
+      const TextEditingValue(
+        text: 'first\nsecond',
+        selection: TextSelection.collapsed(offset: 12),
+      ),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(session.history.first.text, 'first\nsecond');
+    expect(tester.widget<TextField>(input).controller!.text, isEmpty);
   });
 
   testWidgets('empty input: Enter does not send or dismiss focus', (
