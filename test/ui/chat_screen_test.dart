@@ -18,6 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sembast/sembast_memory.dart';
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
 import '../support/memory_secure_storage.dart';
 
@@ -716,6 +717,50 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets(
+    'assistant links open externally and unsafe schemes are ignored',
+    (tester) async {
+      final launcher = _TestUrlLauncher();
+      final previous = UrlLauncherPlatform.instance;
+      UrlLauncherPlatform.instance = launcher;
+      addTearDown(() => UrlLauncherPlatform.instance = previous);
+      final session = _FakeSession('[Example](https://example.com/help)');
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: ChatScreen(
+            title: 'AI',
+            systemPrompt: 'sys',
+            intro: 'Intro',
+            settingsRepository: repoWith(configuredStorage),
+            sessionFactory: (_, _) => session,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'show link');
+      await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+      await tester.pumpAndSettle();
+      final markdown = tester.widget<MarkdownBody>(
+        find.byType(MarkdownBody).last,
+      );
+      expect(markdown.onTapLink, isNotNull);
+      await tester.tap(find.text('Example', findRichText: true));
+      await tester.pump();
+      expect(launcher.launched, 'https://example.com/help');
+      expect(launcher.mode, PreferredLaunchMode.externalApplication);
+      markdown.onTapLink!('unsafe', 'javascript:alert(1)', '');
+      await tester.pump();
+      expect(launcher.launches, 1);
+      launcher.succeed = false;
+      markdown.onTapLink!('Example', 'https://example.com/help', '');
+      await tester.pumpAndSettle();
+      expect(find.text("Couldn't open the link"), findsOneWidget);
+    },
+  );
+
   testWidgets('failed response can be retried and message actions open', (
     tester,
   ) async {
@@ -782,6 +827,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(copied, 'hello');
   });
+}
+
+class _TestUrlLauncher extends UrlLauncherPlatform {
+  @override
+  Null get linkDelegate => null;
+
+  String? launched;
+  PreferredLaunchMode? mode;
+  int launches = 0;
+  bool succeed = true;
+
+  @override
+  Future<bool> launchUrl(String url, LaunchOptions options) async {
+    launched = url;
+    mode = options.mode;
+    launches++;
+    return succeed;
+  }
 }
 
 class _ScrollSession extends ChangeNotifier implements ChatSession {

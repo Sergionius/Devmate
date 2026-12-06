@@ -47,6 +47,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatCopy => 'Copy';
 
   @override
+  String get chatLinkOpenError => 'Couldn\'t open the link';
+
+  @override
   String get chatShare => 'Share';
 
   @override

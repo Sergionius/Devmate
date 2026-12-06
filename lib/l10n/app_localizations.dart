@@ -164,6 +164,12 @@ abstract class AppLocalizations {
   /// **'Копировать'**
   String get chatCopy;
 
+  /// No description provided for @chatLinkOpenError.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось открыть ссылку'**
+  String get chatLinkOpenError;
+
   /// No description provided for @chatShare.
   ///
   /// In ru, this message translates to:

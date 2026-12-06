@@ -47,6 +47,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get chatCopy => 'Копировать';
 
   @override
+  String get chatLinkOpenError => 'Не удалось открыть ссылку';
+
+  @override
   String get chatShare => 'Поделиться';
 
   @override

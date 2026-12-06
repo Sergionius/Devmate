@@ -12,6 +12,7 @@
   "@backupChatsInFile": {"placeholders": {"count": {"type": "int"}}},
   "chatHistoryWriteError": "Could not update chat history",
   "chatCopy": "Copy",
+  "chatLinkOpenError": "Couldn't open the link",
   "chatShare": "Share",
   "vacancyTitle": "Questions from a job posting",
   "vacancyCardSubtitle": "Turn a job description into interview questions with AI",

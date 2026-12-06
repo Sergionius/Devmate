@@ -10,6 +10,7 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../data/chat_history_repository.dart';
 import '../data/llm_chat_provider.dart';
@@ -703,6 +704,27 @@ class _Bubble extends StatelessWidget {
     );
   }
 
+  Future<void> _openLink(BuildContext context, String? href) async {
+    final uri = Uri.tryParse(href ?? '');
+    if (uri == null ||
+        !uri.hasAuthority ||
+        (uri.scheme != 'https' && uri.scheme != 'http')) {
+      return;
+    }
+    try {
+      if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
+    } catch (error) {
+      debugPrint('Chat: failed to open link: $error');
+    }
+    if (context.mounted) {
+      showDevmateNotice(
+        context,
+        context.l10n.chatLinkOpenError,
+        kind: DevmateNoticeKind.error,
+      );
+    }
+  }
+
   Widget _assistantBody(BuildContext context) {
     final errorKind = message.errorKind;
     final errorText = errorKind == null
@@ -728,6 +750,7 @@ class _Bubble extends StatelessWidget {
       if (preview != null) {
         return MarkdownBody(
           data: preview,
+          onTapLink: (_, href, _) => _openLink(context, href),
           softLineBreak: true,
           shrinkWrap: true,
           styleSheet: _assistantMarkdownStyle(context),
@@ -737,6 +760,7 @@ class _Bubble extends StatelessWidget {
     final markdown = _assistantMarkdownStyle(context);
     return MarkdownBody(
       data: streaming ? '$text ▍' : text,
+      onTapLink: (_, href, _) => _openLink(context, href),
       styleSheet: markdown,
       softLineBreak: true,
       shrinkWrap: true,
