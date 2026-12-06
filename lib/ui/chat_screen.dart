@@ -68,7 +68,9 @@ class _ChatScreenState extends State<ChatScreen> {
   final FocusNode _inputFocus = FocusNode();
   final ScrollController _messageScroll = ScrollController();
   ChatSession? _observedSession;
-  bool _scrollCorrectionScheduled = false;
+  bool _followLatestScheduled = false;
+  bool _initialScrollScheduled = false;
+  bool _messagesVisible = false;
   late final ChatViewModel _viewModel;
   LlmChatMessage? _questionContext;
 
@@ -98,7 +100,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   void _detachObservedSession(ChatSession session) {
     if (identical(_observedSession, session)) {
-      session.removeListener(_keepReadingPosition);
+      session.removeListener(_followLatestIfNeeded);
       _observedSession = null;
     }
   }
@@ -122,6 +124,7 @@ class _ChatScreenState extends State<ChatScreen> {
           trimmed,
           onAccepted: () {
             if (!mounted) return;
+            _jumpToLatestAfterFrame();
             if (_input.text == originalInput) {
               _input.clear();
             } else if (_input.text.startsWith(originalInput)) {
@@ -316,30 +319,31 @@ class _ChatScreenState extends State<ChatScreen> {
     ],
   );
 
-  void _keepReadingPosition() {
-    if (!_messageScroll.hasClients ||
-        _messageScroll.position.pixels < 48 ||
-        _scrollCorrectionScheduled) {
+  void _jumpToLatestAfterFrame() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _messageScroll.hasClients) {
+        _messageScroll.jumpTo(_messageScroll.position.maxScrollExtent);
+      }
+    });
+  }
+
+  void _followLatestIfNeeded() {
+    if (!_messageScroll.hasClients || _followLatestScheduled) return;
+    final position = _messageScroll.position;
+    if (position.isScrollingNotifier.value ||
+        position.maxScrollExtent - position.pixels > 48) {
       return;
     }
-    final before = _messageScroll.position.maxScrollExtent;
-    final offset = _messageScroll.offset;
-    _scrollCorrectionScheduled = true;
+    final offset = position.pixels;
+    _followLatestScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _scrollCorrectionScheduled = false;
+      _followLatestScheduled = false;
       if (!mounted || !_messageScroll.hasClients) return;
-      final position = _messageScroll.position;
-      if (position.isScrollingNotifier.value ||
-          (position.pixels - offset).abs() > 2 ||
-          position.maxScrollExtent == before) {
-        return;
+      final current = _messageScroll.position;
+      if (!current.isScrollingNotifier.value &&
+          (current.pixels - offset).abs() <= 2) {
+        _messageScroll.jumpTo(current.maxScrollExtent);
       }
-      _messageScroll.jumpTo(
-        (offset + position.maxScrollExtent - before).clamp(
-          0.0,
-          position.maxScrollExtent,
-        ),
-      );
     });
   }
 
@@ -483,39 +487,59 @@ class _ChatScreenState extends State<ChatScreen> {
     final messages = _viewModel.messages;
     final current = _viewModel.session;
     if (!identical(current, _observedSession)) {
-      _observedSession?.removeListener(_keepReadingPosition);
+      _observedSession?.removeListener(_followLatestIfNeeded);
       _observedSession = current;
-      current?.addListener(_keepReadingPosition);
+      current?.addListener(_followLatestIfNeeded);
     }
-    return ListView.builder(
-      controller: _messageScroll,
-      reverse: true,
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-      itemCount: messages.length + (_questionContext == null ? 0 : 1),
-      itemBuilder: (context, index) {
-        if (index == messages.length) {
-          return _messageItem(
-            _questionContext!,
-            streaming: false,
-            retryable: false,
-          );
-        }
-        final message = messages[messages.length - 1 - index];
-        final isLast = index == 0;
-        final session = _viewModel.session;
-        if (!isLast || session == null) {
-          return _messageItem(message, streaming: false, retryable: false);
-        }
+    if (!_messageScroll.hasClients && !_initialScrollScheduled) {
+      _initialScrollScheduled = true;
+      _messagesVisible = false;
+      _jumpToLatestAfterFrame();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        // The first jump can land on an estimated sliver extent. Layout the
+        // latest items before settling on the exact bottom and revealing.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          if (_messageScroll.hasClients) {
+            _messageScroll.jumpTo(_messageScroll.position.maxScrollExtent);
+          }
+          _initialScrollScheduled = false;
+          setState(() => _messagesVisible = true);
+        });
+      });
+    }
+    return Opacity(
+      opacity: _messagesVisible ? 1 : 0,
+      child: ListView.builder(
+        controller: _messageScroll,
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+        itemCount: messages.length + (_questionContext == null ? 0 : 1),
+        itemBuilder: (context, index) {
+          if (_questionContext != null && index == 0) {
+            return _messageItem(
+              _questionContext!,
+              streaming: false,
+              retryable: false,
+            );
+          }
+          final messageIndex = index - (_questionContext == null ? 0 : 1);
+          final message = messages[messageIndex];
+          final isLast = messageIndex == messages.length - 1;
+          final session = _viewModel.session;
+          if (!isLast || session == null) {
+            return _messageItem(message, streaming: false, retryable: false);
+          }
 
-        return AnimatedBuilder(
-          animation: session,
-          builder: (context, _) => _messageItem(
-            message,
-            streaming: _viewModel.streaming,
-            retryable: _viewModel.retryPrompt != null,
-          ),
-        );
-      },
+          return AnimatedBuilder(
+            animation: session,
+            builder: (context, _) => _messageItem(
+              message,
+              streaming: _viewModel.streaming,
+              retryable: _viewModel.retryPrompt != null,
+            ),
+          );
+        },
+      ),
     );
   }
 

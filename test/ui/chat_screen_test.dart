@@ -615,16 +615,24 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     final oldOffset = controller.offset;
     final oldMax = controller.position.maxScrollExtent;
-    expect(oldOffset, greaterThan(48));
+    expect(oldMax - oldOffset, greaterThan(48));
+    final archived = find.text('Archived question 27');
+    expect(archived, findsOneWidget);
+    final beforeY = tester.getTopLeft(archived).dy;
     session.addChunk(List.filled(120, 'extended answer').join(' '));
     await tester.pump();
-    await tester.pump();
-    expect(
-      controller.offset,
-      greaterThan(oldOffset),
-      reason:
-          'max before $oldMax, after ${controller.position.maxScrollExtent}',
-    );
+    expect(controller.offset, closeTo(oldOffset, 2));
+    expect(tester.getTopLeft(archived).dy, closeTo(beforeY, 2));
+    for (var i = 0; i < 10; i++) {
+      session.addChunk(' Additional streaming text for chunk $i.');
+      await tester.pump();
+      expect(controller.offset, closeTo(oldOffset, 2));
+      expect(tester.getTopLeft(archived).dy, closeTo(beforeY, 2));
+      expect(
+        controller.offset,
+        lessThanOrEqualTo(controller.position.maxScrollExtent),
+      );
+    }
     final drag = await tester.startGesture(tester.getCenter(list));
     await drag.moveBy(const Offset(0, 55));
     await tester.pump();
@@ -634,6 +642,76 @@ void main() {
     await tester.pump();
     expect(controller.offset, closeTo(draggingOffset, 2));
     await drag.up();
+    session.finish();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('chat follows new reply while the reader is at the bottom', (
+    tester,
+  ) async {
+    final session = _ScrollSession();
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: ChatScreen(
+          title: 'AI',
+          systemPrompt: 'sys',
+          intro: 'Intro',
+          settingsRepository: repoWith(configuredStorage),
+          sessionFactory: (_, _) => session,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final controller = tester
+        .widget<ListView>(find.byType(ListView).first)
+        .controller!;
+    expect(controller.offset, closeTo(controller.position.maxScrollExtent, 2));
+    await tester.enterText(find.byType(TextField), 'new question');
+    await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+    await tester.pump();
+    session.addChunk(List.filled(40, 'streamed reply').join(' '));
+    await tester.pump();
+    await tester.pump();
+    expect(controller.offset, closeTo(controller.position.maxScrollExtent, 2));
+    session.finish();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('sending from older messages reveals the new reply', (
+    tester,
+  ) async {
+    final session = _ScrollSession();
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: ChatScreen(
+          title: 'AI',
+          systemPrompt: 'sys',
+          intro: 'Intro',
+          settingsRepository: repoWith(configuredStorage),
+          sessionFactory: (_, _) => session,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final list = find.byType(ListView).first;
+    final controller = tester.widget<ListView>(list).controller!;
+    await tester.drag(list, const Offset(0, 180));
+    await tester.pump(const Duration(seconds: 1));
+    expect(
+      controller.position.maxScrollExtent - controller.offset,
+      greaterThan(48),
+    );
+    await tester.enterText(find.byType(TextField), 'new question');
+    await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+    await tester.pump();
+    await tester.pump();
+    expect(controller.offset, closeTo(controller.position.maxScrollExtent, 2));
     session.finish();
     await tester.pumpAndSettle();
   });
