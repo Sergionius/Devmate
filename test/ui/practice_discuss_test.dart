@@ -15,6 +15,7 @@ void main() {
   Future<GoRouter> pumpPractice(
     WidgetTester tester, {
     ValueNotifier<bool>? aiDisabled,
+    TrainingViewModel? training,
   }) async {
     final router = GoRouter(
       initialLocation: '/topic/t1/practice/0',
@@ -24,7 +25,9 @@ void main() {
           builder: (context, state) => PracticeScreen(
             topic: topic,
             initialIndex: 0,
-            viewModel: TrainingViewModel(_MemoryProgressRepository())..load(),
+            viewModel:
+                training ??
+                (TrainingViewModel(_MemoryProgressRepository())..load()),
             aiDisabled: aiDisabled,
           ),
         ),
@@ -35,6 +38,17 @@ void main() {
               children: [
                 const Text('question-chat-marker'),
                 Text('draft:${state.extra ?? ''}'),
+                if (training != null)
+                  TextButton(
+                    onPressed: () async {
+                      await training.record(
+                        topic.questions.first,
+                        knewAnswer: true,
+                      );
+                      if (context.mounted) context.pop();
+                    },
+                    child: const Text('Complete in chat'),
+                  ),
               ],
             ),
           ),
@@ -99,6 +113,23 @@ void main() {
     await tapVisible(tester, find.text('Work through it with AI'));
     expect(find.text('question-chat-marker'), findsOneWidget);
     expect(find.text('draft:Rewrite draft'), findsOneWidget);
+  });
+
+  testWidgets('completion in chat shows success on return without advancing', (
+    tester,
+  ) async {
+    final training = TrainingViewModel(_MemoryProgressRepository());
+    await training.load();
+    final router = await pumpPractice(tester, training: training);
+    await tapVisible(tester, find.text('Work through it with AI'));
+    await tester.tap(find.text('Complete in chat'));
+    await tester.pumpAndSettle();
+    expect(
+      router.routeInformationProvider.value.uri.path,
+      '/topic/t1/practice/0',
+    );
+    expect(find.text('Progress is saved on this device.'), findsOneWidget);
+    expect(training.scoreFor(topic.questions.first), 10);
   });
 
   testWidgets('the AI walkthrough button is hidden when AI is disabled', (

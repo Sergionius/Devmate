@@ -9,7 +9,7 @@ import 'progress_repository.dart';
 import 'topic_catalog.dart';
 import 'topic_draft.dart';
 
-/// Read-only context and proposal tools. No tool writes user data.
+/// Catalog context, proposals, and question-scoped completion tools.
 class ChatTools {
   ChatTools({
     this.catalog,
@@ -18,6 +18,8 @@ class ChatTools {
     this.tavilyKey = '',
     this.searchProvider = 'exa',
     this.allowedEditQuestionId,
+    this.allowedCompleteQuestionId,
+    this.completeQuestion,
     http.Client? client,
     this._progress,
   }) : _client = client ?? http.Client(),
@@ -29,6 +31,8 @@ class ChatTools {
   final String tavilyKey;
   final String searchProvider;
   final String? allowedEditQuestionId;
+  final String? allowedCompleteQuestionId;
+  final Future<bool> Function()? completeQuestion;
   TopicDraft? proposedDraft;
   AnswerUpdate? proposedAnswerUpdate;
 
@@ -109,6 +113,13 @@ class ChatTools {
         },
         ['topic', 'questions'],
       ),
+      if (allowedCompleteQuestionId != null && completeQuestion != null)
+        _tool(
+          'complete_current_question',
+          'Mark only the current practice question as successfully answered after the user demonstrates understanding. This saves progress but does not advance to the next question or close the chat.',
+          {},
+          [],
+        ),
       if (allowedEditQuestionId != null)
         _tool(
           'propose_answer_edit',
@@ -258,6 +269,21 @@ class ChatTools {
             'topic': title,
             'question_count': pairs.length,
             'message': 'The application displays an approval card. Do not claim the content was saved.',
+          });
+        case 'complete_current_question':
+          if (catalog == null ||
+              allowedCompleteQuestionId == null ||
+              completeQuestion == null ||
+              !catalog!.knownQuestionIds.contains(allowedCompleteQuestionId)) {
+            return _error('Question completion is unavailable');
+          }
+          if (!await completeQuestion!()) {
+            return _error('Failed to save question progress');
+          }
+          return jsonEncode({
+            'status': 'completed',
+            'question_id': allowedCompleteQuestionId,
+            'message': 'Progress saved. Stay in this chat; do not advance to another question.',
           });
         case 'propose_answer_edit':
           if (catalog == null) return _error('Catalog unavailable');

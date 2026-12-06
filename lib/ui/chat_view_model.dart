@@ -18,6 +18,7 @@ class ChatViewModel extends ChangeNotifier {
     this.catalog,
     this.appendToTopic,
     this.editQuestionId,
+    this.completeQuestion,
     this.onSessionDetached,
     this.historyRepository,
     this.chatId,
@@ -39,6 +40,7 @@ class ChatViewModel extends ChangeNotifier {
   final String? appendToTopic;
 
   final String? editQuestionId;
+  final Future<bool> Function()? completeQuestion;
 
   final void Function(ChatSession session)? onSessionDetached;
   final ChatHistoryRepository? historyRepository;
@@ -131,6 +133,10 @@ class ChatViewModel extends ChangeNotifier {
                 tavilyKey: _tavilyKey,
                 searchProvider: _searchProvider,
                 allowedEditQuestionId: editQuestionId,
+                allowedCompleteQuestionId: completeQuestion == null
+                    ? null
+                    : editQuestionId,
+                completeQuestion: completeQuestion,
               ),
             )
           : !_customSessionFactory
@@ -144,6 +150,10 @@ class ChatViewModel extends ChangeNotifier {
                 tavilyKey: _tavilyKey,
                 searchProvider: _searchProvider,
                 allowedEditQuestionId: editQuestionId,
+                allowedCompleteQuestionId: completeQuestion == null
+                    ? null
+                    : editQuestionId,
+                completeQuestion: completeQuestion,
               ),
             )
           : _sessionFactory(settings, systemPrompt),

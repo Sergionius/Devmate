@@ -236,6 +236,8 @@ GoRouter createRouter(
             settingsRepository: llmSettings,
             catalog: catalog,
             editQuestionId: question.id,
+            completeQuestion: () =>
+                viewModel.record(question, knewAnswer: true),
           );
         },
       ),

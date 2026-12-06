@@ -105,6 +105,71 @@ void main() {
     },
   );
 
+  test('completion tool is scoped to the current practice question', () async {
+    var calls = 0;
+    final otherChat = ChatTools(catalog: catalog, exaKey: '');
+    final tools = ChatTools(
+      catalog: catalog,
+      exaKey: '',
+      allowedCompleteQuestionId: 'q1',
+      completeQuestion: () async {
+        calls++;
+        return true;
+      },
+    );
+    addTearDown(otherChat.dispose);
+    addTearDown(tools.dispose);
+    expect(
+      otherChat.definitions.map((t) => t.function.name),
+      isNot(contains('complete_current_question')),
+    );
+    expect(
+      tools.definitions.map((t) => t.function.name),
+      contains('complete_current_question'),
+    );
+    final result = jsonDecode(
+      await tools.execute('complete_current_question', '{}'),
+    );
+    expect(result['status'], 'completed');
+    expect(result['question_id'], 'q1');
+    expect(calls, 1);
+    final denied = ChatTools(
+      catalog: catalog,
+      exaKey: '',
+      allowedCompleteQuestionId: 'unknown',
+      completeQuestion: () async {
+        calls++;
+        return true;
+      },
+    );
+    addTearDown(denied.dispose);
+    expect(
+      jsonDecode(
+        await denied.execute('complete_current_question', '{}'),
+      )['error'],
+      isNotNull,
+    );
+    expect(calls, 1);
+  });
+
+  test(
+    'completion tool reports failed persistence without claiming success',
+    () async {
+      final tools = ChatTools(
+        catalog: catalog,
+        exaKey: '',
+        allowedCompleteQuestionId: 'q1',
+        completeQuestion: () async => false,
+      );
+      addTearDown(tools.dispose);
+      final result = jsonDecode(
+        await tools.execute('complete_current_question', '{}'),
+      );
+      expect(result['error'], isNotNull);
+      expect(result['status'], isNull);
+    },
+  );
+
   test(
     'Exa search authenticates, returns URLs, and only fetches found URLs',
     () async {
