@@ -72,6 +72,9 @@ class _ChatScreenState extends State<ChatScreen> {
   final ScrollController _messageScroll = ScrollController();
   ChatSession? _observedSession;
   bool _followLatestScheduled = false;
+  bool _initialScrollScheduled = false;
+  bool _messagesVisible = false;
+  int _settleRevision = 0;
   late final ChatViewModel _viewModel;
   LlmChatMessage? _questionContext;
 
@@ -131,7 +134,7 @@ class _ChatScreenState extends State<ChatScreen> {
             } else if (_input.text.startsWith(originalInput)) {
               _input.text = _input.text.substring(originalInput.length);
             }
-            _jumpToLatestAfterFrame();
+            _settleAtLatest();
           },
         )
         .then((_) {
@@ -324,19 +327,43 @@ class _ChatScreenState extends State<ChatScreen> {
     ],
   );
 
-  void _jumpToLatestAfterFrame() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _messageScroll.hasClients) {
-        _messageScroll.jumpTo(_messageScroll.position.minScrollExtent);
+  void _settleAtLatest() {
+    final revision = ++_settleRevision;
+    if (_messagesVisible) {
+      if (_messageScroll.hasClients) {
+        setState(() => _messagesVisible = false);
+      } else {
+        _messagesVisible = false;
       }
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || revision != _settleRevision) return;
+      if (_messageScroll.hasClients) {
+        _messageScroll.jumpTo(_messageScroll.position.maxScrollExtent);
+      }
+      // A lazy sliver may initially estimate the height of a long outgoing
+      // message. Keep the list hidden until its actual extent has been laid out.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || revision != _settleRevision) return;
+        if (_messageScroll.hasClients) {
+          _messageScroll.jumpTo(_messageScroll.position.maxScrollExtent);
+        }
+        _initialScrollScheduled = false;
+        setState(() => _messagesVisible = true);
+      });
+      WidgetsBinding.instance.scheduleFrame();
     });
   }
 
   void _followLatestIfNeeded() {
-    if (!_messageScroll.hasClients || _followLatestScheduled) return;
+    if (!_messageScroll.hasClients ||
+        _followLatestScheduled ||
+        !_messagesVisible) {
+      return;
+    }
     final position = _messageScroll.position;
     if (position.isScrollingNotifier.value ||
-        position.pixels - position.minScrollExtent > 48) {
+        position.maxScrollExtent - position.pixels > 48) {
       return;
     }
     final offset = position.pixels;
@@ -347,7 +374,7 @@ class _ChatScreenState extends State<ChatScreen> {
       final current = _messageScroll.position;
       if (!current.isScrollingNotifier.value &&
           (current.pixels - offset).abs() <= 2) {
-        _messageScroll.jumpTo(current.minScrollExtent);
+        _messageScroll.jumpTo(current.maxScrollExtent);
       }
     });
   }
@@ -494,36 +521,40 @@ class _ChatScreenState extends State<ChatScreen> {
       _observedSession = current;
       current?.addListener(_followLatestIfNeeded);
     }
-    return ListView.builder(
-      controller: _messageScroll,
-      reverse: true,
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-      itemCount: messages.length + (_questionContext == null ? 0 : 1),
-      itemBuilder: (context, index) {
-        if (index == messages.length) {
-          return _messageItem(
-            _questionContext!,
-            streaming: false,
-            retryable: false,
+    if (!_messageScroll.hasClients && !_initialScrollScheduled) {
+      _initialScrollScheduled = true;
+      _settleAtLatest();
+    }
+    return Opacity(
+      opacity: _messagesVisible ? 1 : 0,
+      child: ListView.builder(
+        controller: _messageScroll,
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+        itemCount: messages.length + (_questionContext == null ? 0 : 1),
+        itemBuilder: (context, index) {
+          if (_questionContext != null && index == 0) {
+            return _messageItem(
+              _questionContext!,
+              streaming: false,
+              retryable: false,
+            );
+          }
+          final messageIndex = index - (_questionContext == null ? 0 : 1);
+          final message = messages[messageIndex];
+          final isLast = messageIndex == messages.length - 1;
+          if (!isLast || current == null) {
+            return _messageItem(message, streaming: false, retryable: false);
+          }
+          return AnimatedBuilder(
+            animation: current,
+            builder: (context, _) => _messageItem(
+              message,
+              streaming: _viewModel.streaming,
+              retryable: _viewModel.retryPrompt != null,
+            ),
           );
-        }
-        final messageIndex = messages.length - 1 - index;
-        final message = messages[messageIndex];
-        final isLast = messageIndex == messages.length - 1;
-        final session = _viewModel.session;
-        if (!isLast || session == null) {
-          return _messageItem(message, streaming: false, retryable: false);
-        }
-
-        return AnimatedBuilder(
-          animation: session,
-          builder: (context, _) => _messageItem(
-            message,
-            streaming: _viewModel.streaming,
-            retryable: _viewModel.retryPrompt != null,
-          ),
-        );
-      },
+        },
+      ),
     );
   }
 

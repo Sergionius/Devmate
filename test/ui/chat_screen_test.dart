@@ -662,12 +662,13 @@ void main() {
     await tester.enterText(find.byType(TextField), 'new question');
     await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
     await tester.pump();
+    await tester.pump();
     final list = find.byType(ListView).first;
     final controller = tester.widget<ListView>(list).controller!;
     await tester.drag(list, const Offset(0, 120));
     await tester.pump(const Duration(seconds: 1));
     final oldOffset = controller.offset;
-    expect(oldOffset, greaterThan(48));
+    expect(controller.position.maxScrollExtent - oldOffset, greaterThan(48));
     session.addChunk(List.filled(120, 'extended answer').join(' '));
     await tester.pump();
     expect(controller.offset, closeTo(oldOffset, 2));
@@ -715,14 +716,14 @@ void main() {
     final controller = tester
         .widget<ListView>(find.byType(ListView).first)
         .controller!;
-    expect(controller.offset, closeTo(controller.position.minScrollExtent, 2));
+    expect(controller.offset, closeTo(controller.position.maxScrollExtent, 2));
     await tester.enterText(find.byType(TextField), 'new question');
     await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
     await tester.pump();
     session.addChunk(List.filled(40, 'streamed reply').join(' '));
     await tester.pump();
     await tester.pump();
-    expect(controller.offset, closeTo(controller.position.minScrollExtent, 2));
+    expect(controller.offset, closeTo(controller.position.maxScrollExtent, 2));
     session.finish();
     await tester.pumpAndSettle();
   });
@@ -754,17 +755,64 @@ void main() {
       List.filled(90, 'A long question').join(' '),
     );
     await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
-    for (var frame = 0; frame < 5; frame++) {
+    await tester.pump();
+    expect(tester.widget<Opacity>(find.byType(Opacity).first).opacity, 0);
+    await tester.pump();
+    expect(tester.widget<Opacity>(find.byType(Opacity).first).opacity, 0);
+    expect(controller.offset, closeTo(controller.position.maxScrollExtent, 2));
+    await tester.pump();
+    expect(tester.widget<Opacity>(find.byType(Opacity).first).opacity, 1);
+    for (var frame = 0; frame < 3; frame++) {
       await tester.pump();
       expect(
         controller.offset,
-        closeTo(controller.position.minScrollExtent, 2),
+        closeTo(controller.position.maxScrollExtent, 2),
       );
     }
-    expect(controller.offset, closeTo(controller.position.minScrollExtent, 2));
     session.finish();
     await tester.pumpAndSettle();
   });
+
+  testWidgets(
+    'first long message stays hidden until its scroll position settles',
+    (tester) async {
+      final session = _SlowStartSession();
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: ChatScreen(
+            title: 'AI',
+            systemPrompt: 'sys',
+            intro: 'Intro',
+            settingsRepository: repoWith(configuredStorage),
+            sessionFactory: (_, _) => session,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byType(TextField),
+        List.filled(90, 'Long initial message').join(' '),
+      );
+      await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+      await tester.pump();
+      final controller = tester
+          .widget<ListView>(find.byType(ListView).first)
+          .controller!;
+      expect(tester.widget<Opacity>(find.byType(Opacity).first).opacity, 0);
+      await tester.pump();
+      expect(
+        controller.offset,
+        closeTo(controller.position.maxScrollExtent, 2),
+      );
+      await tester.pump();
+      expect(tester.widget<Opacity>(find.byType(Opacity).first).opacity, 1);
+      session.release();
+      await tester.pumpAndSettle();
+    },
+  );
 
   testWidgets('sending from older messages reveals the new reply', (
     tester,
@@ -790,14 +838,14 @@ void main() {
     await tester.drag(list, const Offset(0, 180));
     await tester.pump(const Duration(seconds: 1));
     expect(
-      controller.offset - controller.position.minScrollExtent,
+      controller.position.maxScrollExtent - controller.offset,
       greaterThan(48),
     );
     await tester.enterText(find.byType(TextField), 'new question');
     await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
     await tester.pump();
     await tester.pump();
-    expect(controller.offset, closeTo(controller.position.minScrollExtent, 2));
+    expect(controller.offset, closeTo(controller.position.maxScrollExtent, 2));
     session.finish();
     await tester.pumpAndSettle();
   });
@@ -928,7 +976,7 @@ void main() {
     await tester.tap(find.text('Copy'));
     await tester.pumpAndSettle();
     expect(copied, 'Partial');
-    await tester.tap(find.byTooltip('Copy').first);
+    await tester.tap(find.byTooltip('Copy').last);
     await tester.pump();
     expect(copied, contains('Partial answer'));
     expect(copied, contains('The reply was interrupted'));
