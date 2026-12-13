@@ -61,4 +61,10 @@ for size in (192, 512):
     save(IMAGE, f"web/icons/Icon-maskable-{size}.png", size)
 save(IMAGE, "web/favicon.png", 48)
 
-print("Generated iOS, macOS, Android launcher/adaptive/notification, and Web icons.")
+# Windows app icon: one multi-resolution .ico from the same opaque artwork as
+# iOS and macOS. Pillow derives every size from the source image itself.
+ico = ROOT / "windows/runner/resources/app_icon.ico"
+ico.parent.mkdir(parents=True, exist_ok=True)
+IMAGE.save(ico, format="ICO", sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+
+print("Generated iOS, macOS, Android launcher/adaptive/notification, Windows, and Web icons.")
