@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:share_plus/share_plus.dart';
 
 import 'transfer_file_writer.dart';
@@ -18,10 +19,18 @@ Future<String?> defaultPickJsonFile() async {
   return utf8.decode(await file.readAsBytes());
 }
 
-/// Hands a JSON document to the platform share sheet as a file: "Save to
-/// Files" (anywhere, including iCloud Drive) on iOS, other apps or Drive on
-/// Android, a download on web.
+/// Saves a JSON document with Save As on Windows. Other platforms use their
+/// share sheet: Files on iOS, other apps on Android, and a download on web.
 Future<void> defaultShareJsonFile(String fileName, String content) async {
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows) {
+    // saveFile writes the bytes itself; null means the user cancelled.
+    await FilePicker.saveFile(
+      fileName: fileName,
+      bytes: Uint8List.fromList(utf8.encode(content)),
+      mimeType: 'application/json',
+    );
+    return;
+  }
   final file = await writeJsonShareFile(fileName, content);
   await SharePlus.instance.share(ShareParams(files: [file]));
 }

@@ -52,18 +52,18 @@ A Windows installer, store publication, automatic Windows releases, and changes 
 **Files:**
 - Modify: `lib/data/transfer_defaults.dart`
 
-- [ ] In `defaultShareJsonFile`, select the Windows-specific path only for native Windows. Pass UTF-8 encoded JSON, the existing `.json` filename, and `application/json` to `FilePicker.saveFile`.
-- [ ] Treat a cancelled Save As dialog as a normal cancellation. Preserve the existing `share_plus` path on other platforms and preserve text sharing on Windows.
-- [ ] Keep the existing `DataSettingsScreen.shareJsonFile` callback contract so both question and full-backup exports use the new behavior without changing their callers.
+- [x] In `defaultShareJsonFile`, select the Windows-specific path only for native Windows. Pass UTF-8 encoded JSON, the existing `.json` filename, and `application/json` to `FilePicker.saveFile`.
+- [x] Treat a cancelled Save As dialog as a normal cancellation. Preserve the existing `share_plus` path on other platforms and preserve text sharing on Windows.
+- [x] Keep the existing `DataSettingsScreen.shareJsonFile` callback contract so both question and full-backup exports use the new behavior without changing their callers.
 
 ### Task 3: Document Windows development and behavior
 
 **Files:**
 - Modify: `README.md`
 
-- [ ] Add Windows to the supported-platform list and show `flutter run -d windows` with the Windows build-tool prerequisites.
-- [ ] Describe Windows secure key storage, native provider requests, JSON Save As exports, and how the Windows icon is regenerated.
-- [ ] Keep the warning against distributing builds containing keys supplied through `--dart-define-from-file`.
+- [x] Add Windows to the supported-platform list and show `flutter run -d windows` with the Windows build-tool prerequisites.
+- [x] Describe Windows secure key storage, native provider requests, JSON Save As exports, and how the Windows icon is regenerated.
+- [x] Keep the warning against distributing builds containing keys supplied through `--dart-define-from-file`.
 
 ## Validation
 
