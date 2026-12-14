@@ -16,13 +16,13 @@ class PracticeScreen extends StatefulWidget {
     required this.topic,
     required this.initialIndex,
     required this.viewModel,
-    this.aiDisabled,
+    this.aiDisabled = false,
   });
   final InterviewTopic topic;
   final int initialIndex;
   final TrainingViewModel viewModel;
 
-  final ValueListenable<bool>? aiDisabled;
+  final bool aiDisabled;
 
   @override
   State<PracticeScreen> createState() => _PracticeScreenState();

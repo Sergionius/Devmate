@@ -16,13 +16,13 @@ class TopicScreen extends StatefulWidget {
     required this.topic,
     required this.viewModel,
     required this.catalog,
-    this.aiDisabled,
+    this.aiDisabled = false,
   });
   final InterviewTopic topic;
   final TrainingViewModel viewModel;
   final TopicCatalog catalog;
 
-  final ValueListenable<bool>? aiDisabled;
+  final bool aiDisabled;
 
   @override
   State<TopicScreen> createState() => _TopicScreenState();

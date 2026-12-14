@@ -14,7 +14,7 @@ void main() {
 
   Future<GoRouter> pumpPractice(
     WidgetTester tester, {
-    ValueNotifier<bool>? aiDisabled,
+    bool aiDisabled = false,
     TrainingViewModel? training,
   }) async {
     final router = GoRouter(
@@ -135,7 +135,7 @@ void main() {
   testWidgets('the AI walkthrough button is hidden when AI is disabled', (
     tester,
   ) async {
-    await pumpPractice(tester, aiDisabled: ValueNotifier<bool>(true));
+    await pumpPractice(tester, aiDisabled: true);
 
     expect(find.text('Work through it with AI'), findsNothing);
 

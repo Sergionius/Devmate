@@ -16,13 +16,13 @@ class VacancyScreen extends StatefulWidget {
     super.key,
     required this.catalog,
     required this.settings,
-    this.aiDisabled,
+    this.aiDisabled = false,
     this.sessionFactory,
   });
 
   final TopicCatalog catalog;
   final LlmSettingsRepository settings;
-  final ValueListenable<bool>? aiDisabled;
+  final bool aiDisabled;
   final ChatSession Function(LlmSettings, String)? sessionFactory;
 
   @override
@@ -41,20 +41,17 @@ class _VacancyScreenState extends State<VacancyScreen> {
   String _topicId = '';
 
   @override
-  void initState() {
-    super.initState();
-    widget.aiDisabled?.addListener(_onAiDisabled);
-  }
-
-  void _onAiDisabled() {
-    if ((widget.aiDisabled?.value ?? false) &&
-        _model.phase == VacancyPhase.generating) {
-      _model.cancelGeneration();
+  void didUpdateWidget(VacancyScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The router rebuilds this screen when AI availability flips; cancel a
+    // running generation the moment AI becomes disabled.
+    if (!oldWidget.aiDisabled && widget.aiDisabled) {
+      if (_model.phase == VacancyPhase.generating) _model.cancelGeneration();
     }
   }
 
   Future<void> _generate() async {
-    if (widget.aiDisabled?.value ?? false) return;
+    if (widget.aiDisabled) return;
     if (_vacancy.text.trim().isEmpty) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(context.l10n.vacancyEnterText)));
@@ -69,7 +66,7 @@ class _VacancyScreenState extends State<VacancyScreen> {
         cancelLabel: context.l10n.cancelAction,
         destructive: true,
       );
-      if (replace != true || !mounted || (widget.aiDisabled?.value ?? false)) {
+      if (replace != true || !mounted || widget.aiDisabled) {
         return;
       }
     }
@@ -128,7 +125,7 @@ class _VacancyScreenState extends State<VacancyScreen> {
   }
 
   Future<void> _save() async {
-    if (widget.aiDisabled?.value ?? false) return;
+    if (widget.aiDisabled) return;
     final saved = await _model.save(
       topicId: _topicId.isEmpty ? null : _topicId,
       title: _title.text,
@@ -158,7 +155,6 @@ class _VacancyScreenState extends State<VacancyScreen> {
 
   @override
   void dispose() {
-    widget.aiDisabled?.removeListener(_onAiDisabled);
     _model.dispose();
     _vacancy.dispose();
     _title.dispose();
@@ -170,9 +166,9 @@ class _VacancyScreenState extends State<VacancyScreen> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(context.l10n.vacancyTitle)),
     body: ListenableBuilder(
-      listenable: Listenable.merge([_model, widget.catalog, widget.aiDisabled]),
+      listenable: Listenable.merge([_model, widget.catalog]),
       builder: (context, _) {
-        if (widget.aiDisabled?.value ?? false) {
+        if (widget.aiDisabled) {
           return Center(child: Text(context.l10n.vacancyAiDisabled));
         }
         final busy =

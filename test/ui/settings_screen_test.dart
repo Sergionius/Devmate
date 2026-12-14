@@ -5,7 +5,6 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:devmate/app/router.dart';
 import 'package:devmate/core/design_system/design_system.dart';
 import 'package:devmate/core/widgets/platform_ui.dart';
-import 'package:devmate/data/app_preferences.dart';
 import 'package:devmate/data/chat_history_repository.dart';
 import 'package:devmate/data/data_transfer.dart';
 import 'package:devmate/data/llm_chat_provider.dart';
@@ -13,13 +12,20 @@ import 'package:devmate/data/llm_settings.dart';
 import 'package:devmate/data/progress_repository.dart';
 import 'package:devmate/data/topic_catalog.dart';
 import 'package:devmate/domain/question.dart';
+import 'package:devmate/features/settings/data/datasources/preferences_local_datasource.dart';
+import 'package:devmate/features/settings/data/repositories/preferences_repository_impl.dart';
+import 'package:devmate/features/settings/domain/entities/app_preferences.dart';
+import 'package:devmate/features/settings/presentation/cubit/settings_cubit.dart';
+import 'package:devmate/features/settings/presentation/cubit/settings_state.dart';
+import 'package:devmate/features/settings/presentation/preferences_locale.dart';
+import 'package:devmate/features/settings/presentation/screens/settings_screen.dart';
 import 'package:devmate/l10n/app_localizations.dart';
 import 'package:devmate/ui/ai_settings_screen.dart';
 import 'package:devmate/ui/data_settings_screen.dart';
-import 'package:devmate/ui/settings_screen.dart';
 import 'package:devmate/ui/training_view_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -58,6 +64,26 @@ MaterialApp _routerApp(GoRouter router) => MaterialApp.router(
   localizationsDelegates: AppLocalizations.localizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
 );
+
+PreferencesRepositoryImpl newPreferences() =>
+    PreferencesRepositoryImpl(PreferencesLocalDatasource());
+
+/// MaterialApp wired to the settings cubit the same way DevmateApp is, so
+/// theme and language changes apply to the whole harness, not just the
+/// screen under test.
+Widget settingsApp(SettingsCubit settings) =>
+    BlocBuilder<SettingsCubit, SettingsState>(
+      bloc: settings,
+      builder: (context, state) => MaterialApp(
+        theme: devmateLightTheme(),
+        darkTheme: devmateTheme(),
+        themeMode: state.theme.mode,
+        locale: state.language.locale ?? const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: SettingsScreen(settings: settings),
+      ),
+    );
 
 void main() {
   tearDown(() {
@@ -306,20 +332,10 @@ void main() {
   ) async {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.withData({});
-    final appPreferences = AppPreferencesRepository();
-    final appLocale = ValueNotifier<Locale?>(null);
+    final preferences = newPreferences();
+    final settings = SettingsCubit(preferences);
 
-    await tester.pumpWidget(
-      MaterialApp(
-        locale: const Locale('en'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: SettingsScreen(
-          appLocale: appLocale,
-          appPreferences: appPreferences,
-        ),
-      ),
-    );
+    await tester.pumpWidget(settingsApp(settings));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byType(DropdownButtonFormField<AppLanguage>));
@@ -327,8 +343,10 @@ void main() {
     await tester.tap(find.text('English').last);
     await tester.pumpAndSettle();
 
-    expect(appLocale.value, const Locale('en'));
-    expect(await appPreferences.loadLanguage(), AppLanguage.english);
+    expect(settings.state.language, AppLanguage.english);
+    expect(await preferences.loadLanguage(), AppLanguage.english);
+    final context = tester.element(find.byType(SettingsScreen));
+    expect(Localizations.localeOf(context), const Locale('en'));
   });
 
   testWidgets('iOS language uses an action sheet and persists selection', (
@@ -337,17 +355,9 @@ void main() {
     await withPlatform(tester, TargetPlatform.iOS, () async {
       SharedPreferencesAsyncPlatform.instance =
           InMemorySharedPreferencesAsync.withData({});
-      final preferences = AppPreferencesRepository();
-      final locale = ValueNotifier<Locale?>(null);
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: devmateTheme(),
-          locale: const Locale('en'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: SettingsScreen(appLocale: locale, appPreferences: preferences),
-        ),
-      );
+      final preferences = newPreferences();
+      final settings = SettingsCubit(preferences);
+      await tester.pumpWidget(settingsApp(settings));
       await tester.pumpAndSettle();
       expect(find.byType(DropdownButtonFormField<AppLanguage>), findsNothing);
       await tester.tap(find.widgetWithText(OutlinedButton, 'App language'));
@@ -355,7 +365,7 @@ void main() {
       expect(find.byType(CupertinoActionSheet), findsOneWidget);
       await tester.tap(find.text('English').last);
       await tester.pumpAndSettle();
-      expect(locale.value, const Locale('en'));
+      expect(settings.state.language, AppLanguage.english);
       expect(await preferences.loadLanguage(), AppLanguage.english);
     });
   });
@@ -366,25 +376,9 @@ void main() {
     await withPlatform(tester, TargetPlatform.iOS, () async {
       SharedPreferencesAsyncPlatform.instance =
           InMemorySharedPreferencesAsync.withData({});
-      final preferences = AppPreferencesRepository();
-      final themeMode = ValueNotifier<ThemeMode>(ThemeMode.dark);
-      await tester.pumpWidget(
-        ValueListenableBuilder<ThemeMode>(
-          valueListenable: themeMode,
-          builder: (context, mode, _) => MaterialApp(
-            theme: devmateLightTheme(),
-            darkTheme: devmateTheme(),
-            themeMode: mode,
-            locale: const Locale('en'),
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            home: SettingsScreen(
-              themeMode: themeMode,
-              appPreferences: preferences,
-            ),
-          ),
-        ),
-      );
+      final preferences = newPreferences();
+      final settings = SettingsCubit(preferences);
+      await tester.pumpWidget(settingsApp(settings));
       await tester.pumpAndSettle();
       expect(
         find.byType(DropdownButtonFormField<AppThemePreference>),
@@ -395,7 +389,7 @@ void main() {
       expect(find.byType(CupertinoActionSheet), findsOneWidget);
       await tester.tap(find.text('Dark').last);
       await tester.pumpAndSettle();
-      expect(themeMode.value, ThemeMode.dark);
+      expect(settings.state.theme, AppThemePreference.dark);
       expect(await preferences.loadTheme(), AppThemePreference.dark);
       final context = tester.element(find.byType(Scaffold).first);
       expect(Theme.of(context).brightness, Brightness.dark);
@@ -408,17 +402,9 @@ void main() {
     await withPlatform(tester, TargetPlatform.macOS, () async {
       SharedPreferencesAsyncPlatform.instance =
           InMemorySharedPreferencesAsync.withData({});
-      final preferences = AppPreferencesRepository();
-      final locale = ValueNotifier<Locale?>(null);
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: devmateTheme(),
-          locale: const Locale('en'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: SettingsScreen(appLocale: locale, appPreferences: preferences),
-        ),
-      );
+      final preferences = newPreferences();
+      final settings = SettingsCubit(preferences);
+      await tester.pumpWidget(settingsApp(settings));
       await tester.pumpAndSettle();
       expect(find.byType(DropdownButtonFormField<AppLanguage>), findsNothing);
       expect(find.byType(DevmateChoiceField<AppLanguage>), findsOneWidget);
@@ -440,7 +426,7 @@ void main() {
       );
       await tester.tap(find.text('English').last);
       await tester.pumpAndSettle();
-      expect(locale.value, const Locale('en'));
+      expect(settings.state.language, AppLanguage.english);
       expect(await preferences.loadLanguage(), AppLanguage.english);
     });
   });
@@ -477,24 +463,16 @@ void main() {
     await withPlatform(tester, TargetPlatform.macOS, () async {
       SharedPreferencesAsyncPlatform.instance =
           InMemorySharedPreferencesAsync.withData({});
-      final preferences = AppPreferencesRepository();
-      final mode = ValueNotifier<ThemeMode>(ThemeMode.dark);
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: devmateTheme(),
-          locale: const Locale('en'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: SettingsScreen(themeMode: mode, appPreferences: preferences),
-        ),
-      );
+      final preferences = newPreferences();
+      final settings = SettingsCubit(preferences);
+      await tester.pumpWidget(settingsApp(settings));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(OutlinedButton, 'Appearance'));
       await tester.pumpAndSettle();
       expect(find.byType(MenuItemButton), findsNWidgets(3));
       await tester.tap(find.text('Light').last);
       await tester.pumpAndSettle();
-      expect(mode.value, ThemeMode.light);
+      expect(settings.state.theme, AppThemePreference.light);
       expect(await preferences.loadTheme(), AppThemePreference.light);
 
       final repo = LlmSettingsRepository(storage: MemorySecureStorage());
@@ -529,31 +507,15 @@ void main() {
   testWidgets('theme dropdown on Android applies and persists', (tester) async {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.withData({});
-    final preferences = AppPreferencesRepository();
-    final themeMode = ValueNotifier<ThemeMode>(ThemeMode.dark);
-    await tester.pumpWidget(
-      ValueListenableBuilder<ThemeMode>(
-        valueListenable: themeMode,
-        builder: (context, mode, _) => MaterialApp(
-          theme: devmateLightTheme(),
-          darkTheme: devmateTheme(),
-          themeMode: mode,
-          locale: const Locale('en'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: SettingsScreen(
-            themeMode: themeMode,
-            appPreferences: preferences,
-          ),
-        ),
-      ),
-    );
+    final preferences = newPreferences();
+    final settings = SettingsCubit(preferences);
+    await tester.pumpWidget(settingsApp(settings));
     await tester.pumpAndSettle();
     await tester.tap(find.byType(DropdownButtonFormField<AppThemePreference>));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Light').last);
     await tester.pumpAndSettle();
-    expect(themeMode.value, ThemeMode.light);
+    expect(settings.state.theme, AppThemePreference.light);
     expect(await preferences.loadTheme(), AppThemePreference.light);
     final context = tester.element(find.byType(Scaffold).first);
     expect(Theme.of(context).brightness, Brightness.light);
@@ -572,7 +534,6 @@ void main() {
       model,
       LlmSettingsRepository(storage: MemorySecureStorage()),
       TopicCatalog(),
-      appLocale: ValueNotifier<Locale?>(null),
     );
     addTearDown(router.dispose);
     await tester.pumpWidget(_routerApp(router));
@@ -1007,61 +968,56 @@ void main() {
   ) async {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.withData({});
-    final appPreferences = AppPreferencesRepository();
-    final aiDisabled = ValueNotifier<bool>(false);
+    final appPreferences = newPreferences();
+    final settings = SettingsCubit(appPreferences);
 
     await tester.pumpWidget(
       MaterialApp(
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: SettingsScreen(
-          appPreferences: appPreferences,
-          aiDisabled: aiDisabled,
-        ),
+        home: SettingsScreen(settings: settings),
       ),
     );
     await tester.pumpAndSettle();
 
     expect(find.text('Disable AI'), findsOneWidget);
     expect(find.text('AI provider'), findsOneWidget);
-    expect(aiDisabled.value, isFalse);
+    expect(settings.state.aiDisabled, isFalse);
 
     await tester.tap(find.text('Disable AI'));
     await tester.pumpAndSettle();
 
-    expect(aiDisabled.value, isTrue);
+    expect(settings.state.aiDisabled, isTrue);
     expect(await appPreferences.loadAiDisabled(), isTrue);
     expect(find.text('AI provider'), findsNothing);
     expect(find.text('Questions and data'), findsOneWidget);
 
     await tester.tap(find.text('Disable AI'));
     await tester.pumpAndSettle();
-    expect(aiDisabled.value, isFalse);
+    expect(settings.state.aiDisabled, isFalse);
     expect(find.text('AI provider'), findsOneWidget);
   });
 
   testWidgets('a saved "AI disabled" choice restores on open', (tester) async {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.withData({});
-    final appPreferences = AppPreferencesRepository();
+    final appPreferences = newPreferences();
     await appPreferences.saveAiDisabled(true);
-    final aiDisabled = ValueNotifier<bool>(false);
+    final settings = SettingsCubit(appPreferences);
+    await settings.load();
 
     await tester.pumpWidget(
       MaterialApp(
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: SettingsScreen(
-          appPreferences: appPreferences,
-          aiDisabled: aiDisabled,
-        ),
+        home: SettingsScreen(settings: settings),
       ),
     );
     await tester.pumpAndSettle();
 
-    expect(aiDisabled.value, isTrue);
+    expect(settings.state.aiDisabled, isTrue);
     expect(find.text('AI provider'), findsNothing);
   });
 
@@ -1070,7 +1026,7 @@ void main() {
     late TopicCatalog catalog;
     late _MemoryProgress progress;
     late TrainingViewModel model;
-    late AppPreferencesRepository appPreferences;
+    late PreferencesRepositoryImpl appPreferences;
     late InterviewTopic docker;
 
     Future<void> pumpScreen(
@@ -1118,7 +1074,7 @@ void main() {
       model = TrainingViewModel(progress, catalogRepository: catalog);
       await model.load();
       await model.record(docker.questions.single, knewAnswer: true);
-      appPreferences = AppPreferencesRepository();
+      appPreferences = newPreferences();
       await appPreferences.saveTheme(AppThemePreference.dark);
     });
 

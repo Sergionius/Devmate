@@ -13,13 +13,28 @@
 import 'package:get_it/get_it.dart' as _i174;
 import 'package:injectable/injectable.dart' as _i526;
 
+import '../../features/settings/data/datasources/preferences_local_datasource.dart'
+    as _i480;
+import '../../features/settings/data/repositories/preferences_repository_impl.dart'
+    as _i121;
+import '../../features/settings/domain/repositories/preferences_repository.dart'
+    as _i45;
+
 extension GetItInjectableX on _i174.GetIt {
   // initializes the registration of main-scope dependencies inside of GetIt
   _i174.GetIt init({
     String? environment,
     _i526.EnvironmentFilter? environmentFilter,
   }) {
-    _i526.GetItHelper(this, environment, environmentFilter);
+    final gh = _i526.GetItHelper(this, environment, environmentFilter);
+    gh.lazySingleton<_i480.PreferencesLocalDatasource>(
+      () => _i480.PreferencesLocalDatasource(),
+    );
+    gh.lazySingleton<_i45.PreferencesRepository>(
+      () => _i121.PreferencesRepositoryImpl(
+        gh<_i480.PreferencesLocalDatasource>(),
+      ),
+    );
     return this;
   }
 }

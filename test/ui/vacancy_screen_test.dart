@@ -19,27 +19,26 @@ void main() {
   testWidgets('disabling AI hides vacancy import even on an open screen', (
     tester,
   ) async {
-    final disabled = ValueNotifier<bool>(false);
-    addTearDown(disabled.dispose);
-    await tester.pumpWidget(
-      MaterialApp(
-        locale: const Locale('en'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: VacancyScreen(
-          catalog: TopicCatalog(),
-          settings: LlmSettingsRepository(storage: MemorySecureStorage()),
-          aiDisabled: disabled,
-        ),
+    Widget vacancy({required bool aiDisabled}) => MaterialApp(
+      locale: const Locale('en'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: VacancyScreen(
+        catalog: TopicCatalog(),
+        settings: LlmSettingsRepository(storage: MemorySecureStorage()),
+        aiDisabled: aiDisabled,
       ),
     );
+    await tester.pumpWidget(vacancy(aiDisabled: false));
     await tester.pumpAndSettle();
     expect(find.text('Generate questions'), findsOneWidget);
     final input = tester.widget<TextField>(find.byType(TextField).first);
     expect(input.minLines, 1);
     expect(input.maxLines, 12);
     expect(input.decoration?.hintText, isNotEmpty);
-    disabled.value = true;
+    // The router rebuilds the screen with the new flag when the settings
+    // cubit flips AI availability.
+    await tester.pumpWidget(vacancy(aiDisabled: true));
     await tester.pumpAndSettle();
     expect(find.text('Generate questions'), findsNothing);
     expect(

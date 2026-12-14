@@ -8,12 +8,12 @@ import 'package:share_plus/share_plus.dart';
 import '../core/design_system/design_system.dart';
 import '../core/widgets/platform_ui.dart';
 import '../core/widgets/settings_scaffold.dart';
-import '../data/app_preferences.dart';
 import '../data/chat_history_repository.dart';
 import '../data/data_transfer.dart';
 import '../data/llm_settings.dart';
 import '../data/topic_catalog.dart';
 import '../data/transfer_defaults.dart';
+import '../features/settings/domain/repositories/preferences_repository.dart';
 import '../l10n/l10n.dart';
 import 'training_view_model.dart';
 
@@ -214,7 +214,7 @@ class DataSettingsScreen extends StatefulWidget {
   final LlmSettingsRepository settingsRepository;
   final TopicCatalog catalog;
   final TrainingViewModel viewModel;
-  final AppPreferencesRepository? appPreferences;
+  final PreferencesRepository? appPreferences;
   final ChatHistoryRepository? chatHistory;
 
   /// Reads JSON from a user-picked file; `null` means the user canceled.

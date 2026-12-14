@@ -31,13 +31,13 @@ class HomeScreen extends StatefulWidget {
     required this.viewModel,
     required this.catalog,
     required this.settingsRepository,
-    this.aiDisabled,
+    this.aiDisabled = false,
   });
   final TrainingViewModel viewModel;
   final TopicCatalog catalog;
   final LlmSettingsRepository settingsRepository;
 
-  final ValueListenable<bool>? aiDisabled;
+  final bool aiDisabled;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -63,13 +63,9 @@ class _HomeScreenState extends State<HomeScreen> {
       // Lets the iOS status-bar tap scroll the home list back to top.
       child: Scaffold(
         body: ListenableBuilder(
-          listenable: Listenable.merge([
-            widget.viewModel,
-            widget.catalog,
-            widget.aiDisabled,
-          ]),
+          listenable: Listenable.merge([widget.viewModel, widget.catalog]),
           builder: (context, _) {
-            final aiDisabled = widget.aiDisabled?.value ?? false;
+            final aiDisabled = widget.aiDisabled;
             final webLike = devmateIsWebLike;
             if (widget.viewModel.loading) {
               return const Center(

@@ -1,12 +1,15 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/design_system/design_system.dart';
 import '../core/platform/app_environment.dart';
-import '../data/app_preferences.dart';
 import '../data/chat_history_repository.dart';
 import '../data/llm_settings.dart';
 import '../data/topic_catalog.dart';
+import '../features/settings/presentation/cubit/settings_cubit.dart';
+import '../features/settings/presentation/cubit/settings_state.dart';
+import '../features/settings/presentation/preferences_locale.dart';
 import '../l10n/app_localizations.dart';
 import '../ui/training_view_model.dart';
 import 'router.dart';
@@ -15,31 +18,29 @@ import 'router.dart';
 ///
 /// Owns the single [GoRouter] instance: the router is created once in the
 /// constructor and reused across every theme and locale rebuild below, so
-/// navigation state and deep links survive preference changes. Dependencies
-/// are injected by the composition root ([bootstrap]); widget tests construct
-/// the app directly with their own instances. The host environment is
-/// attached to the router here exactly once.
+/// navigation state and deep links survive preference changes. The
+/// application-scoped [SettingsCubit] drives the interface language and
+/// theme through [BlocBuilder]; the Telegram host theme keeps precedence
+/// over the saved preference. Dependencies are injected by the composition
+/// root ([bootstrap]); widget tests construct the app directly with their
+/// own instances. The host environment is attached to the router here
+/// exactly once.
 class DevmateApp extends StatelessWidget {
   DevmateApp({
     super.key,
     required TrainingViewModel viewModel,
     required LlmSettingsRepository llmSettings,
     required TopicCatalog catalog,
+    SettingsCubit? settings,
     this.locale,
-    this.appLocale,
-    this.aiDisabled,
-    this.themeMode,
-    this.appPreferences,
     this.chatHistory,
     this.environment,
-  }) : router = createRouter(
+  }) : _settings = settings,
+       router = createRouter(
          viewModel,
          llmSettings,
          catalog,
-         appLocale: appLocale,
-         aiDisabled: aiDisabled,
-         themeMode: themeMode,
-         appPreferences: appPreferences,
+         settings: settings,
          chatHistory: chatHistory,
        ) {
     environment?.attachRouter(router);
@@ -49,13 +50,10 @@ class DevmateApp extends StatelessWidget {
   final AppEnvironment? environment;
   final Locale? locale;
 
-  final ValueNotifier<Locale?>? appLocale;
+  /// Application-scoped settings; `null` keeps the defaults (dark theme,
+  /// system language) for tests that do not exercise preferences.
+  final SettingsCubit? _settings;
 
-  final ValueNotifier<bool>? aiDisabled;
-
-  final ValueNotifier<ThemeMode>? themeMode;
-
-  final AppPreferencesRepository? appPreferences;
   final ChatHistoryRepository? chatHistory;
 
   @override
@@ -69,38 +67,22 @@ class DevmateApp extends StatelessWidget {
   }
 
   Widget _buildApp(ThemeMode? hostMode) {
-    final localeNotifier = appLocale;
-    final modeNotifier = themeMode;
-    ThemeMode initialMode() =>
-        effectiveThemeMode(modeNotifier?.value ?? ThemeMode.dark, hostMode);
-
-    Widget app = _materialApp(locale, initialMode());
-    if (localeNotifier != null) {
-      app = ValueListenableBuilder<Locale?>(
-        valueListenable: localeNotifier,
-        builder: (context, value, _) =>
-            _materialApp(value ?? locale, initialMode()),
+    final settingsCubit = _settings;
+    Widget app = _materialApp(
+      locale,
+      effectiveThemeMode(
+        settingsCubit?.state.theme.mode ?? ThemeMode.dark,
+        hostMode,
+      ),
+    );
+    if (settingsCubit != null) {
+      app = BlocBuilder<SettingsCubit, SettingsState>(
+        bloc: settingsCubit,
+        builder: (context, state) => _materialApp(
+          state.language.locale ?? locale,
+          effectiveThemeMode(state.theme.mode, hostMode),
+        ),
       );
-    }
-    if (modeNotifier != null) {
-      if (localeNotifier != null) {
-        app = ValueListenableBuilder<ThemeMode>(
-          valueListenable: modeNotifier,
-          builder: (context, mode, _) => ValueListenableBuilder<Locale?>(
-            valueListenable: localeNotifier,
-            builder: (context, value, _) => _materialApp(
-              value ?? locale,
-              effectiveThemeMode(mode, hostMode),
-            ),
-          ),
-        );
-      } else {
-        app = ValueListenableBuilder<ThemeMode>(
-          valueListenable: modeNotifier,
-          builder: (context, mode, _) =>
-              _materialApp(locale, effectiveThemeMode(mode, hostMode)),
-        );
-      }
     }
     return app;
   }

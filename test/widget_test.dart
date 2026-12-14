@@ -5,6 +5,9 @@ import 'package:devmate/data/llm_settings.dart';
 import 'package:devmate/data/progress_repository.dart';
 import 'package:devmate/data/question_catalog.dart';
 import 'package:devmate/data/topic_catalog.dart';
+import 'package:devmate/features/settings/domain/entities/app_preferences.dart';
+import 'package:devmate/features/settings/domain/repositories/preferences_repository.dart';
+import 'package:devmate/features/settings/presentation/cubit/settings_cubit.dart';
 import 'package:devmate/l10n/app_localizations.dart';
 import 'package:devmate/ui/training_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,6 +23,36 @@ class MemoryProgressRepository implements ProgressRepository {
   Future<void> save(Map<String, int> scores) async {
     this.scores = {...scores};
   }
+}
+
+/// Preferences stub for tests that never touch storage: fixed defaults,
+/// writes are discarded.
+class StaticPreferences implements PreferencesRepository {
+  const StaticPreferences();
+
+  @override
+  Future<AppLanguage> loadLanguage() async => AppLanguage.system;
+
+  @override
+  Future<void> saveLanguage(AppLanguage language) async {}
+
+  @override
+  Future<AppThemePreference> loadTheme() async => AppThemePreference.dark;
+
+  @override
+  Future<void> saveTheme(AppThemePreference theme) async {}
+
+  @override
+  Future<bool> loadAiDisabled() async => false;
+
+  @override
+  Future<void> saveAiDisabled(bool disabled) async {}
+
+  @override
+  Future<Map<String, dynamic>> exportBackup() async => {};
+
+  @override
+  Future<void> restoreBackup(Map<String, dynamic> json) async {}
 }
 
 void main() {
@@ -135,7 +168,7 @@ void main() {
         llmSettings: LlmSettingsRepository(),
         catalog: catalog,
         locale: const Locale('en'),
-        aiDisabled: ValueNotifier(true),
+        settings: SettingsCubit(const StaticPreferences(), aiDisabled: true),
       ),
     );
 
@@ -243,24 +276,29 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('changing appLocale switches the UI instantly', (tester) async {
+  testWidgets('changing the settings language switches the UI instantly', (
+    tester,
+  ) async {
     final repository = MemoryProgressRepository();
     final model = TrainingViewModel(repository);
     await model.load();
-    final appLocale = ValueNotifier<Locale?>(const Locale('en'));
+    final settings = SettingsCubit(
+      const StaticPreferences(),
+      language: AppLanguage.english,
+    );
     await tester.pumpWidget(
       DevmateApp(
         viewModel: model,
         llmSettings: LlmSettingsRepository(),
         catalog: TopicCatalog(baseTopics: questionCatalogFor('en')),
-        appLocale: appLocale,
+        settings: settings,
       ),
     );
     await tester.pumpAndSettle();
 
     expect(find.text('TECH INTERVIEW PREP'), findsOneWidget);
 
-    appLocale.value = const Locale('ru');
+    await settings.changeLanguage(AppLanguage.russian);
     await tester.pumpAndSettle();
 
     final ruEyebrow = lookupAppLocalizations(const Locale('ru')).homeEyebrow;
@@ -268,19 +306,19 @@ void main() {
     expect(find.text('TECH INTERVIEW PREP'), findsNothing);
   });
 
-  testWidgets('theme defaults to dark and switches instantly via notifier', (
+  testWidgets('theme defaults to dark and switches instantly via settings', (
     tester,
   ) async {
     final repository = MemoryProgressRepository();
     final model = TrainingViewModel(repository);
     await model.load();
-    final themeMode = ValueNotifier<ThemeMode>(ThemeMode.dark);
+    final settings = SettingsCubit(const StaticPreferences());
     await tester.pumpWidget(
       DevmateApp(
         viewModel: model,
         llmSettings: LlmSettingsRepository(),
         catalog: TopicCatalog(baseTopics: questionCatalogFor('en')),
-        themeMode: themeMode,
+        settings: settings,
       ),
     );
     await tester.pumpAndSettle();
@@ -289,13 +327,13 @@ void main() {
     expect(Theme.of(context).brightness, Brightness.dark);
     expect(Theme.of(context).scaffoldBackgroundColor, DevmateColors.canvas);
 
-    themeMode.value = ThemeMode.light;
+    await settings.changeTheme(AppThemePreference.light);
     await tester.pumpAndSettle();
 
     expect(Theme.of(context).brightness, Brightness.light);
     expect(Theme.of(context).scaffoldBackgroundColor, const Color(0xFFF7F9F6));
 
-    themeMode.value = ThemeMode.system;
+    await settings.changeTheme(AppThemePreference.system);
     await tester.pumpAndSettle();
     expect(Theme.of(context).brightness, Brightness.light);
   });

@@ -4,12 +4,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/platform/app_environment.dart';
-import '../data/app_preferences.dart';
 import '../data/chat_history_repository.dart';
 import '../data/llm_settings.dart';
 import '../data/progress_repository.dart';
 import '../data/question_catalog.dart';
 import '../data/topic_catalog.dart';
+import '../features/settings/domain/repositories/preferences_repository.dart';
+import '../features/settings/presentation/cubit/settings_cubit.dart';
+import '../features/settings/presentation/preferences_locale.dart';
 import '../ui/training_view_model.dart';
 import 'app.dart';
 import 'di/injection.dart';
@@ -22,43 +24,27 @@ import 'di/injection.dart';
 /// - Application-scoped, owned by the container/this function for the whole
 ///   app run and never recreated by theme or locale rebuilds: the platform
 ///   environment ([AppEnvironment], registered in the DI container),
-///   preferences, AI settings, the catalog, the training ViewModel (a legacy
-///   dependency until its Cubit migration), chat history, and the preference
-///   notifiers. Screens and route builders must never dispose these shared
-///   instances.
+///   preferences (registered in the DI container), the [SettingsCubit],
+///   AI settings, the catalog, the training ViewModel (a legacy dependency
+///   until its Cubit migration), and chat history. Screens and route
+///   builders must never dispose these shared instances.
 /// - Screen-scoped: ViewModels and text/scroll controllers created inside a
 ///   screen's state are owned by that state and disposed with it.
 ///
 /// The loading order is preserved from the previous `main()`: preferences
-/// are read first (language, then AI availability, then theme), the saved
-/// language selects the catalog language, the catalog is loaded, and only
-/// then does training progress loading start.
+/// are read first (language, then AI availability, then theme) by the
+/// settings cubit, the saved language selects the catalog language, the
+/// catalog is loaded, and only then does training progress loading start.
 Future<DevmateApp> bootstrap() async {
   await configureDependencies();
   final environment = getIt<AppEnvironment>();
 
   final llmSettings = LlmSettingsRepository();
-  final appPreferences = AppPreferencesRepository();
-  AppLanguage savedLanguage = AppLanguage.system;
-  try {
-    savedLanguage = await appPreferences.loadLanguage();
-  } catch (error) {
-    debugPrint('main: failed to read saved language: $error');
-  }
-  bool aiDisabled = false;
-  try {
-    aiDisabled = await appPreferences.loadAiDisabled();
-  } catch (error) {
-    debugPrint('main: failed to read AI-disabled setting: $error');
-  }
-  AppThemePreference savedTheme = AppThemePreference.dark;
-  try {
-    savedTheme = await appPreferences.loadTheme();
-  } catch (error) {
-    debugPrint('main: failed to read saved theme: $error');
-  }
+  final preferences = getIt<PreferencesRepository>();
+  final settings = SettingsCubit(preferences);
+  await settings.load();
   final catalogLanguage =
-      savedLanguage.locale?.languageCode ??
+      settings.state.language.locale?.languageCode ??
       WidgetsBinding.instance.platformDispatcher.locale.languageCode;
   final catalog = TopicCatalog(
     userTopicsRepository: LocalUserTopicsRepository(SharedPreferencesAsync()),
@@ -75,15 +61,16 @@ Future<DevmateApp> bootstrap() async {
   );
   unawaited(viewModel.load());
 
+  // Application-scoped settings: registered so the container exposes the
+  // same lifetime contract as the other shared dependencies.
+  getIt.registerSingleton<SettingsCubit>(settings);
+
   return DevmateApp(
     environment: environment,
     viewModel: viewModel,
     llmSettings: llmSettings,
     catalog: catalog,
-    appLocale: ValueNotifier<Locale?>(savedLanguage.locale),
-    aiDisabled: ValueNotifier<bool>(aiDisabled),
-    themeMode: ValueNotifier<ThemeMode>(savedTheme.mode),
-    appPreferences: appPreferences,
+    settings: settings,
     chatHistory: ChatHistoryRepository(),
   );
 }

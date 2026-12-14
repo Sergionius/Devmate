@@ -830,12 +830,15 @@ Future<bool> showDevmateConfirm(
 class DevmateAiVisibility extends StatelessWidget {
   const DevmateAiVisibility({
     super.key,
-    required this.aiDisabled,
+    this.aiDisabled = false,
     this.topGap = EdgeInsets.zero,
     required this.child,
   });
 
-  final ValueListenable<bool>? aiDisabled;
+  /// Current availability flag from the settings state; the owning screen
+  /// subscribes to the settings Cubit upstream, keeping this core widget
+  /// free of feature imports.
+  final bool aiDisabled;
 
   final EdgeInsetsGeometry topGap;
 
@@ -843,13 +846,7 @@ class DevmateAiVisibility extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final listenable = aiDisabled;
-    if (listenable == null) return child;
-    return ValueListenableBuilder<bool>(
-      valueListenable: listenable,
-      builder: (context, disabled, _) => disabled
-          ? const SizedBox.shrink()
-          : Padding(padding: topGap, child: child),
-    );
+    if (aiDisabled) return const SizedBox.shrink();
+    return Padding(padding: topGap, child: child);
   }
 }

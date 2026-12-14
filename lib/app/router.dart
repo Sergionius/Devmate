@@ -1,11 +1,16 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/design_system/design_system.dart';
-import '../data/app_preferences.dart';
 import '../data/chat_history_repository.dart';
 import '../data/llm_settings.dart';
 import '../data/topic_catalog.dart';
+import '../features/settings/data/datasources/preferences_local_datasource.dart';
+import '../features/settings/data/repositories/preferences_repository_impl.dart';
+import '../features/settings/presentation/cubit/settings_cubit.dart';
+import '../features/settings/presentation/cubit/settings_state.dart';
+import '../features/settings/presentation/screens/settings_screen.dart';
 import '../l10n/l10n.dart';
 import '../ui/ai_settings_screen.dart';
 import '../ui/chat_history_screen.dart';
@@ -15,10 +20,20 @@ import '../ui/edit_topic_screen.dart';
 import '../ui/home_screen.dart';
 import '../ui/practice_screen.dart';
 import '../ui/search_screen.dart';
-import '../ui/settings_screen.dart';
 import '../ui/topic_screen.dart';
 import '../ui/training_view_model.dart';
 import '../ui/vacancy_screen.dart';
+
+/// Rebuilds [builder] whenever the settings cubit flips AI availability,
+/// replacing the previous global `aiDisabled` ValueNotifier.
+Widget _aiAware(
+  SettingsCubit settings,
+  Widget Function(bool aiDisabled) builder,
+) => BlocSelector<SettingsCubit, SettingsState, bool>(
+  bloc: settings,
+  selector: (state) => state.aiDisabled,
+  builder: (context, aiDisabled) => builder(aiDisabled),
+);
 
 CustomTransitionPage<Object?> _transitionPage(
   BuildContext context,
@@ -66,13 +81,16 @@ GoRouter createRouter(
   TrainingViewModel viewModel,
   LlmSettingsRepository llmSettings,
   TopicCatalog catalog, {
-  ValueNotifier<Locale?>? appLocale,
-  ValueNotifier<bool>? aiDisabled,
-  ValueNotifier<ThemeMode>? themeMode,
-  AppPreferencesRepository? appPreferences,
+  SettingsCubit? settings,
   ChatHistoryRepository? chatHistory,
 }) {
   chatHistory ??= ChatHistoryRepository();
+  // Temporary default until the final boundary-enforcement task removes
+  // hidden construction: a standalone cubit over its own storage.
+  // A final local keeps type promotion valid inside the route closures.
+  final SettingsCubit settingsCubit =
+      settings ??
+      SettingsCubit(PreferencesRepositoryImpl(PreferencesLocalDatasource()));
   GoRouter.optionURLReflectsImperativeAPIs = true;
   return GoRouter(
     initialLocation: '/',
@@ -80,19 +98,25 @@ GoRouter createRouter(
     routes: [
       _route(
         path: '/',
-        builder: (context, state) => HomeScreen(
-          viewModel: viewModel,
-          catalog: catalog,
-          settingsRepository: llmSettings,
-          aiDisabled: aiDisabled,
+        builder: (context, state) => _aiAware(
+          settingsCubit,
+          (aiDisabled) => HomeScreen(
+            viewModel: viewModel,
+            catalog: catalog,
+            settingsRepository: llmSettings,
+            aiDisabled: aiDisabled,
+          ),
         ),
       ),
       _route(
         path: '/vacancy',
-        builder: (context, state) => VacancyScreen(
-          catalog: catalog,
-          settings: llmSettings,
-          aiDisabled: aiDisabled,
+        builder: (context, state) => _aiAware(
+          settingsCubit,
+          (aiDisabled) => VacancyScreen(
+            catalog: catalog,
+            settings: llmSettings,
+            aiDisabled: aiDisabled,
+          ),
         ),
       ),
       _route(
@@ -101,12 +125,7 @@ GoRouter createRouter(
       ),
       _route(
         path: '/settings',
-        builder: (context, state) => SettingsScreen(
-          appLocale: appLocale,
-          aiDisabled: aiDisabled,
-          themeMode: themeMode,
-          appPreferences: appPreferences,
-        ),
+        builder: (context, state) => SettingsScreen(settings: settingsCubit),
         routes: [
           _route(
             path: 'ai',
@@ -119,7 +138,7 @@ GoRouter createRouter(
               settingsRepository: llmSettings,
               catalog: catalog,
               viewModel: viewModel,
-              appPreferences: appPreferences,
+              appPreferences: settingsCubit.repository,
               chatHistory: chatHistory,
             ),
           ),
@@ -246,11 +265,14 @@ GoRouter createRouter(
         builder: (context, state) {
           final topic = catalog.topicById(state.pathParameters['topicId']!);
           if (topic == null) return const NotFoundScreen();
-          return TopicScreen(
-            topic: topic,
-            viewModel: viewModel,
-            catalog: catalog,
-            aiDisabled: aiDisabled,
+          return _aiAware(
+            settingsCubit,
+            (aiDisabled) => TopicScreen(
+              topic: topic,
+              viewModel: viewModel,
+              catalog: catalog,
+              aiDisabled: aiDisabled,
+            ),
           );
         },
         routes: [
@@ -295,11 +317,14 @@ GoRouter createRouter(
                 return const NotFoundScreen();
               }
               final index = int.tryParse(state.pathParameters['index']!) ?? 0;
-              return PracticeScreen(
-                topic: topic,
-                initialIndex: index.clamp(0, topic.questions.length - 1),
-                viewModel: viewModel,
-                aiDisabled: aiDisabled,
+              return _aiAware(
+                settingsCubit,
+                (aiDisabled) => PracticeScreen(
+                  topic: topic,
+                  initialIndex: index.clamp(0, topic.questions.length - 1),
+                  viewModel: viewModel,
+                  aiDisabled: aiDisabled,
+                ),
               );
             },
           ),
