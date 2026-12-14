@@ -2,17 +2,18 @@ import 'package:flutter/foundation.dart';
 
 import '../data/data_transfer.dart';
 import '../data/progress_repository.dart';
-import '../data/topic_catalog.dart';
-import '../domain/question.dart';
+import '../features/catalog/domain/entities/interview_question.dart';
+import '../features/catalog/domain/entities/interview_topic.dart';
+import '../features/catalog/domain/repositories/catalog_repository.dart';
 
 enum TrainingError { progressLoad, answerSave }
 
 class TrainingViewModel extends ChangeNotifier {
-  TrainingViewModel(this._repository, {TopicCatalog? catalogRepository})
+  TrainingViewModel(this._repository, {CatalogRepository? catalogRepository})
     : _catalog = catalogRepository;
 
   final ProgressRepository _repository;
-  final TopicCatalog? _catalog;
+  final CatalogRepository? _catalog;
   Map<String, int> _scores = {};
   bool _loading = true;
   bool _saving = false;

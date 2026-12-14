@@ -1,5 +1,6 @@
 import 'package:devmate/data/progress_repository.dart';
-import 'package:devmate/data/topic_catalog.dart';
+import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
+import 'package:devmate/features/catalog/presentation/cubit/catalog_cubit.dart';
 import 'package:devmate/l10n/app_localizations.dart';
 import 'package:devmate/ui/topic_screen.dart';
 import 'package:devmate/ui/training_view_model.dart';
@@ -22,17 +23,22 @@ void main() {
   testWidgets('empty topic updates when a question is added manually', (
     tester,
   ) async {
-    final catalog = TopicCatalog(baseTopics: []);
+    final catalog = CatalogRepositoryImpl(baseTopics: []);
     final topic = await catalog.addUserTopic('My topic', 'Description', []);
     final model = TrainingViewModel(_MemoryProgress());
     await model.load();
+    final catalogCubit = CatalogCubit(catalog);
 
     await tester.pumpWidget(
       MaterialApp(
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: TopicScreen(topic: topic, viewModel: model, catalog: catalog),
+        home: TopicScreen(
+          topic: topic,
+          viewModel: model,
+          catalog: catalogCubit,
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -56,11 +62,12 @@ void main() {
   testWidgets('section reset requires confirmation and keeps other topics', (
     tester,
   ) async {
-    final catalog = TopicCatalog();
+    final catalog = CatalogRepositoryImpl();
     final topic = catalog.topics.first;
     final other = catalog.topics[1];
     final repository = _MemoryProgress();
     final model = TrainingViewModel(repository, catalogRepository: catalog);
+    final catalogCubit = CatalogCubit(catalog);
     await model.load();
     await model.record(topic.questions.first, knewAnswer: true);
     await model.record(other.questions.first, knewAnswer: false);
@@ -70,7 +77,11 @@ void main() {
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: TopicScreen(topic: topic, viewModel: model, catalog: catalog),
+        home: TopicScreen(
+          topic: topic,
+          viewModel: model,
+          catalog: catalogCubit,
+        ),
       ),
     );
     await tester.pumpAndSettle();

@@ -5,8 +5,8 @@ import 'package:http/http.dart' as http;
 import 'package:openai_dart/openai_dart.dart' as oai;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../features/catalog/domain/repositories/catalog_repository.dart';
 import 'progress_repository.dart';
-import 'topic_catalog.dart';
 import 'topic_draft.dart';
 
 /// Catalog context, proposals, and question-scoped completion tools.
@@ -25,7 +25,7 @@ class ChatTools {
   }) : _client = client ?? http.Client(),
        _ownsClient = client == null;
 
-  final TopicCatalog? catalog;
+  final CatalogRepository? catalog;
   final String exaKey;
   final String braveKey;
   final String tavilyKey;

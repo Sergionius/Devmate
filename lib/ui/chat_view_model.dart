@@ -4,8 +4,8 @@ import '../data/chat_history_repository.dart';
 import '../data/chat_tools.dart';
 import '../data/llm_chat_provider.dart';
 import '../data/llm_settings.dart';
-import '../data/topic_catalog.dart';
 import '../data/topic_draft.dart';
+import '../features/catalog/domain/repositories/catalog_repository.dart';
 
 enum ChatSaveOutcome { contentAdded, answerReplaced, saveFailed }
 
@@ -35,7 +35,7 @@ class ChatViewModel extends ChangeNotifier {
   final LlmSettingsRepository settingsRepository;
   final String systemPrompt;
 
-  final TopicCatalog? catalog;
+  final CatalogRepository? catalog;
 
   final String? appendToTopic;
 

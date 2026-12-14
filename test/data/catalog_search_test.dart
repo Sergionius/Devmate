@@ -1,5 +1,6 @@
 import 'package:devmate/data/catalog_search.dart';
-import 'package:devmate/domain/question.dart';
+import 'package:devmate/features/catalog/domain/entities/interview_question.dart';
+import 'package:devmate/features/catalog/domain/entities/interview_topic.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

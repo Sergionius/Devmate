@@ -1,10 +1,11 @@
 import 'dart:async';
 
-import 'package:devmate/data/question_catalog.dart';
-import 'package:devmate/data/topic_catalog.dart';
+import 'package:devmate/features/catalog/data/datasources/question_catalog.dart';
+import 'package:devmate/features/catalog/data/datasources/user_topics_local_datasource.dart';
+import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-class MemoryUserTopics implements UserTopicsRepository {
+class MemoryUserTopics implements UserTopicsDataSource {
   List<Map<String, dynamic>> stored = [];
   Map<String, List<Map<String, dynamic>>> extraStored = {};
 
@@ -81,7 +82,10 @@ void main() {
 
   test('reset waits for an in-flight topic save', () async {
     final repo = PausedUserTopics();
-    final catalog = TopicCatalog(userTopicsRepository: repo, baseTopics: []);
+    final catalog = CatalogRepositoryImpl(
+      userTopicsRepository: repo,
+      baseTopics: [],
+    );
     final adding = catalog.addUserTopic('Temporary', '', []);
     await repo.started.future;
     final resetting = catalog.reset();
@@ -93,16 +97,16 @@ void main() {
 
   test('empty manual topic survives reload and JSON export/import', () async {
     final repo = MemoryUserTopics();
-    final catalog = TopicCatalog(userTopicsRepository: repo);
+    final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
     final added = await catalog.addUserTopic(
       'Empty',
       'Add questions later',
       [],
     );
-    final reloaded = TopicCatalog(userTopicsRepository: repo);
+    final reloaded = CatalogRepositoryImpl(userTopicsRepository: repo);
     await reloaded.load();
     expect(reloaded.topicById(added.id)?.questions, isEmpty);
-    final imported = TopicCatalog();
+    final imported = CatalogRepositoryImpl();
     await imported.importJson(reloaded.exportJson());
     expect(imported.topics.last.title, 'Empty');
     expect(imported.topics.last.questions, isEmpty);
@@ -110,13 +114,13 @@ void main() {
 
   test('parallel topic creations retain both saved topics', () async {
     final repo = MemoryUserTopics();
-    final catalog = TopicCatalog(userTopicsRepository: repo);
+    final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
     await Future.wait([
       catalog.addUserTopic('First', '', []),
       catalog.addUserTopic('Second', '', []),
     ]);
     expect(repo.stored.map((topic) => topic['title']), ['First', 'Second']);
-    final reloaded = TopicCatalog(userTopicsRepository: repo);
+    final reloaded = CatalogRepositoryImpl(userTopicsRepository: repo);
     await reloaded.load();
     expect(reloaded.hasTitle('First'), isTrue);
     expect(reloaded.hasTitle('Second'), isTrue);
@@ -124,7 +128,7 @@ void main() {
 
   test('failed writes do not change the visible catalog', () async {
     final repo = FailingUserTopics();
-    final catalog = TopicCatalog(userTopicsRepository: repo);
+    final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
     final original = catalog.topics.first;
     await expectLater(catalog.addUserTopic('New', '', []), throwsStateError);
     expect(catalog.hasTitle('New'), isFalse);
@@ -212,7 +216,7 @@ void main() {
 
   test('JSON roundtrip replaces catalog, rejects malformed input, reset restores builtins', () async {
     final repo = MemoryUserTopics();
-    final catalog = TopicCatalog(userTopicsRepository: repo);
+    final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
     await catalog.load();
     final original = catalog.topicById('frontend')!;
     await catalog.addUserTopic('Docker', 'Containers', [
@@ -243,16 +247,16 @@ void main() {
     expect(repo.stored, isEmpty);
     expect(repo.extraStored, isEmpty);
     expect(repo.overridesStored, isEmpty);
-    final reloaded = TopicCatalog(userTopicsRepository: repo);
+    final reloaded = CatalogRepositoryImpl(userTopicsRepository: repo);
     await reloaded.load();
     expect(reloaded.topics.length, 10);
   });
 
   test('exporting a topic without description imports back fine', () async {
-    final catalog = TopicCatalog();
+    final catalog = CatalogRepositoryImpl();
     await catalog.addUserTopic('Docker', '', [('Image?', 'A template.')]);
     final json = catalog.exportJson();
-    final restored = TopicCatalog();
+    final restored = CatalogRepositoryImpl();
     await restored.importJson(json);
     expect(restored.topics.last.description, isEmpty);
     expect(restored.topics.last.questions.single.prompt, 'Image?');
@@ -260,7 +264,7 @@ void main() {
 
   test('addUserTopic builds unique u-prefixed ids and persists', () async {
     final repo = MemoryUserTopics();
-    final catalog = TopicCatalog(userTopicsRepository: repo);
+    final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
     await catalog.load();
 
     final added = await catalog.addUserTopic('Docker', 'Container basics', [
@@ -298,7 +302,7 @@ void main() {
       },
       {'broken': true},
     ];
-    final catalog = TopicCatalog(userTopicsRepository: repo);
+    final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
     await catalog.load();
 
     expect(catalog.topicById('u123_t0'), isNotNull);
@@ -312,7 +316,7 @@ void main() {
     'addQuestionsToTopic extends a built-in topic and persists extras',
     () async {
       final repo = MemoryUserTopics();
-      final catalog = TopicCatalog(userTopicsRepository: repo);
+      final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
       await catalog.load();
       final before = catalog.topicById('frontend')!;
 
@@ -331,7 +335,7 @@ void main() {
 
       expect(repo.extraStored['frontend'], hasLength(2));
 
-      final second = TopicCatalog(userTopicsRepository: repo);
+      final second = CatalogRepositoryImpl(userTopicsRepository: repo);
       await second.load();
       expect(
         second.topicById('frontend')!.questions,
@@ -344,7 +348,7 @@ void main() {
     'overrides edit built-in questions and topics, and delete questions',
     () async {
       final repo = MemoryUserTopics();
-      final catalog = TopicCatalog(userTopicsRepository: repo);
+      final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
       await catalog.load();
 
       final frontendBefore = catalog.topicById('frontend')!;
@@ -396,7 +400,7 @@ void main() {
 
   test('overrides apply to questions added to a built-in topic', () async {
     final repo = MemoryUserTopics();
-    final catalog = TopicCatalog(userTopicsRepository: repo);
+    final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
     await catalog.load();
 
     await catalog.addQuestionsToTopic('frontend', [
@@ -424,7 +428,7 @@ void main() {
 
   test('editing a user question writes straight into the topic', () async {
     final repo = MemoryUserTopics();
-    final catalog = TopicCatalog(userTopicsRepository: repo);
+    final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
     await catalog.load();
     final created = await catalog.addUserTopic('My topic', '', [
       ('Question before the edit', 'Answer before the edit'),
@@ -447,7 +451,7 @@ void main() {
 
   test('knownQuestionIds covers catalog questions and extras', () async {
     final repo = MemoryUserTopics();
-    final catalog = TopicCatalog(userTopicsRepository: repo);
+    final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
     await catalog.load();
 
     final known = catalog.knownQuestionIds;
@@ -461,7 +465,7 @@ void main() {
 
   test('two appends into one topic accumulate without duplicates', () async {
     final repo = MemoryUserTopics();
-    final catalog = TopicCatalog(userTopicsRepository: repo);
+    final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
     await catalog.load();
 
     await catalog.addQuestionsToTopic('frontend', [('First pair', 'Answer 1')]);
@@ -480,7 +484,7 @@ void main() {
 
   test('addQuestionsToTopic in a user topic keeps original questions and skips extras', () async {
     final repo = MemoryUserTopics();
-    final catalog = TopicCatalog(userTopicsRepository: repo);
+    final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
     await catalog.load();
     final created = await catalog.addUserTopic('My topic', '', [
       ('Original question', 'Original answer'),
@@ -499,7 +503,7 @@ void main() {
 
     expect(repo.extraStored[created.id], isNull);
 
-    final second = TopicCatalog(userTopicsRepository: repo);
+    final second = CatalogRepositoryImpl(userTopicsRepository: repo);
     await second.load();
     final restored = second.topicById(created.id)!;
     expect(restored.questions.map((q) => q.prompt), [
@@ -512,7 +516,7 @@ void main() {
     'addJson appends to built-in, extends user topic and creates new one',
     () async {
       final repo = MemoryUserTopics();
-      final catalog = TopicCatalog(userTopicsRepository: repo);
+      final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
       await catalog.load();
       final docker = await catalog.addUserTopic('Docker', 'Container basics', [
         ('Original docker question', 'Original docker answer'),
@@ -572,7 +576,7 @@ void main() {
       expect(catalog.topicById('javascript'), isNotNull);
 
       // Everything survives a reload into a fresh catalog.
-      final reloaded = TopicCatalog(userTopicsRepository: repo);
+      final reloaded = CatalogRepositoryImpl(userTopicsRepository: repo);
       await reloaded.load();
       final restoredFrontend = reloaded.topicById('frontend')!;
       expect(
@@ -597,7 +601,7 @@ void main() {
     'addJson handles duplicate titles sequentially against live catalog',
     () async {
       final repo = MemoryUserTopics();
-      final catalog = TopicCatalog(userTopicsRepository: repo);
+      final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
       await catalog.load();
 
       await catalog.addJson(
@@ -628,7 +632,7 @@ void main() {
     'addJson rejects invalid JSON without touching catalog or storage',
     () async {
       final repo = MemoryUserTopics();
-      final catalog = TopicCatalog(userTopicsRepository: repo);
+      final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
       await catalog.load();
       await catalog.addUserTopic('Docker', '', [('Q', 'A')]);
       await catalog.addQuestionsToTopic('frontend', [
@@ -671,7 +675,7 @@ void main() {
 
     test('preserves topic and question IDs so progress stays valid', () async {
       final repo = MemoryUserTopics();
-      final catalog = TopicCatalog(userTopicsRepository: repo);
+      final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
       await catalog.load();
       await catalog.restoreJson(payload);
       final topic = catalog.topicById('topic-1');
@@ -685,17 +689,17 @@ void main() {
 
     test('persists IDs so a reload keeps them', () async {
       final repo = MemoryUserTopics();
-      final catalog = TopicCatalog(userTopicsRepository: repo);
+      final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
       await catalog.load();
       await catalog.restoreJson(payload);
-      final reloaded = TopicCatalog(userTopicsRepository: repo);
+      final reloaded = CatalogRepositoryImpl(userTopicsRepository: repo);
       await reloaded.load();
       expect(reloaded.topicById('topic-1')!.questions.single.id, 'q-image');
     });
 
     test('an empty topics list clears user topics', () async {
       final repo = MemoryUserTopics();
-      final catalog = TopicCatalog(userTopicsRepository: repo);
+      final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
       await catalog.load();
       await catalog.addUserTopic('Docker', '', [('Image?', 'A template.')]);
       await catalog.restoreJson('{"version":1,"topics":[]}');
@@ -705,7 +709,7 @@ void main() {
 
     test('rejects duplicate, empty or missing IDs without changes', () async {
       final repo = MemoryUserTopics();
-      final catalog = TopicCatalog(userTopicsRepository: repo);
+      final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
       await catalog.load();
       await catalog.restoreJson(payload);
       final before = catalog.exportJson();

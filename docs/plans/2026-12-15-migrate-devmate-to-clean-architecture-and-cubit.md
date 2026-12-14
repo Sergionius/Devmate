@@ -256,19 +256,29 @@ Create only the layers and directories each feature actually needs. Avoid empty 
 - Modify: `lib/app/di/`, `lib/app/bootstrap.dart`, `lib/app/router.dart`
 - Modify: existing catalog consumers in `lib/ui/`, `lib/data/chat_tools.dart`, `test/`, and `integration_test/`
 
-- [ ] Extract immutable `InterviewQuestion` and `InterviewTopic` entities.
-- [ ] Preserve stable identifiers for built-in and user-defined questions.
-- [ ] Move built-in catalog generation to `lib/features/catalog/data/datasources/question_catalog.dart`, updating the generator and its freshness check.
-- [ ] Separate the built-in catalog, local storage, user data DTOs, and catalog composition rules.
-- [ ] Preserve existing SharedPreferences keys for user topics, additional questions, and catalog overrides.
-- [ ] Extract creation, editing, deletion, question addition, and catalog restoration into Domain contracts and their corresponding implementations.
-- [ ] Preserve the serialized `_enqueueMutation` queue or an equivalent mechanism preventing concurrent mutations from interleaving.
-- [ ] Establish a single source of truth for the catalog with access to the current snapshot and observable updates.
-- [ ] Move catalog display and editing state into Cubits.
-- [ ] Remove the catalog repository's dependency on `ChangeNotifier`.
-- [ ] Update existing screens, search, AI tools, import functionality, and training models to use the new contract without breaking intermediate application states.
-- [ ] Preserve JSON validation, duplicate handling, user modifications, and deleted questions.
-- [ ] Adapt `test/data/topic_catalog_test.dart` and `test/ui/edit_topic_screen_test.dart`, and add CatalogCubit state tests.
+- [x] Extract immutable `InterviewQuestion` and `InterviewTopic` entities.
+- [x] Preserve stable identifiers for built-in and user-defined questions.
+- [x] Move built-in catalog generation to `lib/features/catalog/data/datasources/question_catalog.dart`, updating the generator and its freshness check.
+- [x] Separate the built-in catalog, local storage, user data DTOs, and catalog composition rules.
+- [x] Preserve existing SharedPreferences keys for user topics, additional questions, and catalog overrides.
+- [x] Extract creation, editing, deletion, question addition, and catalog restoration into Domain contracts and their corresponding implementations.
+- [x] Preserve the serialized `_enqueueMutation` queue or an equivalent mechanism preventing concurrent mutations from interleaving.
+- [x] Establish a single source of truth for the catalog with access to the current snapshot and observable updates.
+- [x] Move catalog display and editing state into Cubits.
+- [x] Remove the catalog repository's dependency on `ChangeNotifier`.
+- [x] Update existing screens, search, AI tools, import functionality, and training models to use the new contract without breaking intermediate application states.
+- [x] Preserve JSON validation, duplicate handling, user modifications, and deleted questions.
+- [x] Adapt `test/data/topic_catalog_test.dart` and `test/ui/edit_topic_screen_test.dart`, and add CatalogCubit state tests.
+
+### Execution Notes
+
+- Structure: entities (`InterviewQuestion`, `InterviewTopic`, `CatalogOverrides` value object) in `lib/features/catalog/domain/entities/`, pure composition rules in `domain/usecases/compose_catalog.dart` (`composeCatalog`, `applyOverrides`, `appendExtraQuestions`, `nextUniqueTitle` — exactly the old `topics` getter logic), the `CatalogRepository` contract in `domain/repositories/`. Data: `LocalUserTopicsDataSource` (`@lazySingleton`, lazy `SharedPreferencesAsync` open, keys `devmate.user_topics.v1` / `devmate.user_questions.v1` / `devmate.catalog_overrides.v1` preserved), the generated catalog at `data/datasources/question_catalog.dart`, validating DTOs in `data/models/user_topic_models.dart`, format-preserving JSON in `data/models/catalog_payloads.dart` (`parseImportTopics`, `parseRestoreTopics`, overrides codec), and `CatalogRepositoryImpl` in `data/repositories/`. DTOs stay plain validating classes instead of Freezed because the storage contract tolerates partial documents and skips broken entries silently; the Cubit state is Freezed as required.
+- `CatalogRepositoryImpl` preserves the `_enqueueMutation` queue verbatim (persist first, then swap in-memory state, so failed writes never change the visible catalog) and replaces `ChangeNotifier` with a synchronous broadcast `updates` stream, keeping the old notification timing. `CatalogCubit` starts aligned with the repository snapshot (so a fresh instance already exposes the built-in catalog), subscribes to `updates`, and exposes its `repository` (same pattern as `SettingsCubit.repository`); screens read/mutate through the repository and rebuild via `BlocBuilder<CatalogCubit, CatalogState>`.
+- Generator/CI: `tools/generate_catalog.py` now writes the new datasources path with entity imports; the CI freshness check (`.github/workflows/ci.yml`) verifies the new path. Rerunning the generator reproduces the committed file byte-for-byte except tracked-input changes.
+- Consumers: `TrainingViewModel`, `ChatTools`, `ChatViewModel`, `ChatScreen`, and `DataSettingsScreen` now depend on the `CatalogRepository` contract; `HomeScreen`, `TopicScreen`, `SearchScreen`, `VacancyScreen`, and the moved `EditTopicScreen` receive the application-scoped `CatalogCubit`. `bootstrap()` resolves the datasource from the DI container, builds the repository with the saved catalog language, registers the application-scoped `CatalogCubit` in `get_it`, and preserves the loading order (preferences -> catalog language -> catalog load -> progress load). The router's hidden catalog default is gone (the cubit is a required `createRouter` argument); the hidden settings default remains until the final boundary task.
+- On HomeScreen the question-total header moved inside the catalog `BlocBuilder`, so it now refreshes with the snapshot instead of going stale until the next parent rebuild (previously only the merged ListenableBuilder subtree updated).
+- Validation: `dart run build_runner build` deterministic (0 outputs on rerun; only `injection.config.dart` gained the datasource registration), `dart format --set-exit-if-changed` clean, `flutter analyze` clean, and `flutter test test/core test/data test/features test/ui test/platform test/widget_test.dart test/visual_test.dart` = 285 passing / 1 skipped / 0 failing (baseline 281 passing / 1 skip for the same selection plus 4 new CatalogCubit tests). The selected-suite baseline corresponds to the Task 3 full-suite numbers minus the two intentionally skipped manual tests, which are unchanged.
+- Not runnable in this environment (recorded, non-blocking): `integration_test/app_smoke_test.dart` was updated to the new contract and compiles, but needs a connected device/emulator; platform builds and manual UI verification remain separate checks.
 
 ### Task 5: Migrate training progress to TrainingCubit
 
@@ -512,7 +522,7 @@ Create only the layers and directories each feature actually needs. Avoid empty 
 dart run build_runner build
 dart format --output=none --set-exit-if-changed lib test tools integration_test
 flutter analyze
-flutter test test/core test/data test/ui test/platform test/widget_test.dart test/visual_test.dart
+flutter test test/core test/data test/features test/ui test/platform test/widget_test.dart test/visual_test.dart
 ```
 
 Update the list of test paths as tests move, preserving all existing checks.

@@ -17,8 +17,8 @@ import '../core/widgets/platform_ui.dart';
 import '../data/chat_history_repository.dart';
 import '../data/llm_chat_provider.dart';
 import '../data/llm_settings.dart';
-import '../data/topic_catalog.dart';
 import '../data/topic_draft.dart';
+import '../features/catalog/domain/repositories/catalog_repository.dart';
 import '../l10n/l10n.dart';
 import 'chat_view_model.dart';
 import 'reply_preview.dart';
@@ -46,7 +46,7 @@ class ChatScreen extends StatefulWidget {
   final String systemPrompt;
   final LlmSettingsRepository settingsRepository;
 
-  final TopicCatalog? catalog;
+  final CatalogRepository? catalog;
 
   final String? appendToTopic;
 

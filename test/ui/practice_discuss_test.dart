@@ -1,5 +1,6 @@
 import 'package:devmate/data/progress_repository.dart';
-import 'package:devmate/domain/question.dart';
+import 'package:devmate/features/catalog/domain/entities/interview_question.dart';
+import 'package:devmate/features/catalog/domain/entities/interview_topic.dart';
 import 'package:devmate/l10n/app_localizations.dart';
 import 'package:devmate/ui/practice_screen.dart';
 import 'package:devmate/ui/training_view_model.dart';

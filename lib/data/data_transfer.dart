@@ -35,7 +35,7 @@ class DevmateBackup {
   static const supportedVersion = 1;
 
   /// Raw `{"version": 1, "topics": [...]}` catalog payload, ready to feed
-  /// into `TopicCatalog.restoreJson` / `TopicCatalog.addJson`.
+  /// into `CatalogRepository.restoreJson` / `CatalogRepository.addJson`.
   final Map<String, dynamic> catalog;
 
   /// Training progress: question ID → self-assessment score (5 or 10).

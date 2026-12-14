@@ -5,7 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import '../core/design_system/design_system.dart';
 import '../data/chat_history_repository.dart';
 import '../data/llm_settings.dart';
-import '../data/topic_catalog.dart';
+import '../features/catalog/presentation/cubit/catalog_cubit.dart';
+import '../features/catalog/presentation/screens/edit_topic_screen.dart';
 import '../features/settings/data/datasources/preferences_local_datasource.dart';
 import '../features/settings/data/repositories/preferences_repository_impl.dart';
 import '../features/settings/presentation/cubit/settings_cubit.dart';
@@ -16,7 +17,6 @@ import '../ui/ai_settings_screen.dart';
 import '../ui/chat_history_screen.dart';
 import '../ui/chat_screen.dart';
 import '../ui/data_settings_screen.dart';
-import '../ui/edit_topic_screen.dart';
 import '../ui/home_screen.dart';
 import '../ui/practice_screen.dart';
 import '../ui/search_screen.dart';
@@ -80,7 +80,7 @@ GoRoute _route({
 GoRouter createRouter(
   TrainingViewModel viewModel,
   LlmSettingsRepository llmSettings,
-  TopicCatalog catalog, {
+  CatalogCubit catalog, {
   SettingsCubit? settings,
   ChatHistoryRepository? chatHistory,
 }) {
@@ -136,7 +136,7 @@ GoRouter createRouter(
             path: 'data',
             builder: (context, state) => DataSettingsScreen(
               settingsRepository: llmSettings,
-              catalog: catalog,
+              catalog: catalog.repository,
               viewModel: viewModel,
               appPreferences: settingsCubit.repository,
               chatHistory: chatHistory,
@@ -158,7 +158,7 @@ GoRouter createRouter(
               settingsRepository: llmSettings,
               historyRepository: chatHistory,
               chatId: state.pathParameters['chatId'],
-              catalog: catalog,
+              catalog: catalog.repository,
               suggestions: [
                 context.l10n.freeSuggestionIcebreaker,
                 context.l10n.freeSuggestionCareer,
@@ -171,7 +171,9 @@ GoRouter createRouter(
       _route(
         path: '/chat/create/:topicId',
         builder: (context, state) {
-          final topic = catalog.topicById(state.pathParameters['topicId']!);
+          final topic = catalog.repository.topicById(
+            state.pathParameters['topicId']!,
+          );
           if (topic == null) return const NotFoundScreen();
           return ChatScreen(
             title: context.l10n.appendChatTitle(topic.title),
@@ -181,7 +183,7 @@ GoRouter createRouter(
             ),
             intro: context.l10n.appendChatIntro,
             settingsRepository: llmSettings,
-            catalog: catalog,
+            catalog: catalog.repository,
             appendToTopic: topic.id,
             suggestions: [
               context.l10n.appendSuggestionBasics(topic.title),
@@ -198,7 +200,7 @@ GoRouter createRouter(
           systemPrompt: context.l10n.createSystemPrompt,
           intro: context.l10n.createChatIntro,
           settingsRepository: llmSettings,
-          catalog: catalog,
+          catalog: catalog.repository,
           suggestions: [
             context.l10n.createSuggestionDocker,
             context.l10n.createSuggestionTypescript,
@@ -209,7 +211,9 @@ GoRouter createRouter(
       _route(
         path: '/chat/topic/:topicId',
         builder: (context, state) {
-          final topic = catalog.topicById(state.pathParameters['topicId']!);
+          final topic = catalog.repository.topicById(
+            state.pathParameters['topicId']!,
+          );
           if (topic == null) return const NotFoundScreen();
           return ChatScreen(
             title: context.l10n.topicChatTitle(topic.title),
@@ -219,7 +223,7 @@ GoRouter createRouter(
             ),
             intro: context.l10n.topicChatIntro,
             settingsRepository: llmSettings,
-            catalog: catalog,
+            catalog: catalog.repository,
             suggestions: [
               context.l10n.topicSuggestionStart,
               context.l10n.topicSuggestionQuiz,
@@ -231,7 +235,9 @@ GoRouter createRouter(
       _route(
         path: '/chat/question/:topicId/:index',
         builder: (context, state) {
-          final topic = catalog.topicById(state.pathParameters['topicId']!);
+          final topic = catalog.repository.topicById(
+            state.pathParameters['topicId']!,
+          );
           final index = int.tryParse(state.pathParameters['index']!) ?? 0;
           final question =
               (topic == null || index < 0 || index >= topic.questions.length)
@@ -253,7 +259,7 @@ GoRouter createRouter(
             initialInput: draft,
             intro: context.l10n.questionChatIntro,
             settingsRepository: llmSettings,
-            catalog: catalog,
+            catalog: catalog.repository,
             editQuestionId: question.id,
             completeQuestion: () =>
                 viewModel.record(question, knewAnswer: true),
@@ -263,7 +269,9 @@ GoRouter createRouter(
       _route(
         path: '/topic/:topicId',
         builder: (context, state) {
-          final topic = catalog.topicById(state.pathParameters['topicId']!);
+          final topic = catalog.repository.topicById(
+            state.pathParameters['topicId']!,
+          );
           if (topic == null) return const NotFoundScreen();
           return _aiAware(
             settingsCubit,
@@ -279,7 +287,9 @@ GoRouter createRouter(
           _route(
             path: 'edit',
             builder: (context, state) {
-              final topic = catalog.topicById(state.pathParameters['topicId']!);
+              final topic = catalog.repository.topicById(
+                state.pathParameters['topicId']!,
+              );
               if (topic == null) return const NotFoundScreen();
               return EditTopicScreen(catalog: catalog, topicId: topic.id);
             },
@@ -287,7 +297,9 @@ GoRouter createRouter(
           _route(
             path: 'edit/question/:questionId',
             builder: (context, state) {
-              final topic = catalog.topicById(state.pathParameters['topicId']!);
+              final topic = catalog.repository.topicById(
+                state.pathParameters['topicId']!,
+              );
               final questionId = state.pathParameters['questionId']!;
               final question = topic?.questions
                   .where((q) => q.id == questionId)
@@ -303,7 +315,7 @@ GoRouter createRouter(
                 ),
                 intro: context.l10n.questionChatIntro,
                 settingsRepository: llmSettings,
-                catalog: catalog,
+                catalog: catalog.repository,
                 editQuestionId: question.id,
                 suggestions: [context.l10n.appendSuggestionEdgeCases],
               );
@@ -312,7 +324,9 @@ GoRouter createRouter(
           _route(
             path: 'practice/:index',
             builder: (context, state) {
-              final topic = catalog.topicById(state.pathParameters['topicId']!);
+              final topic = catalog.repository.topicById(
+                state.pathParameters['topicId']!,
+              );
               if (topic == null || topic.questions.isEmpty) {
                 return const NotFoundScreen();
               }

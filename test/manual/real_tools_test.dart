@@ -3,12 +3,15 @@ import 'dart:io';
 import 'package:devmate/data/chat_tools.dart';
 import 'package:devmate/data/llm_chat_provider.dart';
 import 'package:devmate/data/llm_settings.dart';
-import 'package:devmate/data/topic_catalog.dart';
-import 'package:devmate/domain/question.dart';
+import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
+import 'package:devmate/features/catalog/domain/entities/interview_question.dart';
+import 'package:devmate/features/catalog/domain/entities/interview_topic.dart';
+import 'package:devmate/features/catalog/domain/repositories/catalog_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _ObservedTools extends ChatTools {
-  _ObservedTools(TopicCatalog catalog) : super(catalog: catalog, exaKey: '');
+  _ObservedTools(CatalogRepository catalog)
+    : super(catalog: catalog, exaKey: '');
   bool wasCalled = false;
   @override
   Future<String> execute(String name, String rawArguments) {
@@ -29,7 +32,7 @@ void main() {
       markTestSkipped('LLM key/model not configured');
       return;
     }
-    final catalog = TopicCatalog(
+    final catalog = CatalogRepositoryImpl(
       baseTopics: [
         const InterviewTopic('tool-test-topic', 'Dart', '', [
           InterviewQuestion(

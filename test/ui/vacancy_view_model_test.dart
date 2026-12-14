@@ -2,8 +2,9 @@ import 'dart:async';
 
 import 'package:devmate/data/llm_chat_provider.dart';
 import 'package:devmate/data/llm_settings.dart';
-import 'package:devmate/data/topic_catalog.dart';
-import 'package:devmate/domain/question.dart';
+import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
+import 'package:devmate/features/catalog/domain/entities/interview_question.dart';
+import 'package:devmate/features/catalog/domain/entities/interview_topic.dart';
 import 'package:devmate/ui/vacancy_view_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -49,7 +50,7 @@ class _GateSession extends ChangeNotifier implements ChatSession {
 
 void main() {
   late LlmSettingsRepository settings;
-  late TopicCatalog catalog;
+  late CatalogRepositoryImpl catalog;
   setUp(() async {
     settings = LlmSettingsRepository(storage: MemorySecureStorage());
     await settings.save(
@@ -59,7 +60,7 @@ void main() {
         apiKey: 'test',
       ),
     );
-    catalog = TopicCatalog(
+    catalog = CatalogRepositoryImpl(
       baseTopics: [
         const InterviewTopic('existing', 'Flutter', 'UI', [
           InterviewQuestion('q0', 'Old?', 'Old answer'),

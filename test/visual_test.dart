@@ -1,8 +1,9 @@
 import 'package:devmate/core/design_system/design_system.dart';
 import 'package:devmate/data/llm_settings.dart';
 import 'package:devmate/data/progress_repository.dart';
-import 'package:devmate/data/question_catalog.dart';
-import 'package:devmate/data/topic_catalog.dart';
+import 'package:devmate/features/catalog/data/datasources/question_catalog.dart';
+import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
+import 'package:devmate/features/catalog/presentation/cubit/catalog_cubit.dart';
 import 'package:devmate/l10n/app_localizations.dart';
 import 'package:devmate/ui/chat_screen.dart';
 import 'package:devmate/ui/home_screen.dart';
@@ -93,7 +94,7 @@ void main() {
   testWidgets('home screen fits compact layout at larger text scale', (
     tester,
   ) async {
-    final catalog = TopicCatalog();
+    final catalog = CatalogRepositoryImpl();
     final model = TrainingViewModel(
       _EmptyProgress(),
       catalogRepository: catalog,
@@ -103,7 +104,7 @@ void main() {
       tester,
       HomeScreen(
         viewModel: model,
-        catalog: catalog,
+        catalog: CatalogCubit(catalog),
         settingsRepository: LlmSettingsRepository(
           storage: MemorySecureStorage(),
         ),
@@ -126,7 +127,7 @@ void main() {
   testWidgets('topic screen fits compact layout at larger text scale', (
     tester,
   ) async {
-    final catalog = TopicCatalog();
+    final catalog = CatalogRepositoryImpl();
     final topic = catalog.topics.first;
     final model = TrainingViewModel(
       _EmptyProgress(),
@@ -135,7 +136,11 @@ void main() {
     await model.load();
     await pumpCompactAtLargerText(
       tester,
-      TopicScreen(topic: topic, viewModel: model, catalog: catalog),
+      TopicScreen(
+        topic: topic,
+        viewModel: model,
+        catalog: CatalogCubit(catalog),
+      ),
     );
     expect(find.text(topic.title), findsOneWidget);
   });

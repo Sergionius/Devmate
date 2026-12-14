@@ -6,7 +6,7 @@ import '../core/design_system/design_system.dart';
 import '../core/platform/app_environment.dart';
 import '../data/chat_history_repository.dart';
 import '../data/llm_settings.dart';
-import '../data/topic_catalog.dart';
+import '../features/catalog/presentation/cubit/catalog_cubit.dart';
 import '../features/settings/presentation/cubit/settings_cubit.dart';
 import '../features/settings/presentation/cubit/settings_state.dart';
 import '../features/settings/presentation/preferences_locale.dart';
@@ -30,7 +30,7 @@ class DevmateApp extends StatelessWidget {
     super.key,
     required TrainingViewModel viewModel,
     required LlmSettingsRepository llmSettings,
-    required TopicCatalog catalog,
+    required CatalogCubit catalog,
     SettingsCubit? settings,
     this.locale,
     this.chatHistory,

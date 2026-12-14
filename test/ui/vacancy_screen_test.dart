@@ -5,8 +5,10 @@ import 'package:devmate/core/design_system/design_system.dart';
 import 'package:devmate/core/widgets/platform_ui.dart';
 import 'package:devmate/data/llm_chat_provider.dart';
 import 'package:devmate/data/llm_settings.dart';
-import 'package:devmate/data/topic_catalog.dart';
-import 'package:devmate/domain/question.dart';
+import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
+import 'package:devmate/features/catalog/domain/entities/interview_question.dart';
+import 'package:devmate/features/catalog/domain/entities/interview_topic.dart';
+import 'package:devmate/features/catalog/presentation/cubit/catalog_cubit.dart';
 import 'package:devmate/l10n/app_localizations.dart';
 import 'package:devmate/ui/vacancy_screen.dart';
 import 'package:flutter/foundation.dart';
@@ -24,7 +26,7 @@ void main() {
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: VacancyScreen(
-        catalog: TopicCatalog(),
+        catalog: CatalogCubit(CatalogRepositoryImpl()),
         settings: LlmSettingsRepository(storage: MemorySecureStorage()),
         aiDisabled: aiDisabled,
       ),
@@ -66,16 +68,18 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: VacancyScreen(
-          catalog: TopicCatalog(
-            baseTopics: const [
-              InterviewTopic('existing', 'Flutter', 'UI', [
-                InterviewQuestion(
-                  'q',
-                  'What is a widget?',
-                  'An immutable description.',
-                ),
-              ]),
-            ],
+          catalog: CatalogCubit(
+            CatalogRepositoryImpl(
+              baseTopics: const [
+                InterviewTopic('existing', 'Flutter', 'UI', [
+                  InterviewQuestion(
+                    'q',
+                    'What is a widget?',
+                    'An immutable description.',
+                  ),
+                ]),
+              ],
+            ),
           ),
           settings: settings,
           sessionFactory: (_, _) => _PreviewSession(),
@@ -122,7 +126,7 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: VacancyScreen(
-          catalog: TopicCatalog(),
+          catalog: CatalogCubit(CatalogRepositoryImpl()),
           settings: settings,
           sessionFactory: (_, _) => _PreviewSession(
             response:
@@ -169,7 +173,7 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: VacancyScreen(
-            catalog: TopicCatalog(),
+            catalog: CatalogCubit(CatalogRepositoryImpl()),
             settings: settings,
             sessionFactory: (_, _) => _PreviewSession(),
           ),
@@ -213,7 +217,7 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: VacancyScreen(
-          catalog: TopicCatalog(),
+          catalog: CatalogCubit(CatalogRepositoryImpl()),
           settings: settings,
           sessionFactory: (_, _) => session,
         ),
@@ -257,7 +261,7 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: VacancyScreen(
-          catalog: TopicCatalog(),
+          catalog: CatalogCubit(CatalogRepositoryImpl()),
           settings: settings,
           sessionFactory: (_, _) {
             generations++;

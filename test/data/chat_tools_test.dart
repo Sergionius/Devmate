@@ -2,8 +2,9 @@ import 'dart:convert';
 
 import 'package:devmate/data/chat_tools.dart';
 import 'package:devmate/data/progress_repository.dart';
-import 'package:devmate/data/topic_catalog.dart';
-import 'package:devmate/domain/question.dart';
+import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
+import 'package:devmate/features/catalog/domain/entities/interview_question.dart';
+import 'package:devmate/features/catalog/domain/entities/interview_topic.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -17,7 +18,7 @@ class _Progress implements ProgressRepository {
 }
 
 void main() {
-  final catalog = TopicCatalog(
+  final catalog = CatalogRepositoryImpl(
     baseTopics: [
       const InterviewTopic('t1', 'Dart', 'Language', [
         InterviewQuestion(

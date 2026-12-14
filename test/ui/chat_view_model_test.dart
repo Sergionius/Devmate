@@ -5,8 +5,9 @@ import 'dart:io';
 import 'package:devmate/data/chat_history_repository.dart';
 import 'package:devmate/data/llm_chat_provider.dart';
 import 'package:devmate/data/llm_settings.dart';
-import 'package:devmate/data/topic_catalog.dart';
 import 'package:devmate/data/topic_draft.dart';
+import 'package:devmate/features/catalog/data/datasources/user_topics_local_datasource.dart';
+import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
 import 'package:devmate/ui/chat_view_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -18,7 +19,7 @@ import '../support/memory_secure_storage.dart';
 LlmSettingsRepository _settingsRepo() =>
     LlmSettingsRepository(storage: MemorySecureStorage());
 
-class _MemoryTopicsRepository implements UserTopicsRepository {
+class _MemoryTopicsRepository implements UserTopicsDataSource {
   final savedTopics = <List<Map<String, dynamic>>>[];
   final savedExtra = <Map<String, List<Map<String, dynamic>>>>[];
   final savedOverrides = <Map<String, dynamic>>[];
@@ -133,7 +134,7 @@ class _ProposalSession extends OpenAiCompatibleProvider {
 
 ChatViewModel _viewModel({
   required LlmSettingsRepository settingsRepository,
-  TopicCatalog? catalog,
+  CatalogRepositoryImpl? catalog,
   String? appendToTopic,
   String? editQuestionId,
   required _FakeSession session,
@@ -584,7 +585,10 @@ void main() {
 
   test('structured tool proposal uses the existing approval flow', () async {
     final repo = _MemoryTopicsRepository();
-    final catalog = TopicCatalog(userTopicsRepository: repo, baseTopics: []);
+    final catalog = CatalogRepositoryImpl(
+      userTopicsRepository: repo,
+      baseTopics: [],
+    );
     final session = _ProposalSession(
       topic: const TopicDraft('Dart', null, [
         ('What is an isolate?', 'A separate memory heap.'),
@@ -612,7 +616,7 @@ void main() {
   test('a topic draft is parsed and added as a new topic', () async {
     final repo = await _configuredRepo();
     final topics = _MemoryTopicsRepository();
-    final catalog = TopicCatalog(userTopicsRepository: topics);
+    final catalog = CatalogRepositoryImpl(userTopicsRepository: topics);
     final session = _FakeSession(['Here is a topic: $_draftJson']);
     final viewModel = _viewModel(
       settingsRepository: repo,
@@ -634,7 +638,7 @@ void main() {
 
   test('a clarifying reply instead of a draft drops the stale card', () async {
     final repo = await _configuredRepo();
-    final catalog = TopicCatalog();
+    final catalog = CatalogRepositoryImpl();
     final session = _FakeSession([_draftJson, 'Clarify: do you mean images?']);
     final viewModel = _viewModel(
       settingsRepository: repo,
@@ -654,7 +658,7 @@ void main() {
   test('append mode adds questions to the existing topic', () async {
     final repo = await _configuredRepo();
     final topics = _MemoryTopicsRepository();
-    final catalog = TopicCatalog(userTopicsRepository: topics);
+    final catalog = CatalogRepositoryImpl(userTopicsRepository: topics);
     final topicId = catalog.topics.first.id;
     const questionsJson =
         '{"questions":[{"prompt":"What is a pod?","answer":"A group of containers"}]}';
@@ -679,7 +683,7 @@ void main() {
 
   test('answer-edit tool proposal waits for approval', () async {
     final topics = _MemoryTopicsRepository();
-    final catalog = TopicCatalog(userTopicsRepository: topics);
+    final catalog = CatalogRepositoryImpl(userTopicsRepository: topics);
     final question = catalog.topics.first.questions.first;
     final session = _ProposalSession(
       answer: AnswerUpdate(question.prompt, 'Updated answer'),
@@ -703,7 +707,7 @@ void main() {
   test('update_answer shows the edit and replaceAnswer applies it', () async {
     final repo = await _configuredRepo();
     final topics = _MemoryTopicsRepository();
-    final catalog = TopicCatalog(userTopicsRepository: topics);
+    final catalog = CatalogRepositoryImpl(userTopicsRepository: topics);
     final question = catalog.topics.first.questions.first;
     final reply =
         '{"action":"update_answer","prompt":"Refined question",'
@@ -738,7 +742,7 @@ void main() {
     final session = _FakeSession(['Just text']);
     final viewModel = _viewModel(
       settingsRepository: repo,
-      catalog: TopicCatalog(),
+      catalog: CatalogRepositoryImpl(),
       session: session,
     );
     await viewModel.loadSettings();

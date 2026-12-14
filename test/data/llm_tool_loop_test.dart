@@ -4,8 +4,9 @@ import 'dart:io';
 import 'package:devmate/data/chat_tools.dart';
 import 'package:devmate/data/llm_chat_provider.dart';
 import 'package:devmate/data/llm_settings.dart';
-import 'package:devmate/data/topic_catalog.dart';
-import 'package:devmate/domain/question.dart';
+import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
+import 'package:devmate/features/catalog/domain/entities/interview_question.dart';
+import 'package:devmate/features/catalog/domain/entities/interview_topic.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -62,7 +63,7 @@ void main() {
         request.response.write('data: [DONE]\n\n');
         await request.response.close();
       });
-      final catalog = TopicCatalog(
+      final catalog = CatalogRepositoryImpl(
         baseTopics: [
           const InterviewTopic('topic', 'Dart', '', [
             InterviewQuestion(

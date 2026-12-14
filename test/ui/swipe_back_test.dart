@@ -6,7 +6,8 @@ import 'package:devmate/data/chat_history_repository.dart';
 import 'package:devmate/data/llm_chat_provider.dart';
 import 'package:devmate/data/llm_settings.dart';
 import 'package:devmate/data/progress_repository.dart';
-import 'package:devmate/data/topic_catalog.dart';
+import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
+import 'package:devmate/features/catalog/presentation/cubit/catalog_cubit.dart';
 import 'package:devmate/l10n/app_localizations.dart';
 import 'package:devmate/ui/training_view_model.dart';
 import 'package:flutter/foundation.dart';
@@ -29,9 +30,10 @@ void main() {
   ) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     try {
+      final catalog = CatalogRepositoryImpl();
       final model = TrainingViewModel(
         _MemoryProgressRepository(),
-        catalogRepository: TopicCatalog(),
+        catalogRepository: catalog,
       );
 
       unawaited(model.load());
@@ -48,7 +50,7 @@ void main() {
       final router = createRouter(
         model,
         LlmSettingsRepository(storage: storage),
-        TopicCatalog(),
+        CatalogCubit(catalog),
         chatHistory: history,
       );
       addTearDown(router.dispose);

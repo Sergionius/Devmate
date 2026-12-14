@@ -7,8 +7,10 @@ import '../core/platform/app_environment.dart';
 import '../data/chat_history_repository.dart';
 import '../data/llm_settings.dart';
 import '../data/progress_repository.dart';
-import '../data/question_catalog.dart';
-import '../data/topic_catalog.dart';
+import '../features/catalog/data/datasources/question_catalog.dart';
+import '../features/catalog/data/datasources/user_topics_local_datasource.dart';
+import '../features/catalog/data/repositories/catalog_repository_impl.dart';
+import '../features/catalog/presentation/cubit/catalog_cubit.dart';
 import '../features/settings/domain/repositories/preferences_repository.dart';
 import '../features/settings/presentation/cubit/settings_cubit.dart';
 import '../features/settings/presentation/preferences_locale.dart';
@@ -24,10 +26,11 @@ import 'di/injection.dart';
 /// - Application-scoped, owned by the container/this function for the whole
 ///   app run and never recreated by theme or locale rebuilds: the platform
 ///   environment ([AppEnvironment], registered in the DI container),
-///   preferences (registered in the DI container), the [SettingsCubit],
-///   AI settings, the catalog, the training ViewModel (a legacy dependency
-///   until its Cubit migration), and chat history. Screens and route
-///   builders must never dispose these shared instances.
+///   preferences (registered in the DI container), the [SettingsCubit], AI
+///   settings, the catalog repository and its [CatalogCubit], the training
+///   ViewModel (a legacy dependency until its Cubit migration), and chat
+///   history. Screens and route builders must never dispose these shared
+///   instances.
 /// - Screen-scoped: ViewModels and text/scroll controllers created inside a
 ///   screen's state are owned by that state and disposed with it.
 ///
@@ -46,12 +49,17 @@ Future<DevmateApp> bootstrap() async {
   final catalogLanguage =
       settings.state.language.locale?.languageCode ??
       WidgetsBinding.instance.platformDispatcher.locale.languageCode;
-  final catalog = TopicCatalog(
-    userTopicsRepository: LocalUserTopicsRepository(SharedPreferencesAsync()),
+  final catalog = CatalogRepositoryImpl(
+    userTopicsRepository: getIt<LocalUserTopicsDataSource>(),
     baseTopics: questionCatalogFor(catalogLanguage),
   );
+  // Application-scoped observability for the catalog snapshot; registered
+  // so the container exposes the same lifetime contract as the other
+  // shared dependencies.
+  final catalogCubit = CatalogCubit(catalog);
+  getIt.registerSingleton<CatalogCubit>(catalogCubit);
 
-  await catalog.load();
+  await catalogCubit.load();
 
   // Legacy ViewModel retained until the training feature migrates to a
   // Cubit; loading starts immediately as before.
@@ -61,15 +69,13 @@ Future<DevmateApp> bootstrap() async {
   );
   unawaited(viewModel.load());
 
-  // Application-scoped settings: registered so the container exposes the
-  // same lifetime contract as the other shared dependencies.
   getIt.registerSingleton<SettingsCubit>(settings);
 
   return DevmateApp(
     environment: environment,
     viewModel: viewModel,
     llmSettings: llmSettings,
-    catalog: catalog,
+    catalog: catalogCubit,
     settings: settings,
     chatHistory: ChatHistoryRepository(),
   );

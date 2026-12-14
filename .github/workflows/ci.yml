@@ -28,7 +28,7 @@ jobs:
       - name: Verify generated catalog is fresh
         run: |
           python3 tools/generate_catalog.py
-          git diff --exit-code lib/data/question_catalog.dart
+          git diff --exit-code lib/features/catalog/data/datasources/question_catalog.dart
 
       - run: flutter test --coverage
       - name: Verify web chat keyboard shortcuts in Chrome

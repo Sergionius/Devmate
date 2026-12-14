@@ -1,14 +1,16 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/catalog_search.dart';
-import '../data/topic_catalog.dart';
+import '../features/catalog/presentation/cubit/catalog_cubit.dart';
+import '../features/catalog/presentation/cubit/catalog_state.dart';
 import '../l10n/l10n.dart';
 
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key, required this.catalog});
 
-  final TopicCatalog catalog;
+  final CatalogCubit catalog;
 
   @override
   State<SearchScreen> createState() => _SearchScreenState();
@@ -36,12 +38,12 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(context.l10n.searchTitle)),
-    body: ListenableBuilder(
-      listenable: widget.catalog,
-      builder: (context, _) {
+    body: BlocBuilder<CatalogCubit, CatalogState>(
+      bloc: widget.catalog,
+      builder: (context, catalogState) {
         final query = _controller.text.trim();
         final results = searchCatalog(
-          widget.catalog.topics,
+          catalogState.topics,
           query,
           includeAnswers: _includeAnswers,
         );

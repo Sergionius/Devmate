@@ -4,7 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/design_system/design_system.dart';
 import '../core/widgets/platform_ui.dart';
-import '../domain/question.dart';
+import '../features/catalog/domain/entities/interview_question.dart';
+import '../features/catalog/domain/entities/interview_topic.dart';
 import '../l10n/l10n.dart';
 import 'training_view_model.dart';
 

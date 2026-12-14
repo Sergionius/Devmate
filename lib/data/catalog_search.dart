@@ -1,4 +1,5 @@
-import '../domain/question.dart';
+import '../features/catalog/domain/entities/interview_question.dart';
+import '../features/catalog/domain/entities/interview_topic.dart';
 
 class QuestionSearchHit {
   const QuestionSearchHit(this.topic, this.question, this.index, this.inAnswer);

@@ -1,4 +1,5 @@
-"""Regenerate lib/data/question_catalog.dart from locale JSON sources.
+"""Regenerate lib/features/catalog/data/datasources/question_catalog.dart
+from locale JSON sources.
 
 Keep questions in assets/data/questions.json (ru) and
 assets/data/questions_en.json (en); after editing run:
@@ -14,7 +15,10 @@ SOURCES = {
     "ru": ROOT / "assets/data/questions.json",
     "en": ROOT / "assets/data/questions_en.json",
 }
-TARGET = ROOT / "lib/data/question_catalog.dart"
+TARGET = (
+    ROOT
+    / "lib/features/catalog/data/datasources/question_catalog.dart"
+)
 
 
 def dart_string(value: str) -> str:
@@ -82,7 +86,8 @@ def main() -> None:
         "// Sources: assets/data/questions.json (ru),"
         " assets/data/questions_en.json (en).\n"
         "// Regenerate with: python3 tools/generate_catalog.py\n"
-        "import '../domain/question.dart';\n\n"
+        "import '../../domain/entities/interview_question.dart';\n"
+        "import '../../domain/entities/interview_topic.dart';\n\n"
         + render_locale(data_by_locale["ru"], "questionCatalogRu")
         + "\n"
         + render_locale(data_by_locale["en"], "questionCatalogEn")

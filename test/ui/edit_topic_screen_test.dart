@@ -1,9 +1,10 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:devmate/core/design_system/design_system.dart';
 import 'package:devmate/core/widgets/platform_ui.dart';
-import 'package:devmate/data/topic_catalog.dart';
+import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
+import 'package:devmate/features/catalog/presentation/cubit/catalog_cubit.dart';
+import 'package:devmate/features/catalog/presentation/screens/edit_topic_screen.dart';
 import 'package:devmate/l10n/app_localizations.dart';
-import 'package:devmate/ui/edit_topic_screen.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,9 +18,9 @@ void main() {
 
   Future<String> pumpScreen(
     WidgetTester tester, {
-    TopicCatalog? catalog,
+    CatalogRepositoryImpl? catalog,
   }) async {
-    final effectiveCatalog = catalog ?? TopicCatalog();
+    final effectiveCatalog = catalog ?? CatalogRepositoryImpl();
     final topic = await effectiveCatalog.addUserTopic('Docker', 'Containers', [
       ('What is an image?', 'A template.'),
     ]);
@@ -29,7 +30,10 @@ void main() {
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: EditTopicScreen(catalog: effectiveCatalog, topicId: topic.id),
+        home: EditTopicScreen(
+          catalog: CatalogCubit(effectiveCatalog),
+          topicId: topic.id,
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -53,7 +57,7 @@ void main() {
   }
 
   testWidgets('creating a question validates inline and saves', (tester) async {
-    final catalog = TopicCatalog();
+    final catalog = CatalogRepositoryImpl();
     final topicId = await pumpScreen(tester, catalog: catalog);
 
     await tester.tap(find.text('Add question'));
@@ -86,7 +90,7 @@ void main() {
   });
 
   testWidgets('cancel closes the form without changes', (tester) async {
-    final catalog = TopicCatalog();
+    final catalog = CatalogRepositoryImpl();
     final topicId = await pumpScreen(tester, catalog: catalog);
 
     await tester.tap(find.text('Add question'));
@@ -106,7 +110,7 @@ void main() {
   testWidgets('editing keeps the existing text and updates the question', (
     tester,
   ) async {
-    final catalog = TopicCatalog();
+    final catalog = CatalogRepositoryImpl();
     final topicId = await pumpScreen(tester, catalog: catalog);
 
     await tester.tap(find.text('What is an image?'));
@@ -211,7 +215,7 @@ void main() {
     tester,
   ) async {
     await withPlatform(tester, TargetPlatform.iOS, () async {
-      final catalog = TopicCatalog();
+      final catalog = CatalogRepositoryImpl();
       final topicId = await pumpScreen(tester, catalog: catalog);
 
       await tester.tap(find.byTooltip('Delete'));
@@ -237,7 +241,7 @@ void main() {
     tester,
   ) async {
     await withPlatform(tester, TargetPlatform.android, () async {
-      final catalog = TopicCatalog();
+      final catalog = CatalogRepositoryImpl();
       final topicId = await pumpScreen(tester, catalog: catalog);
 
       await tester.tap(find.byTooltip('Delete'));
@@ -263,7 +267,7 @@ void main() {
   ) async {
     debugDevmateSimulateWeb = true;
     await withPlatform(tester, TargetPlatform.macOS, () async {
-      final catalog = TopicCatalog();
+      final catalog = CatalogRepositoryImpl();
       final topicId = await pumpScreen(tester, catalog: catalog);
 
       await tester.tap(find.text('Add question'));
@@ -312,7 +316,7 @@ void main() {
 
 /// Catalog whose question updates always fail, to exercise the inline
 /// error path of the edit form.
-class _BrokenCatalog extends TopicCatalog {
+class _BrokenCatalog extends CatalogRepositoryImpl {
   @override
   Future<void> updateQuestion(
     String questionId,

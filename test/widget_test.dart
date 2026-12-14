@@ -3,8 +3,9 @@ import 'package:devmate/core/design_system/design_system.dart';
 import 'package:devmate/core/widgets/platform_ui.dart';
 import 'package:devmate/data/llm_settings.dart';
 import 'package:devmate/data/progress_repository.dart';
-import 'package:devmate/data/question_catalog.dart';
-import 'package:devmate/data/topic_catalog.dart';
+import 'package:devmate/features/catalog/data/datasources/question_catalog.dart';
+import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
+import 'package:devmate/features/catalog/presentation/cubit/catalog_cubit.dart';
 import 'package:devmate/features/settings/domain/entities/app_preferences.dart';
 import 'package:devmate/features/settings/domain/repositories/preferences_repository.dart';
 import 'package:devmate/features/settings/presentation/cubit/settings_cubit.dart';
@@ -68,7 +69,9 @@ void main() {
       final app = DevmateApp(
         viewModel: model,
         llmSettings: LlmSettingsRepository(),
-        catalog: TopicCatalog(baseTopics: questionCatalogFor('en')),
+        catalog: CatalogCubit(
+          CatalogRepositoryImpl(baseTopics: questionCatalogFor('en')),
+        ),
         locale: const Locale('en'),
       );
       await tester.pumpWidget(app);
@@ -117,7 +120,9 @@ void main() {
       final app = DevmateApp(
         viewModel: model,
         llmSettings: LlmSettingsRepository(),
-        catalog: TopicCatalog(baseTopics: questionCatalogFor('en')),
+        catalog: CatalogCubit(
+          CatalogRepositoryImpl(baseTopics: questionCatalogFor('en')),
+        ),
         locale: const Locale('en'),
       );
       await tester.pumpWidget(app);
@@ -137,12 +142,12 @@ void main() {
   ) async {
     final model = TrainingViewModel(MemoryProgressRepository());
     await model.load();
-    final catalog = TopicCatalog(baseTopics: []);
+    final catalog = CatalogRepositoryImpl(baseTopics: []);
     final topic = await catalog.addUserTopic('Empty topic', '', []);
     final app = DevmateApp(
       viewModel: model,
       llmSettings: LlmSettingsRepository(),
-      catalog: catalog,
+      catalog: CatalogCubit(catalog),
       locale: const Locale('en'),
     );
     await tester.pumpWidget(app);
@@ -157,7 +162,7 @@ void main() {
   ) async {
     final model = TrainingViewModel(MemoryProgressRepository());
     await model.load();
-    final catalog = TopicCatalog(baseTopics: questionCatalogFor('en'));
+    final catalog = CatalogRepositoryImpl(baseTopics: questionCatalogFor('en'));
     tester.view.physicalSize = const Size(800, 1600);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -166,7 +171,7 @@ void main() {
       DevmateApp(
         viewModel: model,
         llmSettings: LlmSettingsRepository(),
-        catalog: catalog,
+        catalog: CatalogCubit(catalog),
         locale: const Locale('en'),
         settings: SettingsCubit(const StaticPreferences(), aiDisabled: true),
       ),
@@ -214,7 +219,9 @@ void main() {
       DevmateApp(
         viewModel: model,
         llmSettings: LlmSettingsRepository(),
-        catalog: TopicCatalog(baseTopics: questionCatalogFor('en')),
+        catalog: CatalogCubit(
+          CatalogRepositoryImpl(baseTopics: questionCatalogFor('en')),
+        ),
         locale: const Locale('en'),
       ),
     );
@@ -290,7 +297,9 @@ void main() {
       DevmateApp(
         viewModel: model,
         llmSettings: LlmSettingsRepository(),
-        catalog: TopicCatalog(baseTopics: questionCatalogFor('en')),
+        catalog: CatalogCubit(
+          CatalogRepositoryImpl(baseTopics: questionCatalogFor('en')),
+        ),
         settings: settings,
       ),
     );
@@ -317,7 +326,9 @@ void main() {
       DevmateApp(
         viewModel: model,
         llmSettings: LlmSettingsRepository(),
-        catalog: TopicCatalog(baseTopics: questionCatalogFor('en')),
+        catalog: CatalogCubit(
+          CatalogRepositoryImpl(baseTopics: questionCatalogFor('en')),
+        ),
         settings: settings,
       ),
     );

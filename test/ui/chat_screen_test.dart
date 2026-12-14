@@ -6,7 +6,8 @@ import 'package:devmate/data/chat_history_repository.dart';
 import 'package:devmate/data/llm_chat_provider.dart';
 import 'package:devmate/data/llm_settings.dart';
 import 'package:devmate/data/progress_repository.dart';
-import 'package:devmate/data/topic_catalog.dart';
+import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
+import 'package:devmate/features/catalog/presentation/cubit/catalog_cubit.dart';
 import 'package:devmate/l10n/app_localizations.dart';
 import 'package:devmate/ui/chat_screen.dart';
 import 'package:devmate/ui/training_view_model.dart';
@@ -36,16 +37,17 @@ void main() {
   testWidgets('chat CTA opens the AI settings section and reloads on return', (
     tester,
   ) async {
+    final catalog = CatalogRepositoryImpl();
     final model = TrainingViewModel(
       _MemoryProgressRepository(),
-      catalogRepository: TopicCatalog(),
+      catalogRepository: catalog,
     );
 
     unawaited(model.load());
     final router = createRouter(
       model,
       LlmSettingsRepository(storage: MemorySecureStorage()),
-      TopicCatalog(),
+      CatalogCubit(catalog),
       chatHistory: ChatHistoryRepository(
         openDatabase: () => databaseFactoryMemory.openDatabase('chat-cta-test'),
       ),

@@ -11,8 +11,8 @@ import '../core/widgets/settings_scaffold.dart';
 import '../data/chat_history_repository.dart';
 import '../data/data_transfer.dart';
 import '../data/llm_settings.dart';
-import '../data/topic_catalog.dart';
 import '../data/transfer_defaults.dart';
+import '../features/catalog/domain/repositories/catalog_repository.dart';
 import '../features/settings/domain/repositories/preferences_repository.dart';
 import '../l10n/l10n.dart';
 import 'training_view_model.dart';
@@ -212,7 +212,7 @@ class DataSettingsScreen extends StatefulWidget {
   });
 
   final LlmSettingsRepository settingsRepository;
-  final TopicCatalog catalog;
+  final CatalogRepository catalog;
   final TrainingViewModel viewModel;
   final PreferencesRepository? appPreferences;
   final ChatHistoryRepository? chatHistory;

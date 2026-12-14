@@ -1,5 +1,6 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -7,7 +8,8 @@ import '../core/design_system/design_system.dart';
 import '../core/widgets/platform_ui.dart';
 import '../data/llm_chat_provider.dart';
 import '../data/llm_settings.dart';
-import '../data/topic_catalog.dart';
+import '../features/catalog/presentation/cubit/catalog_cubit.dart';
+import '../features/catalog/presentation/cubit/catalog_state.dart';
 import '../l10n/l10n.dart';
 import 'vacancy_view_model.dart';
 
@@ -20,7 +22,7 @@ class VacancyScreen extends StatefulWidget {
     this.sessionFactory,
   });
 
-  final TopicCatalog catalog;
+  final CatalogCubit catalog;
   final LlmSettingsRepository settings;
   final bool aiDisabled;
   final ChatSession Function(LlmSettings, String)? sessionFactory;
@@ -35,7 +37,7 @@ class _VacancyScreenState extends State<VacancyScreen> {
   final _description = TextEditingController();
   late final VacancyViewModel _model = VacancyViewModel(
     settings: widget.settings,
-    catalog: widget.catalog,
+    catalog: widget.catalog.repository,
     sessionFactory: widget.sessionFactory,
   );
   String _topicId = '';
@@ -94,7 +96,7 @@ class _VacancyScreenState extends State<VacancyScreen> {
           actions: [
             for (final (id, title) in [
               ('', context.l10n.vacancyNewTopic),
-              for (final topic in widget.catalog.topics)
+              for (final topic in widget.catalog.repository.topics)
                 (topic.id, topic.title),
             ])
               CupertinoActionSheetAction(
@@ -165,183 +167,190 @@ class _VacancyScreenState extends State<VacancyScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(context.l10n.vacancyTitle)),
-    body: ListenableBuilder(
-      listenable: Listenable.merge([_model, widget.catalog]),
-      builder: (context, _) {
-        if (widget.aiDisabled) {
-          return Center(child: Text(context.l10n.vacancyAiDisabled));
-        }
-        final busy =
-            _model.phase == VacancyPhase.generating ||
-            _model.phase == VacancyPhase.saving;
-        final preview =
-            _model.phase == VacancyPhase.preview ||
-            _model.phase == VacancyPhase.saving;
-        return Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(24, 20, 24, 40),
-              children: [
-                Text(context.l10n.vacancyIntro),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: _vacancy,
-                  minLines: 1,
-                  maxLines: 12,
-                  keyboardType: TextInputType.multiline,
-                  enabled: !busy,
-                  decoration: devmateFieldDecoration(
-                    context,
-                    label: context.l10n.vacancyText,
-                    hint: context.l10n.vacancyHint,
-                    alignLabelWithHint: true,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                FilledButton.icon(
-                  onPressed: busy ? null : _generate,
-                  icon: const Icon(Icons.auto_awesome_rounded),
-                  label: Text(context.l10n.vacancyGenerate),
-                ),
-                if (busy) ...[
+    body: BlocBuilder<CatalogCubit, CatalogState>(
+      bloc: widget.catalog,
+      builder: (context, _) => ListenableBuilder(
+        listenable: _model,
+        builder: (context, _) {
+          if (widget.aiDisabled) {
+            return Center(child: Text(context.l10n.vacancyAiDisabled));
+          }
+          final busy =
+              _model.phase == VacancyPhase.generating ||
+              _model.phase == VacancyPhase.saving;
+          final preview =
+              _model.phase == VacancyPhase.preview ||
+              _model.phase == VacancyPhase.saving;
+          return Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(24, 20, 24, 40),
+                children: [
+                  Text(context.l10n.vacancyIntro),
                   const SizedBox(height: 16),
-                  Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const DevmateDotsLoader(dotSize: 7),
-                        const SizedBox(height: 10),
-                        Text(
-                          context.l10n.vacancyGenerating,
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
+                  TextField(
+                    controller: _vacancy,
+                    minLines: 1,
+                    maxLines: 12,
+                    keyboardType: TextInputType.multiline,
+                    enabled: !busy,
+                    decoration: devmateFieldDecoration(
+                      context,
+                      label: context.l10n.vacancyText,
+                      hint: context.l10n.vacancyHint,
+                      alignLabelWithHint: true,
                     ),
                   ),
-                ],
-                if (_model.error != null) ...[
                   const SizedBox(height: 16),
-                  Text(
-                    switch (_model.error!) {
-                      VacancyFailure.notConfigured =>
-                        context.l10n.vacancyKeyRequired,
-                      VacancyFailure.generation =>
-                        context.l10n.vacancyGenerationError,
-                      VacancyFailure.invalidReply =>
-                        context.l10n.vacancyInvalidReply,
-                      VacancyFailure.save => context.l10n.vacancySaveError,
-                    },
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
+                  FilledButton.icon(
+                    onPressed: busy ? null : _generate,
+                    icon: const Icon(Icons.auto_awesome_rounded),
+                    label: Text(context.l10n.vacancyGenerate),
                   ),
-                  if (_model.error == VacancyFailure.notConfigured)
-                    TextButton(
-                      onPressed: () => context.push('/settings/ai'),
-                      child: Text(context.l10n.aiSettings),
-                    ),
-                ],
-                if (preview) ...[
-                  const SizedBox(height: 28),
-                  Text(
-                    context.l10n.vacancyPreview,
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 12),
-                  if (!kIsWeb &&
-                      Theme.of(context).platform == TargetPlatform.iOS)
-                    DevmateSelectionField(
-                      label: context.l10n.vacancyDestination,
-                      value: _topicId.isEmpty
-                          ? context.l10n.vacancyNewTopic
-                          : (widget.catalog.topicById(_topicId)?.title ??
-                                context.l10n.vacancyNewTopic),
-                      onPressed: busy ? null : _chooseTopic,
-                    )
-                  else
-                    DropdownButtonFormField<String>(
-                      initialValue: _topicId,
-                      decoration: InputDecoration(
-                        labelText: context.l10n.vacancyDestination,
-                      ),
-                      items: [
-                        DropdownMenuItem(
-                          value: '',
-                          child: Text(context.l10n.vacancyNewTopic),
-                        ),
-                        for (final topic in widget.catalog.topics)
-                          DropdownMenuItem(
-                            value: topic.id,
-                            child: Text(
-                              topic.title,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                  if (busy) ...[
+                    const SizedBox(height: 16),
+                    Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const DevmateDotsLoader(dotSize: 7),
+                          const SizedBox(height: 10),
+                          Text(
+                            context.l10n.vacancyGenerating,
+                            textAlign: TextAlign.center,
                           ),
-                      ],
-                      onChanged: busy
-                          ? null
-                          : (id) => setState(() => _topicId = id ?? ''),
-                    ),
-                  if (_topicId.isEmpty) ...[
-                    const SizedBox(height: 16),
-                    TextField(
-                      controller: _title,
-                      enabled: !busy,
-                      decoration: devmateFieldDecoration(
-                        context,
-                        label: context.l10n.vacancyTopicTitle,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    TextField(
-                      controller: _description,
-                      enabled: !busy,
-                      minLines: 1,
-                      maxLines: 6,
-                      keyboardType: TextInputType.multiline,
-                      decoration: devmateFieldDecoration(
-                        context,
-                        label: context.l10n.vacancyTopicDescription,
-                        alignLabelWithHint: true,
+                        ],
                       ),
                     ),
                   ],
-                  const SizedBox(height: 16),
-                  if (_model.questions.isEmpty)
-                    Text(context.l10n.vacancyNoQuestions),
-                  for (var i = 0; i < _model.questions.length; i++)
-                    Card(
-                      margin: const EdgeInsets.fromLTRB(4, 4, 4, 12),
-                      child: ListTile(
-                        title: Text(_model.questions[i].$1),
-                        subtitle: Text(
-                          _model.questions[i].$2,
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        onTap: busy ? null : () => _edit(i),
-                        trailing: IconButton(
-                          tooltip: context.l10n.vacancyRemove,
-                          onPressed: busy
-                              ? null
-                              : () => _model.removeQuestion(i),
-                          icon: const Icon(Icons.close_rounded),
-                        ),
+                  if (_model.error != null) ...[
+                    const SizedBox(height: 16),
+                    Text(
+                      switch (_model.error!) {
+                        VacancyFailure.notConfigured =>
+                          context.l10n.vacancyKeyRequired,
+                        VacancyFailure.generation =>
+                          context.l10n.vacancyGenerationError,
+                        VacancyFailure.invalidReply =>
+                          context.l10n.vacancyInvalidReply,
+                        VacancyFailure.save => context.l10n.vacancySaveError,
+                      },
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
                       ),
                     ),
-                  const SizedBox(height: 12),
-                  FilledButton.icon(
-                    onPressed: busy || _model.questions.isEmpty ? null : _save,
-                    icon: const Icon(Icons.library_add_rounded),
-                    label: Text(context.l10n.vacancySave),
-                  ),
+                    if (_model.error == VacancyFailure.notConfigured)
+                      TextButton(
+                        onPressed: () => context.push('/settings/ai'),
+                        child: Text(context.l10n.aiSettings),
+                      ),
+                  ],
+                  if (preview) ...[
+                    const SizedBox(height: 28),
+                    Text(
+                      context.l10n.vacancyPreview,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 12),
+                    if (!kIsWeb &&
+                        Theme.of(context).platform == TargetPlatform.iOS)
+                      DevmateSelectionField(
+                        label: context.l10n.vacancyDestination,
+                        value: _topicId.isEmpty
+                            ? context.l10n.vacancyNewTopic
+                            : (widget.catalog.repository
+                                      .topicById(_topicId)
+                                      ?.title ??
+                                  context.l10n.vacancyNewTopic),
+                        onPressed: busy ? null : _chooseTopic,
+                      )
+                    else
+                      DropdownButtonFormField<String>(
+                        initialValue: _topicId,
+                        decoration: InputDecoration(
+                          labelText: context.l10n.vacancyDestination,
+                        ),
+                        items: [
+                          DropdownMenuItem(
+                            value: '',
+                            child: Text(context.l10n.vacancyNewTopic),
+                          ),
+                          for (final topic in widget.catalog.repository.topics)
+                            DropdownMenuItem(
+                              value: topic.id,
+                              child: Text(
+                                topic.title,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                        ],
+                        onChanged: busy
+                            ? null
+                            : (id) => setState(() => _topicId = id ?? ''),
+                      ),
+                    if (_topicId.isEmpty) ...[
+                      const SizedBox(height: 16),
+                      TextField(
+                        controller: _title,
+                        enabled: !busy,
+                        decoration: devmateFieldDecoration(
+                          context,
+                          label: context.l10n.vacancyTopicTitle,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      TextField(
+                        controller: _description,
+                        enabled: !busy,
+                        minLines: 1,
+                        maxLines: 6,
+                        keyboardType: TextInputType.multiline,
+                        decoration: devmateFieldDecoration(
+                          context,
+                          label: context.l10n.vacancyTopicDescription,
+                          alignLabelWithHint: true,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    if (_model.questions.isEmpty)
+                      Text(context.l10n.vacancyNoQuestions),
+                    for (var i = 0; i < _model.questions.length; i++)
+                      Card(
+                        margin: const EdgeInsets.fromLTRB(4, 4, 4, 12),
+                        child: ListTile(
+                          title: Text(_model.questions[i].$1),
+                          subtitle: Text(
+                            _model.questions[i].$2,
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          onTap: busy ? null : () => _edit(i),
+                          trailing: IconButton(
+                            tooltip: context.l10n.vacancyRemove,
+                            onPressed: busy
+                                ? null
+                                : () => _model.removeQuestion(i),
+                            icon: const Icon(Icons.close_rounded),
+                          ),
+                        ),
+                      ),
+                    const SizedBox(height: 12),
+                    FilledButton.icon(
+                      onPressed: busy || _model.questions.isEmpty
+                          ? null
+                          : _save,
+                      icon: const Icon(Icons.library_add_rounded),
+                      label: Text(context.l10n.vacancySave),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     ),
   );
 }

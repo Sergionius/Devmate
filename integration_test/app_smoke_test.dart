@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:devmate/app/app.dart';
 import 'package:devmate/data/llm_settings.dart';
 import 'package:devmate/data/progress_repository.dart';
-import 'package:devmate/data/question_catalog.dart';
-import 'package:devmate/data/topic_catalog.dart';
+import 'package:devmate/features/catalog/data/datasources/question_catalog.dart';
+import 'package:devmate/features/catalog/data/datasources/user_topics_local_datasource.dart';
+import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
+import 'package:devmate/features/catalog/presentation/cubit/catalog_cubit.dart';
 import 'package:devmate/ui/practice_screen.dart';
 import 'package:devmate/ui/training_view_model.dart';
 import 'package:flutter/widgets.dart';
@@ -21,11 +23,14 @@ void main() {
   testWidgets('launch, practice a question, progress is saved', (tester) async {
     final preferences = SharedPreferencesAsync();
     await preferences.clear();
-    final catalog = TopicCatalog(
-      userTopicsRepository: LocalUserTopicsRepository(preferences),
+    final catalog = CatalogRepositoryImpl(
+      userTopicsRepository: LocalUserTopicsDataSource.withPreferences(
+        preferences,
+      ),
       baseTopics: questionCatalogFor('en'),
     );
-    await catalog.load();
+    final catalogCubit = CatalogCubit(catalog);
+    await catalogCubit.load();
     final model = TrainingViewModel(
       LocalProgressRepository(preferences),
       catalogRepository: catalog,
@@ -37,7 +42,7 @@ void main() {
       DevmateApp(
         viewModel: model,
         llmSettings: LlmSettingsRepository(),
-        catalog: catalog,
+        catalog: catalogCubit,
         // Pin English: the assertions below match the en strings and must
         // not depend on the host device's system locale.
         locale: const Locale('en'),

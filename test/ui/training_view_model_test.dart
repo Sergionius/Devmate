@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:devmate/data/progress_repository.dart';
-import 'package:devmate/data/question_catalog.dart';
-import 'package:devmate/data/topic_catalog.dart';
+import 'package:devmate/features/catalog/data/datasources/question_catalog.dart';
+import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
 import 'package:devmate/ui/training_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -125,7 +125,7 @@ void main() {
 
   test('reset prunes scores for questions deleted mid-session', () async {
     final repo = FakeProgressRepository();
-    final catalog = TopicCatalog();
+    final catalog = CatalogRepositoryImpl();
     final model = TrainingViewModel(repo, catalogRepository: catalog);
     await model.load();
     final deleted = catalog.topics.first.questions.first;
@@ -140,7 +140,7 @@ void main() {
 
   test('record cannot recreate orphan for deleted question', () async {
     final repo = FakeProgressRepository();
-    final catalog = TopicCatalog();
+    final catalog = CatalogRepositoryImpl();
     final model = TrainingViewModel(repo, catalogRepository: catalog);
     await model.load();
     final deleted = catalog.topics.first.questions.first;
@@ -175,7 +175,7 @@ void main() {
   test('load cleans up scores of removed questions', () async {
     final repo = FakeProgressRepository();
     repo.stored = {'fe-1': 10, 'deleted-junk': 5};
-    final catalog = TopicCatalog();
+    final catalog = CatalogRepositoryImpl();
     final model = TrainingViewModel(repo, catalogRepository: catalog);
     await model.load();
 

@@ -13,6 +13,8 @@
 import 'package:get_it/get_it.dart' as _i174;
 import 'package:injectable/injectable.dart' as _i526;
 
+import '../../features/catalog/data/datasources/user_topics_local_datasource.dart'
+    as _i58;
 import '../../features/settings/data/datasources/preferences_local_datasource.dart'
     as _i480;
 import '../../features/settings/data/repositories/preferences_repository_impl.dart'
@@ -27,6 +29,9 @@ extension GetItInjectableX on _i174.GetIt {
     _i526.EnvironmentFilter? environmentFilter,
   }) {
     final gh = _i526.GetItHelper(this, environment, environmentFilter);
+    gh.lazySingleton<_i58.LocalUserTopicsDataSource>(
+      () => _i58.LocalUserTopicsDataSource(),
+    );
     gh.lazySingleton<_i480.PreferencesLocalDatasource>(
       () => _i480.PreferencesLocalDatasource(),
     );

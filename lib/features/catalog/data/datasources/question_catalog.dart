@@ -1,7 +1,8 @@
 // GENERATED FILE — do not edit by hand.
 // Sources: assets/data/questions.json (ru), assets/data/questions_en.json (en).
 // Regenerate with: python3 tools/generate_catalog.py
-import '../domain/question.dart';
+import '../../domain/entities/interview_question.dart';
+import '../../domain/entities/interview_topic.dart';
 
 const questionCatalogRu = <InterviewTopic>[
   InterviewTopic('frontend', 'Frontend', 'Браузер, сеть и интерфейсы', [

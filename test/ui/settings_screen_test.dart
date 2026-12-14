@@ -10,8 +10,9 @@ import 'package:devmate/data/data_transfer.dart';
 import 'package:devmate/data/llm_chat_provider.dart';
 import 'package:devmate/data/llm_settings.dart';
 import 'package:devmate/data/progress_repository.dart';
-import 'package:devmate/data/topic_catalog.dart';
-import 'package:devmate/domain/question.dart';
+import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
+import 'package:devmate/features/catalog/domain/entities/interview_topic.dart';
+import 'package:devmate/features/catalog/presentation/cubit/catalog_cubit.dart';
 import 'package:devmate/features/settings/data/datasources/preferences_local_datasource.dart';
 import 'package:devmate/features/settings/data/repositories/preferences_repository_impl.dart';
 import 'package:devmate/features/settings/domain/entities/app_preferences.dart';
@@ -116,7 +117,7 @@ void main() {
       apiKey: 'secret',
     );
     await settings.save(aiConfig);
-    final catalog = TopicCatalog();
+    final catalog = CatalogRepositoryImpl();
     final topic = await catalog.addUserTopic('Docker', 'Containers', [
       ('What is an image?', 'A template.'),
     ]);
@@ -526,14 +527,14 @@ void main() {
   ) async {
     final model = TrainingViewModel(
       _MemoryProgress(),
-      catalogRepository: TopicCatalog(),
+      catalogRepository: CatalogRepositoryImpl(),
     );
 
     unawaited(model.load());
     final router = createRouter(
       model,
       LlmSettingsRepository(storage: MemorySecureStorage()),
-      TopicCatalog(),
+      CatalogCubit(CatalogRepositoryImpl()),
     );
     addTearDown(router.dispose);
     await tester.pumpWidget(_routerApp(router));
@@ -585,7 +586,7 @@ void main() {
               settingsRepository: LlmSettingsRepository(
                 storage: MemorySecureStorage(),
               ),
-              catalog: TopicCatalog(),
+              catalog: CatalogRepositoryImpl(),
               viewModel: TrainingViewModel(_MemoryProgress()),
             ),
           ),
@@ -622,7 +623,7 @@ void main() {
     tester,
   ) async {
     final settings = LlmSettingsRepository(storage: MemorySecureStorage());
-    final catalog = TopicCatalog();
+    final catalog = CatalogRepositoryImpl();
     final topic = await catalog.addUserTopic('Docker', 'Containers', [
       ('What is an image?', 'A template.'),
     ]);
@@ -687,7 +688,7 @@ void main() {
     tester,
   ) async {
     final settings = LlmSettingsRepository(storage: MemorySecureStorage());
-    final catalog = TopicCatalog();
+    final catalog = CatalogRepositoryImpl();
     final topic = await catalog.addUserTopic('Docker', 'Containers', [
       ('What is an image?', 'A template.'),
     ]);
@@ -745,7 +746,7 @@ void main() {
     tester,
   ) async {
     final settings = LlmSettingsRepository(storage: MemorySecureStorage());
-    final catalog = TopicCatalog();
+    final catalog = CatalogRepositoryImpl();
     final progress = _MemoryProgress();
     final model = TrainingViewModel(progress, catalogRepository: catalog);
     await model.load();
@@ -795,7 +796,7 @@ void main() {
         () =>
             messenger.setMockMessageHandler(SystemChannels.platform.name, null),
       );
-      final catalog = TopicCatalog();
+      final catalog = CatalogRepositoryImpl();
       final model = TrainingViewModel(_FailingProgress());
       await model.load();
       await tester.pumpWidget(
@@ -852,7 +853,7 @@ void main() {
             messenger.setMockMessageHandler(SystemChannels.platform.name, null),
       );
       final settings = LlmSettingsRepository(storage: MemorySecureStorage());
-      final catalog = TopicCatalog();
+      final catalog = CatalogRepositoryImpl();
       final topic = await catalog.addUserTopic('Docker', 'Containers', [
         ('What is an image?', 'A template.'),
       ]);
@@ -910,7 +911,7 @@ void main() {
     (tester) async {
       debugDevmateSimulateWeb = true;
       final settings = LlmSettingsRepository(storage: MemorySecureStorage());
-      final catalog = TopicCatalog();
+      final catalog = CatalogRepositoryImpl();
       final topic = await catalog.addUserTopic('Docker', 'Containers', [
         ('What is an image?', 'A template.'),
       ]);
@@ -1023,7 +1024,7 @@ void main() {
 
   group('file transfer and backup', () {
     late LlmSettingsRepository settings;
-    late TopicCatalog catalog;
+    late CatalogRepositoryImpl catalog;
     late _MemoryProgress progress;
     late TrainingViewModel model;
     late PreferencesRepositoryImpl appPreferences;
@@ -1066,7 +1067,7 @@ void main() {
           apiKey: 'secret-key',
         ),
       );
-      catalog = TopicCatalog();
+      catalog = CatalogRepositoryImpl();
       docker = await catalog.addUserTopic('Docker', 'Containers', [
         ('What is an image?', 'A template.'),
       ]);

@@ -1,12 +1,21 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../core/design_system/design_system.dart';
-import '../core/widgets/platform_ui.dart';
-import '../data/topic_catalog.dart';
-import '../domain/question.dart';
-import '../l10n/l10n.dart';
+import '../../../../core/design_system/design_system.dart';
+import '../../../../core/widgets/platform_ui.dart';
+import '../../../../l10n/l10n.dart';
+import '../../domain/entities/interview_question.dart';
+import '../cubit/catalog_cubit.dart';
+import '../cubit/catalog_state.dart';
 
+/// Topic editor: rename the topic and create, edit, or delete its
+/// questions.
+///
+/// Catalog truth lives in the application-scoped [CatalogCubit] and its
+/// repository; this screen renders the current snapshot, submits
+/// mutations to the repository, and keeps dialogs, text controllers, and
+/// the transient saving flag as local UI state.
 class EditTopicScreen extends StatefulWidget {
   const EditTopicScreen({
     super.key,
@@ -14,7 +23,7 @@ class EditTopicScreen extends StatefulWidget {
     required this.topicId,
   });
 
-  final TopicCatalog catalog;
+  final CatalogCubit catalog;
   final String topicId;
 
   @override
@@ -29,7 +38,7 @@ class _EditTopicScreenState extends State<EditTopicScreen> {
   @override
   void initState() {
     super.initState();
-    final topic = widget.catalog.topicById(widget.topicId);
+    final topic = widget.catalog.repository.topicById(widget.topicId);
     _title = TextEditingController(text: topic?.title ?? '');
     _description = TextEditingController(text: topic?.description ?? '');
   }
@@ -55,10 +64,10 @@ class _EditTopicScreenState extends State<EditTopicScreen> {
           ),
         ],
       ),
-      body: ListenableBuilder(
-        listenable: widget.catalog,
-        builder: (context, _) {
-          final topic = widget.catalog.topicById(widget.topicId);
+      body: BlocBuilder<CatalogCubit, CatalogState>(
+        bloc: widget.catalog,
+        builder: (context, state) {
+          final topic = widget.catalog.repository.topicById(widget.topicId);
           if (topic == null) {
             return Center(child: Text(l10n.pageNotFound));
           }
@@ -117,7 +126,7 @@ class _EditTopicScreenState extends State<EditTopicScreen> {
     setState(() => _saving = true);
     final l10n = context.l10n;
     try {
-      await widget.catalog.updateTopicMeta(
+      await widget.catalog.repository.updateTopicMeta(
         widget.topicId,
         _title.text,
         _description.text,
@@ -150,7 +159,7 @@ class _EditTopicScreenState extends State<EditTopicScreen> {
     );
     if (!confirmed || !mounted) return;
     try {
-      await widget.catalog.deleteQuestion(questionId);
+      await widget.catalog.repository.deleteQuestion(questionId);
     } catch (_) {
       if (!mounted) return;
       showDevmateNotice(
@@ -198,11 +207,15 @@ class _EditTopicScreenState extends State<EditTopicScreen> {
   ) async {
     try {
       if (existing == null) {
-        await widget.catalog.addQuestionsToTopic(widget.topicId, [
+        await widget.catalog.repository.addQuestionsToTopic(widget.topicId, [
           (prompt, answer),
         ]);
       } else {
-        await widget.catalog.updateQuestion(existing.id, prompt, answer);
+        await widget.catalog.repository.updateQuestion(
+          existing.id,
+          prompt,
+          answer,
+        );
       }
       return null;
     } catch (_) {

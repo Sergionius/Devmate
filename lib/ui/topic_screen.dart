@@ -1,11 +1,13 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/design_system/design_system.dart';
 import '../core/widgets/platform_ui.dart';
-import '../data/topic_catalog.dart';
-import '../domain/question.dart';
+import '../features/catalog/domain/entities/interview_topic.dart';
+import '../features/catalog/presentation/cubit/catalog_cubit.dart';
+import '../features/catalog/presentation/cubit/catalog_state.dart';
 import '../l10n/l10n.dart';
 import 'home_screen.dart';
 import 'training_view_model.dart';
@@ -20,7 +22,7 @@ class TopicScreen extends StatefulWidget {
   });
   final InterviewTopic topic;
   final TrainingViewModel viewModel;
-  final TopicCatalog catalog;
+  final CatalogCubit catalog;
 
   final bool aiDisabled;
 
@@ -78,10 +80,14 @@ class _TopicScreenState extends State<TopicScreen> {
 
       automaticallyImplyLeading: !kIsWeb,
     ),
-    body: ListenableBuilder(
-      listenable: Listenable.merge([widget.viewModel, widget.catalog]),
-      builder: (context, _) {
-        final topic = widget.catalog.topicById(widget.topic.id) ?? widget.topic;
+    body: BlocBuilder<CatalogCubit, CatalogState>(
+      bloc: widget.catalog,
+      builder: (context, catalogState) {
+        final topic =
+            catalogState.topics
+                .where((t) => t.id == widget.topic.id)
+                .firstOrNull ??
+            widget.topic;
         return Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
