@@ -3,13 +3,13 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/design_system/design_system.dart';
+import '../core/widgets/platform_ui.dart';
+import '../core/widgets/settings_scaffold.dart';
 import '../data/chat_tools.dart';
 import '../data/llm_chat_provider.dart';
 import '../data/llm_settings.dart';
 import '../l10n/l10n.dart';
-import 'design_system.dart';
-import 'platform_ui.dart';
-import 'settings_scaffold.dart';
 
 class AiSettingsScreen extends StatefulWidget {
   const AiSettingsScreen({super.key, required this.settingsRepository});

@@ -1,6 +1,6 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:devmate/ui/design_system.dart';
-import 'package:devmate/ui/platform_ui.dart';
+import 'package:devmate/core/design_system/design_system.dart';
+import 'package:devmate/core/widgets/platform_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';

@@ -177,17 +177,27 @@ Create only the layers and directories each feature actually needs. Avoid empty 
 - Modify: `lib/app/di/`
 - Modify: affected imports in `lib/`, `test/`, and `integration_test/`
 
-- [ ] Reduce `main.dart` to the application entry point.
-- [ ] Move dependency initialization and initial data loading into `bootstrap.dart`.
-- [ ] Move `DevmateApp` into `app.dart`.
-- [ ] Preserve the initialization order for user preferences, catalog language selection, and progress loading.
-- [ ] Preserve a single router instance across theme and locale changes.
-- [ ] Preserve existing URLs, route parameters, transitions, deep links, and back-navigation behavior.
-- [ ] Preserve Telegram Mini App integration, host theme precedence, navigation handling, and the `ready()` call.
-- [ ] Move shared UI components without changing their visual appearance.
-- [ ] Wire existing dependencies through the new composition root while temporarily retaining ViewModels that have not yet been migrated.
-- [ ] Update affected imports and test factories together with each file move.
-- [ ] Define ownership and lifetimes for application-scoped and screen-scoped dependencies, preventing unnecessary recreation and double disposal.
+- [x] Reduce `main.dart` to the application entry point.
+- [x] Move dependency initialization and initial data loading into `bootstrap.dart`.
+- [x] Move `DevmateApp` into `app.dart`.
+- [x] Preserve the initialization order for user preferences, catalog language selection, and progress loading.
+- [x] Preserve a single router instance across theme and locale changes.
+- [x] Preserve existing URLs, route parameters, transitions, deep links, and back-navigation behavior.
+- [x] Preserve Telegram Mini App integration, host theme precedence, navigation handling, and the `ready()` call.
+- [x] Move shared UI components without changing their visual appearance.
+- [x] Wire existing dependencies through the new composition root while temporarily retaining ViewModels that have not yet been migrated.
+- [x] Update affected imports and test factories together with each file move.
+- [x] Define ownership and lifetimes for application-scoped and screen-scoped dependencies, preventing unnecessary recreation and double disposal.
+
+### Execution Notes
+
+- All moves done with `git mv` to preserve history: `lib/router.dart` → `lib/app/router.dart`, `lib/ui/design_system.dart` → `lib/core/design_system/design_system.dart`, `lib/ui/platform_ui.dart` → `lib/core/widgets/platform_ui.dart`, `lib/ui/settings_scaffold.dart` → `lib/core/widgets/settings_scaffold.dart`, `lib/platform/` → `lib/core/platform/`. The router body and `DevmateApp` are byte-identical to the originals apart from imports and new doc comments; no visual or behavioral changes.
+- The old `import '../l10n/l10n.dart';` in `lib/router.dart` relied on relative-URI fallback resolution from `lib/`; from `lib/app/router.dart` it now resolves directly to `lib/l10n/l10n.dart`.
+- DI wiring: `external_module.dart` registers the host `AppEnvironment` as an application-scoped singleton; `bootstrap()` runs `configureDependencies()` once and resolves it with `getIt<AppEnvironment>()`. Legacy dependencies (preferences, AI settings, catalog, training ViewModel, chat history, preference notifiers) depend on runtime values (saved language, theme, AI flag), so they are still constructed explicitly in `bootstrap()` — the single composition root — and move to injectable registrations in their feature tasks. ViewModels are retained as planned.
+- The router signature is unchanged, including the temporary `chatHistory ??= ChatHistoryRepository()` default, so existing tests and behavior stay intact; removing that hidden construction remains for the final boundary-enforcement task.
+- Ownership and lifetimes are documented in `bootstrap.dart` (application-scoped vs screen-scoped dependencies, single router owned by `DevmateApp`), `app.dart`, and `external_module.dart` (host environment owned by the container, never recreated or disposed by screens).
+- Validation: `dart run build_runner build` deterministic (no new outputs), `dart format --set-exit-if-changed` clean, `flutter analyze` clean, and 278 tests passing (1 skipped) across `test/core`, `test/data`, `test/ui`, `test/platform`, `test/widget_test.dart`, `test/visual_test.dart` — same totals as the Task 1 baseline.
+- Not runnable in this environment (recorded, non-blocking): `integration_test/app_smoke_test.dart` needs a connected device/emulator; platform builds and manual UI verification remain separate checks.
 
 ### Task 3: Migrate global preferences to SettingsCubit
 

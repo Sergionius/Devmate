@@ -1,5 +1,7 @@
 import 'package:get_it/get_it.dart';
 
+import '../../core/platform/app_environment.dart';
+
 /// Registers dependencies that injectable cannot generate:
 ///
 /// - platform-channel backed services and conditional IO/web implementations,
@@ -12,8 +14,13 @@ import 'package:get_it/get_it.dart';
 /// environment-specific overrides, which keeps test configurations isolated
 /// from production registrations.
 ///
-/// Intentionally empty for now: the concrete application dependencies are
-/// wired here in the following migration tasks.
+/// `configureDependencies` must run at most once per container lifetime:
+/// bootstrap calls it once for the application, and tests reset the container
+/// with `getIt.reset()` before re-registering their own fakes.
 void registerExternalDependencies(GetIt getIt, {String? environment}) {
-  // Nothing external to register yet.
+  // Host environment (browser or Telegram Mini App): one instance for the
+  // whole app run. It owns the host theme listener and back-button wiring;
+  // DevmateApp attaches it to the router, and the entry point calls `ready()`
+  // after the first frame. It is never recreated or disposed by screens.
+  getIt.registerSingleton<AppEnvironment>(createAppEnvironment());
 }

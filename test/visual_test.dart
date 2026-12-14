@@ -1,10 +1,10 @@
+import 'package:devmate/core/design_system/design_system.dart';
 import 'package:devmate/data/llm_settings.dart';
 import 'package:devmate/data/progress_repository.dart';
 import 'package:devmate/data/question_catalog.dart';
 import 'package:devmate/data/topic_catalog.dart';
 import 'package:devmate/l10n/app_localizations.dart';
 import 'package:devmate/ui/chat_screen.dart';
-import 'package:devmate/ui/design_system.dart';
 import 'package:devmate/ui/home_screen.dart';
 import 'package:devmate/ui/practice_screen.dart';
 import 'package:devmate/ui/topic_screen.dart';

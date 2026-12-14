@@ -1,10 +1,10 @@
 import 'dart:async';
 
+import 'package:devmate/app/app.dart';
 import 'package:devmate/data/llm_settings.dart';
 import 'package:devmate/data/progress_repository.dart';
 import 'package:devmate/data/question_catalog.dart';
 import 'package:devmate/data/topic_catalog.dart';
-import 'package:devmate/main.dart';
 import 'package:devmate/ui/practice_screen.dart';
 import 'package:devmate/ui/training_view_model.dart';
 import 'package:flutter/widgets.dart';

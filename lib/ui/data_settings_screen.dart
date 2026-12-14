@@ -5,6 +5,9 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../core/design_system/design_system.dart';
+import '../core/widgets/platform_ui.dart';
+import '../core/widgets/settings_scaffold.dart';
 import '../data/app_preferences.dart';
 import '../data/chat_history_repository.dart';
 import '../data/data_transfer.dart';
@@ -12,9 +15,6 @@ import '../data/llm_settings.dart';
 import '../data/topic_catalog.dart';
 import '../data/transfer_defaults.dart';
 import '../l10n/l10n.dart';
-import 'design_system.dart';
-import 'platform_ui.dart';
-import 'settings_scaffold.dart';
 import 'training_view_model.dart';
 
 enum _ImportMode { replace, append }

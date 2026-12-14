@@ -2,11 +2,11 @@ import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/design_system/design_system.dart';
+import '../core/widgets/platform_ui.dart';
+import '../core/widgets/settings_scaffold.dart';
 import '../data/app_preferences.dart';
 import '../l10n/l10n.dart';
-import 'design_system.dart';
-import 'platform_ui.dart';
-import 'settings_scaffold.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({

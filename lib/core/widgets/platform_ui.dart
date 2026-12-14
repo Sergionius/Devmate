@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'design_system.dart';
+import '../design_system/design_system.dart';
 
 /// Test seam: `kIsWeb` is a compile-time constant that stays `false` under
 /// `flutter test`, so widget tests set this flag to exercise the web

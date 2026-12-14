@@ -1,8 +1,8 @@
+import 'package:devmate/core/design_system/design_system.dart';
 import 'package:devmate/data/chat_history_repository.dart';
 import 'package:devmate/data/llm_chat_provider.dart';
 import 'package:devmate/l10n/app_localizations.dart';
 import 'package:devmate/ui/chat_history_screen.dart';
-import 'package:devmate/ui/design_system.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
