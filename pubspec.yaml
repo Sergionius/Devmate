@@ -49,7 +49,7 @@ dependencies:
   cross_file: ^0.3.5
 
   material_ui: ^1.13.0
-  cupertino_ui: ^1.1.7
+  cupertino_ui: ^1.1.8
   file_picker: ^13.4.1
   sembast: ^3.10.1
   sembast_web: ^2.4.7
