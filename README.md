@@ -40,7 +40,7 @@ flutter run -d macos     # macOS: requires macOS and Xcode (uses SPM, no CocoaPo
 flutter run -d windows   # Windows: requires Windows and Visual Studio with Desktop development with C++
 ```
 
-Windows builds require a Windows host with Flutter and Visual Studio's **Desktop development with C++** workload. Run `flutter doctor -v`, then `flutter build windows` on Windows; a Mac cannot build the Windows runner. The intended minimum is 64-bit Windows 10 version 1809 (build 17763), but this version is **not verified** until the app builds and runs on it. Do not treat a successful build on a newer Windows version as verification of 1809.
+Windows builds require a Windows host with Flutter 3.50.x (Dart 3.14) and Visual Studio's **Desktop development with C++** workload. Run `flutter doctor -v`, then `flutter build windows` on Windows; a Mac cannot build the Windows runner. A Windows build and launch have been confirmed on a developer machine. The intended minimum is 64-bit Windows 10 version 1809 (build 17763), but that version remains **unverified** until the app runs on it; a successful build on newer Windows does not verify compatibility with 1809.
 
 Checks: `flutter analyze` and `flutter test`. Web build: `flutter build web`.
 
