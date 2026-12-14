@@ -1,0 +1,573 @@
+<!-- ralphex-base: a0dd08960c38179d8bce196150838566b80d56c0 -->
+
+# Complete Devmate Migration to Clean Architecture + Cubit
+
+<!-- plan-slug: migrate-devmate-to-clean-architecture-and-cubit -->
+
+## Goal
+
+Migrate Devmate to a unified, modular, feature-first Clean Architecture using Cubit, immutable Freezed states, automated dependency registration through injectable, and typed error handling through `Result<T>`.
+
+Preserve existing functionality, user interface, user data, and compatibility with all supported platforms: Android, iOS, macOS, Windows, Web, and Telegram Mini App.
+
+Establish an architectural foundation for future training improvements, weak-question review, and mock interviews without implementing those features as part of this migration.
+
+## Context
+
+The application currently uses a custom MVVM implementation:
+
+- `TrainingViewModel`, `ChatViewModel`, and `VacancyViewModel` extend `ChangeNotifier`.
+- `TopicCatalog` and `OpenAiCompatibleProvider` combine data management with UI notifications.
+- Global preferences are managed through `ValueNotifier`.
+- Dependencies are constructed manually in `main.dart`, `router.dart`, and individual classes.
+- Some business logic resides directly in screen widgets.
+- Progress and catalog persistence use serialized operation queues.
+- Chat history is stored in Sembast, preferences and progress in SharedPreferences, and API keys in flutter_secure_storage.
+- AI response generation supports streaming, cancellation, retries, and tool calling.
+- Backups use the existing `devmate-backup` version 1 format.
+
+The decision to avoid state management frameworks is documented in `docs/adr/0001-state-management-without-frameworks.md`. This migration supersedes that decision with a new ADR.
+
+The project uses Dart 3.14, Flutter 3.50, and the standalone `material_ui` and `cupertino_ui` packages. The existing UI libraries and design system must remain in place.
+
+## Scope
+
+- Complete migration of application business state management to Cubit.
+- Organization of functionality into independent feature modules.
+- Separation of Domain, Data, and Presentation layers.
+- Constructor-based dependency injection with injectable code generation.
+- Immutable models and states.
+- Typed errors and a unified result contract.
+- Extraction of business logic from widgets.
+- Preservation of existing data persistence contracts.
+- Adaptation of existing tests and addition of Cubit tests.
+- Updates to architectural documentation and code generation checks.
+
+## Out of Scope
+
+- Weak-question review and mock interviews.
+- Changes to the XP calculation algorithm.
+- UI redesign.
+- Changes to the question catalog content.
+- Changes to backup formats or existing database schemas.
+- Replacement of Sembast, SharedPreferences, go_router, or AI providers.
+- Cloud synchronization, authentication, or a dedicated backend.
+- Changes to platform-specific build mechanisms, including SPM.
+- Replacement of standard Flutter localization.
+
+## Target Architecture
+
+```text
+lib/
+├── app/
+│   ├── app.dart
+│   ├── bootstrap.dart
+│   ├── router.dart
+│   └── di/
+│       ├── injection.dart
+│       ├── injection.config.dart
+│       └── external_module.dart
+│
+├── core/
+│   ├── errors/
+│   ├── result/
+│   ├── design_system/
+│   ├── widgets/
+│   └── platform/
+│
+├── features/
+│   ├── home/
+│   ├── catalog/
+│   ├── training/
+│   ├── practice/
+│   ├── search/
+│   ├── settings/
+│   ├── ai_settings/
+│   ├── chat/
+│   ├── chat_history/
+│   ├── vacancy/
+│   └── backup/
+│
+├── l10n/
+└── main.dart
+```
+
+Typical feature module structure:
+
+```text
+features/training/
+├── data/
+│   ├── datasources/
+│   ├── models/
+│   ├── mappers/
+│   └── repositories/
+├── domain/
+│   ├── entities/
+│   ├── repositories/
+│   └── usecases/
+└── presentation/
+    ├── cubit/
+    ├── screens/
+    └── widgets/
+```
+
+Create only the layers and directories each feature actually needs. Avoid empty modules, unnecessary proxy classes, and dedicated use cases for trivial getters.
+
+### Architectural Rules
+
+- Domain contains pure Dart code without Flutter, Cubit, DI, JSON, HTTP, or platform plugin dependencies.
+- Repository interfaces belong to Domain; implementations belong to Data.
+- Presentation depends on Domain and must not construct concrete Data implementations.
+- Cross-feature dependencies go through public Domain contracts.
+- Cubits must not depend directly on other Cubits.
+- Shared data is distributed through shared repository instances and observable immutable snapshots.
+- `get_it` is used at application composition boundaries, not as a service locator inside business logic.
+- Cubit states are immutable and implemented using Freezed.
+- DTOs use Freezed and json_serializable where compatible with existing serialization formats.
+- Errors are localized in Presentation.
+- `BuildContext`, navigation, dialogs, text controllers, animations, focus, and scrolling remain in the UI.
+- Local `setState` is permitted for transient visual state.
+- Platform-specific `Listenable` objects are permitted inside Flutter adapters but must not be used for business state management.
+- Generated `.freezed.dart`, `.g.dart`, and `.config.dart` files are tracked in the repository and must not be edited manually.
+
+## Implementation Steps
+
+### Task 1: Establish the architectural foundation and code generation
+
+**Files:**
+- Modify: `pubspec.yaml`
+- Modify: `pubspec.lock`
+- Modify: `analysis_options.yaml` — only if necessary for generated files
+- Create: `lib/core/result/result.dart`
+- Create: `lib/core/errors/app_failure.dart`
+- Create: `lib/app/di/injection.dart`
+- Create: `lib/app/di/external_module.dart`
+- Create: `lib/app/di/injection.config.dart` — generated
+- Create: `test/core/result_test.dart`
+
+- [x] Establish a baseline by running `flutter analyze` and the existing automated test suite.
+- [x] Add versions of `bloc`, `flutter_bloc`, `get_it`, `injectable`, `freezed_annotation`, and `json_annotation` compatible with the project's Flutter and Dart versions.
+- [x] Add `build_runner`, `injectable_generator`, `freezed`, `json_serializable`, `bloc_test`, and `mocktail` as development dependencies.
+- [x] Verify compatibility between code generators and existing dependencies without introducing unnecessary `dependency_overrides`.
+- [x] Implement a custom sealed `Result<T>` contract with `Success<T>` and `Failure<T>` variants.
+- [x] Implement typed failures for storage, validation, networking, configuration, and cancellation, allowing feature-specific error specialization.
+- [x] Keep localized strings, API keys, and raw sensitive provider diagnostics out of failure objects.
+- [x] Configure injectable and external dependency registration with support for isolated test configurations.
+- [x] Verify code generation using `dart run build_runner build`.
+- [x] Test successful results, failures, and operations without a return value.
+
+## Execution Notes
+
+- Resolved versions (Dart 3.14 / Flutter 3.50, no `dependency_overrides` added): `bloc 9.2.3`, `flutter_bloc 9.1.3`, `get_it 9.3.0`, `injectable 3.0.0`, `freezed_annotation 3.1.0`, `json_annotation 4.12.0`; dev: `build_runner 2.16.2`, `injectable_generator 3.1.4`, `freezed 4.0.3`, `json_serializable 6.15.2`, `bloc_test 10.0.2`, `mocktail 1.0.5` (analyzer 14.7.0, source_gen 4.3.1, build 4.0.11 satisfy all constraints).
+- The injectable-generated `init` extension is synchronous (returns `GetIt`); `configureDependencies` remains `Future<void>` for forward compatibility. External registrations run before the generated initializer so generated factories can reference them.
+- `analysis_options.yaml` needed no changes: the generated `injection.config.dart` carries `ignore_for_file: type=lint`.
+- Baseline: `flutter analyze` clean and 267 tests passing (1 skipped) at commit `a0dd089`. After this task: analyzer clean, 278 tests passing (267 + 11 new `Result` tests, same 1 skip). Rerunning `build_runner` produced 0 outputs (deterministic generation).
+
+### Task 2: Extract the application composition root and shared UI layer
+
+**Files:**
+- Modify: `lib/main.dart`
+- Move: `lib/router.dart` → `lib/app/router.dart`
+- Create: `lib/app/app.dart`
+- Create: `lib/app/bootstrap.dart`
+- Move: `lib/ui/design_system.dart` → `lib/core/design_system/design_system.dart`
+- Move: `lib/ui/platform_ui.dart` → `lib/core/widgets/platform_ui.dart`
+- Move: `lib/ui/settings_scaffold.dart` → `lib/core/widgets/settings_scaffold.dart`
+- Move: `lib/platform/` → `lib/core/platform/`
+- Modify: `lib/app/di/`
+- Modify: affected imports in `lib/`, `test/`, and `integration_test/`
+
+- [ ] Reduce `main.dart` to the application entry point.
+- [ ] Move dependency initialization and initial data loading into `bootstrap.dart`.
+- [ ] Move `DevmateApp` into `app.dart`.
+- [ ] Preserve the initialization order for user preferences, catalog language selection, and progress loading.
+- [ ] Preserve a single router instance across theme and locale changes.
+- [ ] Preserve existing URLs, route parameters, transitions, deep links, and back-navigation behavior.
+- [ ] Preserve Telegram Mini App integration, host theme precedence, navigation handling, and the `ready()` call.
+- [ ] Move shared UI components without changing their visual appearance.
+- [ ] Wire existing dependencies through the new composition root while temporarily retaining ViewModels that have not yet been migrated.
+- [ ] Update affected imports and test factories together with each file move.
+- [ ] Define ownership and lifetimes for application-scoped and screen-scoped dependencies, preventing unnecessary recreation and double disposal.
+
+### Task 3: Migrate global preferences to SettingsCubit
+
+**Files:**
+- Move and split: `lib/data/app_preferences.dart`
+- Move: `lib/ui/settings_screen.dart`
+- Create: `lib/features/settings/domain/entities/app_preferences.dart`
+- Create: `lib/features/settings/domain/repositories/preferences_repository.dart`
+- Create: `lib/features/settings/data/datasources/preferences_local_datasource.dart`
+- Create: `lib/features/settings/data/repositories/preferences_repository_impl.dart`
+- Create: `lib/features/settings/presentation/cubit/settings_cubit.dart`
+- Create: `lib/features/settings/presentation/cubit/settings_state.dart`
+- Create: `lib/features/settings/presentation/screens/settings_screen.dart`
+- Modify: `lib/app/app.dart`, `lib/app/bootstrap.dart`, `lib/app/router.dart`, `lib/app/di/`
+- Modify: `lib/core/widgets/platform_ui.dart` and existing `aiDisabled` consumers
+- Adapt: `test/data/app_preferences_test.dart`, `test/ui/settings_screen_test.dart`, `test/widget_test.dart`
+
+- [ ] Extract Flutter-independent types for language, theme, and AI availability.
+- [ ] Move conversions to `Locale` and `ThemeMode` into Presentation.
+- [ ] Preserve the `app.locale`, `app.theme`, and `app.aiDisabled` storage keys and their existing values.
+- [ ] Create an application-scoped `SettingsCubit` with immutable Freezed state.
+- [ ] Move preference loading, persistence, and error handling out of widgets.
+- [ ] Replace global preference `ValueNotifier` instances with `BlocBuilder` and `BlocSelector` subscriptions.
+- [ ] Preserve immediate application of theme and interface language changes, as well as the existing catalog language refresh behavior.
+- [ ] Preserve the visibility rules for AI functionality across all screens when AI is disabled.
+- [ ] Maintain compatibility with existing backup preference restoration through the new repository contract.
+- [ ] Verify preference restoration after restart and Telegram host theme precedence.
+
+### Task 4: Extract catalog Domain and Data layers and introduce CatalogCubit
+
+**Files:**
+- Move and split: `lib/data/topic_catalog.dart`
+- Move: `lib/domain/question.dart`
+- Move: `lib/data/question_catalog.dart` through its generator
+- Move: `lib/ui/edit_topic_screen.dart`
+- Create: `lib/features/catalog/domain/entities/`
+- Create: `lib/features/catalog/domain/repositories/catalog_repository.dart`
+- Create: `lib/features/catalog/domain/usecases/`
+- Create: `lib/features/catalog/data/datasources/`
+- Create: `lib/features/catalog/data/models/`
+- Create: `lib/features/catalog/data/mappers/`
+- Create: `lib/features/catalog/data/repositories/catalog_repository_impl.dart`
+- Create: `lib/features/catalog/presentation/cubit/catalog_cubit.dart`
+- Create: `lib/features/catalog/presentation/cubit/catalog_state.dart`
+- Create: `lib/features/catalog/presentation/screens/edit_topic_screen.dart`
+- Modify: `tools/generate_catalog.py`
+- Modify: `.github/workflows/ci.yml` — generated catalog verification path
+- Modify: `lib/app/di/`, `lib/app/bootstrap.dart`, `lib/app/router.dart`
+- Modify: existing catalog consumers in `lib/ui/`, `lib/data/chat_tools.dart`, `test/`, and `integration_test/`
+
+- [ ] Extract immutable `InterviewQuestion` and `InterviewTopic` entities.
+- [ ] Preserve stable identifiers for built-in and user-defined questions.
+- [ ] Move built-in catalog generation to `lib/features/catalog/data/datasources/question_catalog.dart`, updating the generator and its freshness check.
+- [ ] Separate the built-in catalog, local storage, user data DTOs, and catalog composition rules.
+- [ ] Preserve existing SharedPreferences keys for user topics, additional questions, and catalog overrides.
+- [ ] Extract creation, editing, deletion, question addition, and catalog restoration into Domain contracts and their corresponding implementations.
+- [ ] Preserve the serialized `_enqueueMutation` queue or an equivalent mechanism preventing concurrent mutations from interleaving.
+- [ ] Establish a single source of truth for the catalog with access to the current snapshot and observable updates.
+- [ ] Move catalog display and editing state into Cubits.
+- [ ] Remove the catalog repository's dependency on `ChangeNotifier`.
+- [ ] Update existing screens, search, AI tools, import functionality, and training models to use the new contract without breaking intermediate application states.
+- [ ] Preserve JSON validation, duplicate handling, user modifications, and deleted questions.
+- [ ] Adapt `test/data/topic_catalog_test.dart` and `test/ui/edit_topic_screen_test.dart`, and add CatalogCubit state tests.
+
+### Task 5: Migrate training progress to TrainingCubit
+
+**Files:**
+- Move and split: `lib/data/progress_repository.dart`
+- Replace: `lib/ui/training_view_model.dart`
+- Create: `lib/features/training/domain/entities/training_progress.dart`
+- Create: `lib/features/training/domain/repositories/progress_repository.dart`
+- Create: `lib/features/training/domain/usecases/record_answer.dart`
+- Create: `lib/features/training/domain/usecases/reset_progress.dart`
+- Create: `lib/features/training/domain/usecases/restore_progress.dart`
+- Create: `lib/features/training/data/datasources/progress_local_datasource.dart`
+- Create: `lib/features/training/data/repositories/progress_repository_impl.dart`
+- Create: `lib/features/training/presentation/cubit/training_cubit.dart`
+- Create: `lib/features/training/presentation/cubit/training_state.dart`
+- Modify: `lib/app/bootstrap.dart`, `lib/app/router.dart`, `lib/app/di/`
+- Modify: `lib/ui/home_screen.dart`, `lib/ui/topic_screen.dart`, `lib/ui/practice_screen.dart`, `lib/ui/data_settings_screen.dart`
+- Modify: `lib/data/chat_tools.dart`, `lib/data/data_transfer.dart`
+- Adapt: `test/ui/training_view_model_test.dart`, related widget tests, and `integration_test/app_smoke_test.dart`
+
+- [ ] Preserve the `devmate.progress.v1` format without requiring user data migration.
+- [ ] Extract XP calculation and progress rules from the ViewModel.
+- [ ] Preserve existing 5 and 10 XP scores, best-score precedence, and protection against earning additional points by repeating the same answer.
+- [ ] Preserve filtering of questions that no longer exist in the catalog.
+- [ ] Move the `mergeScores` logic into the training Domain layer and update existing callers.
+- [ ] Implement a shared progress repository with observable snapshots and serialized writes.
+- [ ] Do not publish a successfully saved result until persistence completes.
+- [ ] Implement TrainingCubit to load progress, expose it to the UI, and handle progress-related states.
+- [ ] Migrate all screens and question completion callbacks to the new contracts.
+- [ ] Remove direct construction of `LocalProgressRepository` inside the `get_progress` AI tool; inject the existing repository contract while preserving the tool's response format.
+- [ ] Remove `TrainingViewModel` after migrating all consumers.
+- [ ] Verify concurrent writes, persistence failures, topic resets, full progress resets, and progress restoration.
+
+### Task 6: Migrate the home screen, topics, practice, and search
+
+**Files:**
+- Move and split: `lib/ui/home_screen.dart`
+- Move: `lib/ui/topic_screen.dart`
+- Move and split: `lib/ui/practice_screen.dart`
+- Move: `lib/ui/search_screen.dart`
+- Move: `lib/data/catalog_search.dart`
+- Create: `lib/features/home/presentation/`
+- Create: `lib/features/catalog/presentation/screens/topic_screen.dart`
+- Create: `lib/features/practice/domain/`
+- Create: `lib/features/practice/presentation/cubit/practice_cubit.dart`
+- Create: `lib/features/practice/presentation/cubit/practice_state.dart`
+- Create: `lib/features/practice/presentation/screens/practice_screen.dart`
+- Create: `lib/features/search/domain/usecases/search_catalog.dart`
+- Create: `lib/features/search/presentation/`
+- Modify: `lib/app/router.dart`, `lib/app/di/`
+- Adapt: `test/ui/practice_discuss_test.dart`, `test/ui/topic_screen_test.dart`, `test/data/catalog_search_test.dart`, `test/visual_test.dart`, `test/widget_test.dart`, `integration_test/app_smoke_test.dart`
+
+- [ ] Extract selection of the next unanswered question from `_continue` and the topic screen into shared Domain logic.
+- [ ] Preserve the current topic progression order and behavior when the entire catalog has been completed.
+- [ ] Move the `answer`, `compare`, `rewrite`, and `finished` stages from widget state into PracticeCubit.
+- [ ] Preserve answer entry, reference comparison, answer reformulation, self-assessment, and progression to the next question.
+- [ ] Submit results through the shared `RecordAnswer` use case without creating an independent progress store.
+- [ ] Preserve the AI question discussion flow, draft transfer, and question completion following successful confirmation through chat.
+- [ ] Preserve the existing `/topic/:topicId/practice/:index` and `/chat/question/:topicId/:index` routes.
+- [ ] Move catalog search and filtering into pure Domain logic and manage search results through SearchCubit.
+- [ ] Keep `TextEditingController`, `ScrollController`, focus, and navigation outside Cubits.
+- [ ] Split large screens into feature-local widgets without changing layout or visual appearance.
+- [ ] Verify all PracticeCubit transitions and ensure that persistence failures do not advance the session to the next question.
+
+### Task 7: Extract AI settings and AI service contracts
+
+**Files:**
+- Move and split: `lib/data/llm_settings.dart`
+- Move and split: `lib/ui/ai_settings_screen.dart`
+- Modify: `lib/data/llm_chat_provider.dart`, `lib/data/chat_tools.dart`
+- Create: `lib/features/ai_settings/domain/entities/`
+- Create: `lib/features/ai_settings/domain/repositories/`
+- Create: `lib/features/ai_settings/data/datasources/`
+- Create: `lib/features/ai_settings/data/repositories/`
+- Create: `lib/features/ai_settings/presentation/cubit/ai_settings_cubit.dart`
+- Create: `lib/features/ai_settings/presentation/cubit/ai_settings_state.dart`
+- Create: `lib/features/ai_settings/presentation/screens/ai_settings_screen.dart`
+- Modify: `lib/app/di/`, `lib/app/router.dart`, and AI settings consumers
+- Adapt: `test/data/llm_settings_test.dart`, `test/data/build_defaults_test.dart`, `test/support/memory_secure_storage.dart`, `test/ui/settings_screen_test.dart`
+
+- [ ] Separate provider configuration, domain settings, secure storage, and compile-time defaults.
+- [ ] Preserve all existing AI providers, search providers, presets, endpoints, and custom configurations.
+- [ ] Preserve existing flutter_secure_storage keys and macOS Keychain options.
+- [ ] Preserve configuration through `--dart-define-from-file=config/local.json` and the precedence of saved settings, including explicitly cleared keys.
+- [ ] Move loading, provider selection, persistence, and connectivity checks into AiSettingsCubit and Domain contracts.
+- [ ] Preserve independent results for LLM and search API connectivity checks.
+- [ ] Prevent API keys from appearing in automatically generated `toString` output, diagnostics, BlocObserver logs, and serialized states.
+- [ ] Preserve the distinction between configuration, network, CORS, and provider-specific errors.
+- [ ] Update existing settings consumers, including chat, vacancy analysis, and backups.
+- [ ] Verify configuration precedence using dummy credentials without contacting paid services.
+
+### Task 8: Migrate chat history to Clean Architecture
+
+**Files:**
+- Move and split: `lib/data/chat_history_repository.dart`
+- Move: `lib/data/chat_history_factory_io.dart`
+- Move: `lib/data/chat_history_factory_web.dart`
+- Move: `lib/ui/chat_history_screen.dart`
+- Modify: `lib/data/llm_chat_provider.dart`, `lib/ui/chat_view_model.dart`, `lib/data/data_transfer.dart`
+- Create: `lib/features/chat/domain/entities/chat_message.dart`
+- Create: `lib/features/chat_history/domain/`
+- Create: `lib/features/chat_history/data/`
+- Create: `lib/features/chat_history/presentation/cubit/chat_history_cubit.dart`
+- Create: `lib/features/chat_history/presentation/cubit/chat_history_state.dart`
+- Create: `lib/features/chat_history/presentation/screens/chat_history_screen.dart`
+- Modify: `lib/app/di/`, `lib/app/router.dart`
+- Adapt: `test/data/chat_history_repository_test.dart`, `test/ui/chat_history_screen_test.dart`, `test/ui/chat_view_model_test.dart`
+
+- [ ] Extract independent Domain entities for messages, saved conversations, and chat archives.
+- [ ] Separate mutable internal streaming provider data from immutable message snapshots consumed by history and the UI.
+- [ ] Extract Sembast DTOs and mappings while preserving existing field names, identifiers, database paths, and date formats.
+- [ ] Preserve conditional selection of IO and Web database implementations.
+- [ ] Move chat creation, retrieval, deletion, and listing into repositories and corresponding use cases.
+- [ ] Preserve transactions, `saveInterruptedIfPending`, protection against overwriting newer responses, and imported conversation merge rules.
+- [ ] Implement ChatHistoryCubit and migrate the history screen.
+- [ ] Adapt the existing chat implementation through explicit message conversion without changing streaming behavior.
+- [ ] Verify loading existing conversations, deletion, reopening, and duplicate-free imports.
+
+### Task 9: Migrate AI chat and tools to ChatCubit
+
+**Files:**
+- Move and split: `lib/data/llm_chat_provider.dart`
+- Move and split: `lib/data/chat_tools.dart`
+- Move: `lib/data/topic_draft.dart`
+- Replace: `lib/ui/chat_view_model.dart`
+- Move and split: `lib/ui/chat_screen.dart`
+- Move: `lib/ui/reply_preview.dart`
+- Create: `lib/features/chat/domain/repositories/`
+- Create: `lib/features/chat/domain/usecases/`
+- Create: `lib/features/chat/data/`
+- Create: `lib/features/chat/presentation/cubit/chat_cubit.dart`
+- Create: `lib/features/chat/presentation/cubit/chat_state.dart`
+- Create: `lib/features/chat/presentation/screens/chat_screen.dart`
+- Create: `lib/features/chat/presentation/widgets/`
+- Modify: `lib/app/router.dart`, `lib/app/di/`, `lib/ui/vacancy_view_model.dart`
+- Adapt: `test/data/llm_chat_provider_test.dart`, `test/data/llm_chat_provider_cancel_test.dart`, `test/data/llm_tool_loop_test.dart`, `test/data/chat_tools_test.dart`, `test/data/topic_draft_test.dart`
+- Adapt: `test/ui/chat_view_model_test.dart`, `test/ui/chat_screen_test.dart`, `test/ui/reply_preview_test.dart`, `test/manual/`
+
+- [ ] Extract a pure Domain AI session contract without dependencies on `Listenable`, Flutter, or openai_dart types.
+- [ ] Define streaming response events covering initialization, text updates, completion, failure, and interruption.
+- [ ] Preserve incremental response generation through `Stream` rather than waiting for the entire response.
+- [ ] Move concrete HTTP clients, request construction, and tool calling into Data.
+- [ ] Preserve all existing AI tools, question access restrictions, user confirmation requirements, and data exchange formats.
+- [ ] Inject AI tool dependencies through constructors instead of constructing repository instances during tool execution.
+- [ ] Preserve topic creation, question addition, answer replacement, and AI-assisted question completion.
+- [ ] Implement ChatCubit with immutable states for loading, readiness, generation, errors, and persistence.
+- [ ] Preserve persistence of the pending response before sending a request, retrying the latest failed request, and handling interrupted generation.
+- [ ] Preserve deferred settings reload during active generation.
+- [ ] Ensure subscription cancellation and AI session disposal when the Cubit closes, including when the user leaves the screen during a request.
+- [ ] Prevent concurrent requests within the same session and stale state emissions after disposal.
+- [ ] Replace direct screen subscriptions to `ChatSession` with Cubit state subscriptions, preserving new-message tracking and scrolling behavior.
+- [ ] Use `BlocSelector` and `buildWhen` to update the streaming message locally without rebuilding the entire chat for every response fragment.
+- [ ] Preserve multiline input, keyboard submission, copying, native sharing, Markdown rendering, links, and message actions.
+- [ ] Adapt the existing vacancy model and test session implementations to the new contract within this task.
+- [ ] Remove `ChatViewModel` and the AI provider's `ChangeNotifier` notification mechanism after migrating all consumers.
+
+### Task 10: Migrate vacancy analysis to VacancyCubit
+
+**Files:**
+- Replace: `lib/ui/vacancy_view_model.dart`
+- Move and split: `lib/ui/vacancy_screen.dart`
+- Create: `lib/features/vacancy/domain/usecases/`
+- Create: `lib/features/vacancy/presentation/cubit/vacancy_cubit.dart`
+- Create: `lib/features/vacancy/presentation/cubit/vacancy_state.dart`
+- Create: `lib/features/vacancy/presentation/screens/vacancy_screen.dart`
+- Modify: `lib/app/router.dart`, `lib/app/di/`
+- Adapt: `test/ui/vacancy_view_model_test.dart`, `test/ui/vacancy_screen_test.dart`
+
+- [ ] Extract vacancy-based question generation into a dedicated use case using the shared AI Domain contract.
+- [ ] Implement idle, generating, preview, saving, and failure states using Freezed.
+- [ ] Preserve generation cancellation and protection against stale results from previous requests.
+- [ ] Preserve the ability to remove individual proposed questions before confirmation.
+- [ ] Save the generated topic through the shared catalog contract only after explicit user confirmation.
+- [ ] Verify malformed model responses, missing configuration, cancellation, and persistence failures.
+- [ ] Remove `VacancyViewModel` after migrating all consumers.
+
+### Task 11: Extract import, export, and backup functionality into BackupCubit
+
+**Files:**
+- Move and split: `lib/data/data_transfer.dart`
+- Move: `lib/data/transfer_defaults.dart`
+- Move: `lib/data/transfer_file_writer.dart`
+- Move: `lib/data/transfer_file_writer_io.dart`
+- Move: `lib/data/transfer_file_writer_web.dart`
+- Move and split: `lib/ui/data_settings_screen.dart`
+- Create: `lib/features/backup/domain/entities/`
+- Create: `lib/features/backup/domain/repositories/`
+- Create: `lib/features/backup/domain/usecases/`
+- Create: `lib/features/backup/data/`
+- Create: `lib/features/backup/presentation/cubit/backup_cubit.dart`
+- Create: `lib/features/backup/presentation/cubit/backup_state.dart`
+- Create: `lib/features/backup/presentation/screens/data_settings_screen.dart`
+- Modify: `lib/app/router.dart`, `lib/app/di/`
+- Adapt: `test/data/data_transfer_test.dart`, `test/data/transfer_defaults_test.dart`, `test/ui/settings_screen_test.dart`
+
+- [ ] Extract Domain use cases for catalog export, question import, backup creation, restoration, merging, and resetting.
+- [ ] Move coordination between catalog, progress, preferences, and chat history from widgets into corresponding use cases.
+- [ ] Preserve the `devmate-backup` version 1 format and compatibility with previously generated files.
+- [ ] Preserve upfront validation of backup structure and catalog content before applying mutations.
+- [ ] Preserve the distinction between replacement and merging, including stable identifiers and best-score precedence.
+- [ ] Preserve the distinction between an omitted chat history field and an explicitly supplied empty list.
+- [ ] Exclude API keys and sensitive diagnostics from exported data.
+- [ ] Preserve platform-specific file reading, native sharing, and Windows Save As behavior.
+- [ ] Treat system dialog cancellation as a normal outcome rather than an error.
+- [ ] Preserve the current scope of full reset, progress reset, and restoration operations without deleting additional data.
+- [ ] Ensure related screens receive updates through shared repositories after successful changes and accurately report partial failures during sequential restoration.
+- [ ] Implement BackupCubit while keeping confirmation dialogs, system navigation, and result presentation in the UI.
+- [ ] Verify restoration of files created before the architectural migration.
+
+### Task 12: Complete the migration and enforce architectural boundaries
+
+**Files:**
+- Modify: `lib/app/di/injection.dart`, `lib/app/di/external_module.dart`, `lib/app/router.dart`, `lib/app/bootstrap.dart`
+- Modify: `ARCHITECTURE.md`
+- Modify: `CONTRIBUTING.md`
+- Modify: `README.md` — current technical paths and code generation setup
+- Modify: `docs/adr/0001-state-management-without-frameworks.md`
+- Modify: `docs/adr/README.md`
+- Create: `docs/adr/0007-clean-architecture-and-cubit.md`
+- Modify: `.github/workflows/ci.yml`
+- Modify: affected tests and remaining imports in `lib/`, `test/`, and `integration_test/`
+
+- [ ] Remove temporary compatibility adapters, remaining legacy ViewModels, duplicate implementations, and obsolete imports.
+- [ ] Remove the old `lib/ui/`, `lib/data/`, `lib/domain/`, and `lib/platform/` directories after migrating all files still in use.
+- [ ] Verify that Domain classes, repositories, use cases, and Cubits do not directly access `get_it`.
+- [ ] Verify that Domain has no dependencies on Flutter, platform plugins, concrete storage implementations, or network clients.
+- [ ] Verify that screens do not construct concrete repository implementations.
+- [ ] Verify correct ownership and disposal of Cubit instances, subscriptions, network clients, and database connections.
+- [ ] Preserve existing test paths and names referenced by CI or update the corresponding commands alongside any changes.
+- [ ] Add CI verification for Freezed, json_serializable, and injectable code generation freshness, including detection of newly generated untracked files.
+- [ ] Preserve existing formatting, localization, catalog freshness, automated test, and Web scenario checks.
+- [ ] Update architectural documentation, the project structure description, feature development guidelines, and code generation commands.
+- [ ] Mark ADR-0001 as superseded by ADR-0007 without removing the historical decision.
+- [ ] Complete the final verification of all existing automated scenarios.
+
+## Validation
+
+### Automated checks after each task
+
+```bash
+dart run build_runner build
+dart format --output=none --set-exit-if-changed lib test tools integration_test
+flutter analyze
+flutter test test/core test/data test/ui test/platform test/widget_test.dart test/visual_test.dart
+```
+
+Update the list of test paths as tests move, preserving all existing checks.
+
+Run tests that make real AI requests under `test/manual/` separately and only with appropriate authorization and configuration. Do not use real API keys in automated tests.
+
+### Final automated checks
+
+```bash
+flutter pub get
+flutter gen-l10n
+dart run build_runner build
+flutter analyze
+flutter test --coverage
+flutter test --platform chrome test/ui/chat_screen_test.dart \
+  --plain-name 'web Enter sends and Shift+Enter keeps a multiline draft'
+```
+
+Run the complete `flutter test --coverage` command in an environment without active paid manual-test configuration, or explicitly exclude `test/manual/`.
+
+Verify deterministic code generation: rerunning generators without changing source files must not produce additional changes.
+
+### Build verification
+
+On available hosts with the corresponding SDKs:
+
+```bash
+flutter build web
+flutter build apk --debug
+flutter build macos --debug
+flutter build ios --simulator
+flutter build windows
+```
+
+Windows builds must be verified on Windows. Record unavailable platform checks separately; they must not block independent implementation tasks on macOS. Never mark them as passed without actually running them.
+
+### Business logic verification
+
+- Repeating a question does not increase XP beyond the existing maximum.
+- A 5 XP score can improve to 10 XP.
+- A 10 XP score cannot decrease after a subsequent assessment.
+- A failed persistence operation is not reported as successfully saved.
+- Concurrent catalog mutations are not lost.
+- Deleted questions are excluded from new progress calculations.
+- Import and restoration preserve the existing data handling rules.
+- Preferences, catalog, progress, and chat history remain readable from storage created by the previous application version.
+
+### Manual UI verification
+
+- Launch the application with existing user data without clearing storage.
+- Complete a practice session using both self-assessment options.
+- Create, edit, and delete a user-defined question.
+- Verify search and navigation from search results.
+- Change language and theme, disable AI, and enable it again.
+- Verify conversation creation, persistence, and deletion.
+- Verify long messages, streaming generation, scrolling, cancellation, and retries.
+- Verify vacancy-based question generation and preview.
+- Export and restore a backup with and without chat history.
+- Verify system navigation, keyboard interaction, Telegram Mini App integration, and responsive layouts.
+- Compare primary screens before and after the migration in light and dark themes at narrow and wide viewport sizes.
+
+## Acceptance Criteria
+
+- All existing feature modules follow Clean Architecture.
+- Business state management has been migrated to Cubit.
+- The legacy `TrainingViewModel`, `ChatViewModel`, and `VacancyViewModel` classes have been removed.
+- Domain has no dependencies on Flutter or concrete storage and network client implementations.
+- Dependencies are registered through `get_it + injectable` and supplied through constructors.
+- Cubit states are immutable and implemented using Freezed.
+- Expected failures are handled through the typed `Result<T>` contract.
+- Existing user data remains accessible without resetting or manually converting it.
+- Import, export, and backup formats remain backward compatible.
+- Existing user workflows, visual appearance, and supported platforms are preserved.
+- Static analysis and all available automated tests pass.
+- Architectural documentation reflects the actual project structure.
+- New training modes are not implemented as part of this migration but can reuse the shared catalog and progress Domain contracts.
