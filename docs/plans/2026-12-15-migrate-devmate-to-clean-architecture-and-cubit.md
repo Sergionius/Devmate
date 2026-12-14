@@ -215,16 +215,24 @@ Create only the layers and directories each feature actually needs. Avoid empty 
 - Modify: `lib/core/widgets/platform_ui.dart` and existing `aiDisabled` consumers
 - Adapt: `test/data/app_preferences_test.dart`, `test/ui/settings_screen_test.dart`, `test/widget_test.dart`
 
-- [ ] Extract Flutter-independent types for language, theme, and AI availability.
-- [ ] Move conversions to `Locale` and `ThemeMode` into Presentation.
-- [ ] Preserve the `app.locale`, `app.theme`, and `app.aiDisabled` storage keys and their existing values.
-- [ ] Create an application-scoped `SettingsCubit` with immutable Freezed state.
-- [ ] Move preference loading, persistence, and error handling out of widgets.
-- [ ] Replace global preference `ValueNotifier` instances with `BlocBuilder` and `BlocSelector` subscriptions.
-- [ ] Preserve immediate application of theme and interface language changes, as well as the existing catalog language refresh behavior.
-- [ ] Preserve the visibility rules for AI functionality across all screens when AI is disabled.
-- [ ] Maintain compatibility with existing backup preference restoration through the new repository contract.
-- [ ] Verify preference restoration after restart and Telegram host theme precedence.
+- [x] Extract Flutter-independent types for language, theme, and AI availability.
+- [x] Move conversions to `Locale` and `ThemeMode` into Presentation.
+- [x] Preserve the `app.locale`, `app.theme`, and `app.aiDisabled` storage keys and their existing values.
+- [x] Create an application-scoped `SettingsCubit` with immutable Freezed state.
+- [x] Move preference loading, persistence, and error handling out of widgets.
+- [x] Replace global preference `ValueNotifier` instances with `BlocBuilder` and `BlocSelector` subscriptions.
+- [x] Preserve immediate application of theme and interface language changes, as well as the existing catalog language refresh behavior.
+- [x] Preserve the visibility rules for AI functionality across all screens when AI is disabled.
+- [x] Maintain compatibility with existing backup preference restoration through the new repository contract.
+- [x] Verify preference restoration after restart and Telegram host theme precedence.
+
+### Execution Notes
+
+- The migration was implemented in commit `018a62c` (feature files under `lib/features/settings/` created as listed, plus `presentation/preferences_locale.dart` holding the `Locale`/`ThemeMode` extensions; `lib/data/app_preferences.dart` and `lib/ui/settings_screen.dart` removed; `app.dart` drives theme/locale via `BlocBuilder`, the router wraps AI-aware screens in `_aiAware` `BlocSelector`s, `bootstrap.dart` creates and registers the application-scoped `SettingsCubit`, and `data_settings_screen.dart` consumes the `PreferencesRepository` contract for backups).
+- Retry fix: the first full-suite run after `018a62c` exposed 6 regressions (widget, swipe-back, and chat screen tests) caused by `PreferencesLocalDatasource` constructing `SharedPreferencesAsync()` eagerly in its constructor — the router's hidden default settings stack (`createRouter` line with `SettingsCubit(PreferencesRepositoryImpl(PreferencesLocalDatasource()))`) triggered `Bad state: The SharedPreferencesAsyncPlatform instance must be set` in tests without storage setup. Fixed by opening storage lazily on first access (same memoized-lazy pattern as `ChatHistoryRepository`); production behavior is unchanged because bootstrap still loads preferences at startup. All 6 tests verified failing at `018a62c` and passing at base `f1cbcbe`, then passing after the fix.
+- The 3 suite skips are pre-existing and intentional (`skip: kIsWeb` in `chat_screen_test.dart`, 2 conditional skips in the pre-existing manual `real_topic_generation_test.dart` that was outside the Task 1/2 baseline selection); the manual file is unchanged by this task.
+- Validation: `dart run build_runner build` deterministic (0 outputs), `dart format --set-exit-if-changed` clean, `flutter analyze` clean, full `flutter test` suite 283 passing / 3 skipped / 0 failing. Preference restoration after restart is covered by in-memory-storage tests (saved AI-disabled choice restores on open, saved theme/language read-back, backup import restores settings); Telegram host theme precedence is preserved by code (`effectiveThemeMode(saved, host) => host ?? saved` with the host mode taking precedence in both `DevmateApp` branches).
+- Not runnable in this environment (recorded, non-blocking): on-device restart restoration and real Telegram Mini App host-theme verification require a connected device/emulator.
 
 ### Task 4: Extract catalog Domain and Data layers and introduce CatalogCubit
 

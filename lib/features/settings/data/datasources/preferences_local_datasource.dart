@@ -9,13 +9,20 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// (`dark`/`light`/`system`), `app.aiDisabled` (bool, absent means false).
 @lazySingleton
 class PreferencesLocalDatasource {
-  PreferencesLocalDatasource() : _preferences = SharedPreferencesAsync();
+  /// Storage opens lazily on the first access so that constructing the
+  /// datasource never requires a configured platform (the router keeps a
+  /// hidden default settings stack for tests without storage).
+  PreferencesLocalDatasource();
 
   /// Alternative storage, mainly for tests.
   PreferencesLocalDatasource.withPreferences(SharedPreferencesAsync preferences)
-    : _preferences = preferences;
+    : _injected = preferences;
 
-  final SharedPreferencesAsync _preferences;
+  SharedPreferencesAsync? _injected;
+  SharedPreferencesAsync? _default;
+
+  SharedPreferencesAsync get _preferences =>
+      _injected ??= _default ??= SharedPreferencesAsync();
 
   static const _localeKey = 'app.locale';
   static const _aiDisabledKey = 'app.aiDisabled';
