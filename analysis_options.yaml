@@ -19,6 +19,7 @@ analyzer:
     # Keep deprecation checks enabled for all handwritten application code.
     - lib/l10n/app_localizations.dart
     - macos/**
+    - windows/**
 
 linter:
   # The lint rules applied to this project can be customized in the

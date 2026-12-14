@@ -220,7 +220,7 @@ class DataSettingsScreen extends StatefulWidget {
   /// Reads JSON from a user-picked file; `null` means the user canceled.
   final Future<String?> Function() pickJsonFile;
 
-  /// Hands a JSON document to the platform share sheet as a file.
+  /// Exports a JSON file (Save As on Windows, sharing elsewhere).
   final Future<void> Function(String fileName, String content) shareJsonFile;
 
   @override
