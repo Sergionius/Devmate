@@ -12,8 +12,9 @@ import '../features/catalog/domain/entities/interview_topic.dart';
 import '../features/catalog/domain/repositories/catalog_repository.dart';
 import '../features/catalog/presentation/cubit/catalog_cubit.dart';
 import '../features/catalog/presentation/cubit/catalog_state.dart';
+import '../features/training/presentation/cubit/training_cubit.dart';
+import '../features/training/presentation/cubit/training_state.dart';
 import '../l10n/l10n.dart';
-import 'training_view_model.dart';
 
 IconData iconForTopic(String id) => switch (id) {
   'frontend' => Icons.language_rounded,
@@ -31,12 +32,12 @@ IconData iconForTopic(String id) => switch (id) {
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
     super.key,
-    required this.viewModel,
+    required this.training,
     required this.catalog,
     required this.settingsRepository,
     this.aiDisabled = false,
   });
-  final TrainingViewModel viewModel;
+  final TrainingCubit training;
   final CatalogCubit catalog;
   final LlmSettingsRepository settingsRepository;
 
@@ -63,250 +64,260 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Scaffold(
         body: BlocBuilder<CatalogCubit, CatalogState>(
           bloc: widget.catalog,
-          builder: (context, catalogState) => ListenableBuilder(
-            listenable: widget.viewModel,
-            builder: (context, _) {
-              final topics = catalogState.topics;
-              final total = topics.fold<int>(
-                0,
-                (sum, topic) => sum + topic.questions.length,
-              );
-              final aiDisabled = widget.aiDisabled;
-              final webLike = devmateIsWebLike;
-              if (widget.viewModel.loading) {
-                return const Center(
-                  child: DevmateSpinner(size: 28, strokeWidth: 2.5),
-                );
-              }
-              final scrollArea = Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1080),
-                  child: Scrollbar(
-                    controller: _scrollController,
-                    child: CustomScrollView(
-                      controller: _scrollController,
-                      slivers: [
-                        if (webLike) ...[
-                          SliverPadding(
-                            padding: const EdgeInsets.fromLTRB(24, 22, 24, 0),
-                            sliver: SliverToBoxAdapter(
-                              child: _BrandHeader(
-                                onOpenSettings: () => context.push('/settings'),
-                                onOpenSearch: () => context.push('/search'),
-                              ),
-                            ),
-                          ),
-                        ] else
-                          SliverAppBar(
-                            backgroundColor: context.colors.canvas,
-                            surfaceTintColor: Colors.transparent,
-                            automaticallyImplyLeading: false,
-                            floating: true,
-                            pinned: false,
-                            leading: ClipRRect(
-                              borderRadius: BorderRadius.circular(10),
-                              child: Image.asset(
-                                'assets/branding/devmate_source.png',
-                                width: 30,
-                                height: 30,
-                                fit: BoxFit.contain,
-                                semanticLabel: context.l10n.logoSemantics,
-                              ),
-                            ),
-                            title: GestureDetector(
-                              onTap: _scrollToTop,
-                              child: const Text('devmate'),
-                            ),
-                            actions: [
-                              IconButton(
-                                tooltip: context.l10n.searchTitle,
-                                onPressed: () => context.push('/search'),
-                                icon: Icon(
-                                  Icons.search_rounded,
-                                  size: 23,
-                                  color: context.colors.muted,
+          builder: (context, catalogState) =>
+              BlocBuilder<TrainingCubit, TrainingState>(
+                bloc: widget.training,
+                builder: (context, trainingState) {
+                  final topics = catalogState.topics;
+                  final total = topics.fold<int>(
+                    0,
+                    (sum, topic) => sum + topic.questions.length,
+                  );
+                  final aiDisabled = widget.aiDisabled;
+                  final webLike = devmateIsWebLike;
+                  if (trainingState.loading) {
+                    return const Center(
+                      child: DevmateSpinner(size: 28, strokeWidth: 2.5),
+                    );
+                  }
+                  final scrollArea = Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1080),
+                      child: Scrollbar(
+                        controller: _scrollController,
+                        child: CustomScrollView(
+                          controller: _scrollController,
+                          slivers: [
+                            if (webLike) ...[
+                              SliverPadding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  24,
+                                  22,
+                                  24,
+                                  0,
                                 ),
-                              ),
-                              IconButton(
-                                tooltip: context.l10n.settingsTitle,
-                                onPressed: () => context.push('/settings'),
-                                icon: Icon(
-                                  Icons.settings_rounded,
-                                  size: 21,
-                                  color: context.colors.muted,
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                            ],
-                          ),
-                        SliverPadding(
-                          padding: EdgeInsets.fromLTRB(
-                            24,
-                            webLike ? 38 : 22,
-                            24,
-                            24,
-                          ),
-                          sliver: SliverList.list(
-                            children: [
-                              if (!webLike) const SizedBox(height: 16),
-                              LayoutBuilder(
-                                builder: (context, constraints) {
-                                  final intro = _Intro(
-                                    onStart: total == 0
-                                        ? null
-                                        : () => _continue(context),
-                                  );
-                                  final progress = _ProgressPanel(
-                                    completed: widget.viewModel.completed,
-                                    total: total,
-                                    points: widget.viewModel.points,
-                                  );
-                                  if (constraints.maxWidth < 700) {
-                                    return Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      children: [
-                                        intro,
-                                        const SizedBox(height: 24),
-                                        progress,
-                                      ],
-                                    );
-                                  }
-                                  return Row(
-                                    crossAxisAlignment: CrossAxisAlignment.end,
-                                    children: [
-                                      Expanded(flex: 6, child: intro),
-                                      const SizedBox(width: 32),
-                                      Expanded(flex: 4, child: progress),
-                                    ],
-                                  );
-                                },
-                              ),
-                              if (widget.viewModel.error != null) ...[
-                                const SizedBox(height: 16),
-                                Card(
-                                  child: Padding(
-                                    padding: const EdgeInsets.all(16),
-                                    child: Row(
-                                      children: [
-                                        Icon(
-                                          Icons.error_outline,
-                                          color: context.colors.error,
-                                        ),
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          child: Text(
-                                            switch (widget.viewModel.error!) {
-                                              TrainingError.progressLoad =>
-                                                context.l10n.progressLoadError,
-                                              TrainingError.answerSave =>
-                                                context.l10n.answerSaveError,
-                                            },
-                                          ),
-                                        ),
-                                        TextButton(
-                                          onPressed: widget.viewModel.load,
-                                          child: Text(context.l10n.retry),
-                                        ),
-                                      ],
-                                    ),
+                                sliver: SliverToBoxAdapter(
+                                  child: _BrandHeader(
+                                    onOpenSettings: () =>
+                                        context.push('/settings'),
+                                    onOpenSearch: () => context.push('/search'),
                                   ),
                                 ),
-                              ],
-                              const SizedBox(height: 24),
-                              if (!aiDisabled) ...[
-                                const _FreeChatCard(),
-                                const SizedBox(height: 12),
-                                const _CreateTopicCard(),
-                                const SizedBox(height: 12),
-                                _VacancyCard(
-                                  onTap: () => context.push('/vacancy'),
-                                ),
-                              ],
-                              const SizedBox(height: 40),
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Eyebrow(
-                                          context.l10n.libraryEyebrow,
-                                          color: context.colors.muted,
-                                        ),
-                                        const SizedBox(height: 8),
-                                        Text(
-                                          context.l10n.chooseTopic,
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .headlineSmall,
-                                        ),
-                                      ],
-                                    ),
+                              ),
+                            ] else
+                              SliverAppBar(
+                                backgroundColor: context.colors.canvas,
+                                surfaceTintColor: Colors.transparent,
+                                automaticallyImplyLeading: false,
+                                floating: true,
+                                pinned: false,
+                                leading: ClipRRect(
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: Image.asset(
+                                    'assets/branding/devmate_source.png',
+                                    width: 30,
+                                    height: 30,
+                                    fit: BoxFit.contain,
+                                    semanticLabel: context.l10n.logoSemantics,
                                   ),
-                                  Text(
-                                    context.l10n.totalQuestions(total),
-                                    style: TextStyle(
+                                ),
+                                title: GestureDetector(
+                                  onTap: _scrollToTop,
+                                  child: const Text('devmate'),
+                                ),
+                                actions: [
+                                  IconButton(
+                                    tooltip: context.l10n.searchTitle,
+                                    onPressed: () => context.push('/search'),
+                                    icon: Icon(
+                                      Icons.search_rounded,
+                                      size: 23,
                                       color: context.colors.muted,
                                     ),
                                   ),
+                                  IconButton(
+                                    tooltip: context.l10n.settingsTitle,
+                                    onPressed: () => context.push('/settings'),
+                                    icon: Icon(
+                                      Icons.settings_rounded,
+                                      size: 21,
+                                      color: context.colors.muted,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
                                 ],
                               ),
-                              const SizedBox(height: 18),
-                            ],
-                          ),
-                        ),
-                        SliverPadding(
-                          padding: const EdgeInsets.fromLTRB(24, 0, 24, 40),
-                          sliver: SliverLayoutBuilder(
-                            builder: (context, constraints) {
-                              final columns = constraints.crossAxisExtent >= 700
-                                  ? 2
-                                  : 1;
-                              return SliverGrid.builder(
-                                itemCount: topics.length + 1,
-                                gridDelegate:
-                                    SliverGridDelegateWithFixedCrossAxisCount(
-                                      crossAxisCount: columns,
-                                      mainAxisSpacing: DevmateSpacing.md,
-                                      crossAxisSpacing: DevmateSpacing.md,
-                                      mainAxisExtent:
-                                          146 *
-                                          MediaQuery.textScalerOf(context)
-                                              .scale(1)
-                                              .clamp(1, 2),
+                            SliverPadding(
+                              padding: EdgeInsets.fromLTRB(
+                                24,
+                                webLike ? 38 : 22,
+                                24,
+                                24,
+                              ),
+                              sliver: SliverList.list(
+                                children: [
+                                  if (!webLike) const SizedBox(height: 16),
+                                  LayoutBuilder(
+                                    builder: (context, constraints) {
+                                      final intro = _Intro(
+                                        onStart: total == 0
+                                            ? null
+                                            : () => _continue(context),
+                                      );
+                                      final progress = _ProgressPanel(
+                                        completed:
+                                            trainingState.progress.completed,
+                                        total: total,
+                                        points: trainingState.progress.points,
+                                      );
+                                      if (constraints.maxWidth < 700) {
+                                        return Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.stretch,
+                                          children: [
+                                            intro,
+                                            const SizedBox(height: 24),
+                                            progress,
+                                          ],
+                                        );
+                                      }
+                                      return Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.end,
+                                        children: [
+                                          Expanded(flex: 6, child: intro),
+                                          const SizedBox(width: 32),
+                                          Expanded(flex: 4, child: progress),
+                                        ],
+                                      );
+                                    },
+                                  ),
+                                  if (trainingState.error != null) ...[
+                                    const SizedBox(height: 16),
+                                    Card(
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(16),
+                                        child: Row(
+                                          children: [
+                                            Icon(
+                                              Icons.error_outline,
+                                              color: context.colors.error,
+                                            ),
+                                            const SizedBox(width: 12),
+                                            Expanded(
+                                              child: Text(switch (trainingState
+                                                  .error!) {
+                                                TrainingError.progressLoad =>
+                                                  context
+                                                      .l10n
+                                                      .progressLoadError,
+                                                TrainingError.answerSave =>
+                                                  context.l10n.answerSaveError,
+                                              }),
+                                            ),
+                                            TextButton(
+                                              onPressed: widget.training.load,
+                                              child: Text(context.l10n.retry),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
                                     ),
-                                itemBuilder: (context, index) {
-                                  if (index == topics.length) {
-                                    return _AddTopicTile(onTap: _addTopic);
-                                  }
-                                  final topic = topics[index];
-                                  return _TopicTile(
-                                    topic: topic,
-                                    number: index + 1,
-                                    completed: widget.viewModel.completedIn(
-                                      topic,
+                                  ],
+                                  const SizedBox(height: 24),
+                                  if (!aiDisabled) ...[
+                                    const _FreeChatCard(),
+                                    const SizedBox(height: 12),
+                                    const _CreateTopicCard(),
+                                    const SizedBox(height: 12),
+                                    _VacancyCard(
+                                      onTap: () => context.push('/vacancy'),
                                     ),
-                                    onTap: () =>
-                                        context.push('/topic/${topic.id}'),
+                                  ],
+                                  const SizedBox(height: 40),
+                                  Row(
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Eyebrow(
+                                              context.l10n.libraryEyebrow,
+                                              color: context.colors.muted,
+                                            ),
+                                            const SizedBox(height: 8),
+                                            Text(
+                                              context.l10n.chooseTopic,
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .headlineSmall,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      Text(
+                                        context.l10n.totalQuestions(total),
+                                        style: TextStyle(
+                                          color: context.colors.muted,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 18),
+                                ],
+                              ),
+                            ),
+                            SliverPadding(
+                              padding: const EdgeInsets.fromLTRB(24, 0, 24, 40),
+                              sliver: SliverLayoutBuilder(
+                                builder: (context, constraints) {
+                                  final columns =
+                                      constraints.crossAxisExtent >= 700
+                                      ? 2
+                                      : 1;
+                                  return SliverGrid.builder(
+                                    itemCount: topics.length + 1,
+                                    gridDelegate:
+                                        SliverGridDelegateWithFixedCrossAxisCount(
+                                          crossAxisCount: columns,
+                                          mainAxisSpacing: DevmateSpacing.md,
+                                          crossAxisSpacing: DevmateSpacing.md,
+                                          mainAxisExtent:
+                                              146 *
+                                              MediaQuery.textScalerOf(context)
+                                                  .scale(1)
+                                                  .clamp(1, 2),
+                                        ),
+                                    itemBuilder: (context, index) {
+                                      if (index == topics.length) {
+                                        return _AddTopicTile(onTap: _addTopic);
+                                      }
+                                      final topic = topics[index];
+                                      return _TopicTile(
+                                        topic: topic,
+                                        number: index + 1,
+                                        completed: trainingState.progress
+                                            .completedIn(topic),
+                                        onTap: () =>
+                                            context.push('/topic/${topic.id}'),
+                                      );
+                                    },
                                   );
                                 },
-                              );
-                            },
-                          ),
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
-                  ),
-                ),
-              );
-              // Web keeps the old SafeArea layout; mobile slivers already
-              // consume the top inset via SliverAppBar.
-              return webLike ? SafeArea(child: scrollArea) : scrollArea;
-            },
-          ),
+                  );
+                  // Web keeps the old SafeArea layout; mobile slivers already
+                  // consume the top inset via SliverAppBar.
+                  return webLike ? SafeArea(child: scrollArea) : scrollArea;
+                },
+              ),
         ),
       ),
     );
@@ -336,7 +347,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _continue(BuildContext context) {
     for (final topic in widget.catalog.repository.topics) {
       final next = topic.questions.indexWhere(
-        (question) => widget.viewModel.scoreFor(question) == null,
+        (question) => widget.training.state.progress.scoreFor(question) == null,
       );
       if (next >= 0) {
         context.push('/topic/${topic.id}/practice/$next');

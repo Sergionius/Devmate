@@ -2,29 +2,18 @@ import 'package:devmate/app/app.dart';
 import 'package:devmate/core/design_system/design_system.dart';
 import 'package:devmate/core/widgets/platform_ui.dart';
 import 'package:devmate/data/llm_settings.dart';
-import 'package:devmate/data/progress_repository.dart';
 import 'package:devmate/features/catalog/data/datasources/question_catalog.dart';
 import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
 import 'package:devmate/features/catalog/presentation/cubit/catalog_cubit.dart';
 import 'package:devmate/features/settings/domain/entities/app_preferences.dart';
 import 'package:devmate/features/settings/domain/repositories/preferences_repository.dart';
 import 'package:devmate/features/settings/presentation/cubit/settings_cubit.dart';
+import 'package:devmate/features/training/presentation/cubit/training_cubit.dart';
 import 'package:devmate/l10n/app_localizations.dart';
-import 'package:devmate/ui/training_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-class MemoryProgressRepository implements ProgressRepository {
-  Map<String, int> scores = {};
-
-  @override
-  Future<Map<String, int>> load() async => {...scores};
-
-  @override
-  Future<void> save(Map<String, int> scores) async {
-    this.scores = {...scores};
-  }
-}
+import 'support/fake_progress_repository.dart';
 
 /// Preferences stub for tests that never touch storage: fixed defaults,
 /// writes are discarded.
@@ -64,10 +53,10 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-      final model = TrainingViewModel(MemoryProgressRepository());
+      final model = TrainingCubit(FakeProgressRepository());
       await model.load();
       final app = DevmateApp(
-        viewModel: model,
+        training: model,
         llmSettings: LlmSettingsRepository(),
         catalog: CatalogCubit(
           CatalogRepositoryImpl(baseTopics: questionCatalogFor('en')),
@@ -115,10 +104,10 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       debugDevmateSimulateWeb = true;
       addTearDown(() => debugDevmateSimulateWeb = false);
-      final model = TrainingViewModel(MemoryProgressRepository());
+      final model = TrainingCubit(FakeProgressRepository());
       await model.load();
       final app = DevmateApp(
-        viewModel: model,
+        training: model,
         llmSettings: LlmSettingsRepository(),
         catalog: CatalogCubit(
           CatalogRepositoryImpl(baseTopics: questionCatalogFor('en')),
@@ -140,12 +129,12 @@ void main() {
   testWidgets('practice deep link for an empty topic shows not found', (
     tester,
   ) async {
-    final model = TrainingViewModel(MemoryProgressRepository());
+    final model = TrainingCubit(FakeProgressRepository());
     await model.load();
     final catalog = CatalogRepositoryImpl(baseTopics: []);
     final topic = await catalog.addUserTopic('Empty topic', '', []);
     final app = DevmateApp(
-      viewModel: model,
+      training: model,
       llmSettings: LlmSettingsRepository(),
       catalog: CatalogCubit(catalog),
       locale: const Locale('en'),
@@ -160,7 +149,7 @@ void main() {
   testWidgets('adds a topic manually as the last tile with AI disabled', (
     tester,
   ) async {
-    final model = TrainingViewModel(MemoryProgressRepository());
+    final model = TrainingCubit(FakeProgressRepository());
     await model.load();
     final catalog = CatalogRepositoryImpl(baseTopics: questionCatalogFor('en'));
     tester.view.physicalSize = const Size(800, 1600);
@@ -169,7 +158,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
       DevmateApp(
-        viewModel: model,
+        training: model,
         llmSettings: LlmSettingsRepository(),
         catalog: CatalogCubit(catalog),
         locale: const Locale('en'),
@@ -212,12 +201,12 @@ void main() {
   testWidgets('shows topics and completes the self-assessment flow', (
     tester,
   ) async {
-    final repository = MemoryProgressRepository();
-    final model = TrainingViewModel(repository);
+    final repository = FakeProgressRepository();
+    final model = TrainingCubit(repository);
     await model.load();
     await tester.pumpWidget(
       DevmateApp(
-        viewModel: model,
+        training: model,
         llmSettings: LlmSettingsRepository(),
         catalog: CatalogCubit(
           CatalogRepositoryImpl(baseTopics: questionCatalogFor('en')),
@@ -273,9 +262,9 @@ void main() {
     await tester.tap(find.text('Consolidate · +5 XP'));
     await tester.pumpAndSettle();
 
-    expect(model.completed, 1);
-    expect(model.points, 5);
-    expect(repository.scores['fe-1'], 5);
+    expect(model.state.progress.completed, 1);
+    expect(model.state.progress.points, 5);
+    expect(repository.stored['fe-1'], 5);
     await tester.ensureVisible(find.text('Next question'));
     await tester.tap(find.text('Next question'));
     await tester.pumpAndSettle();
@@ -286,8 +275,8 @@ void main() {
   testWidgets('changing the settings language switches the UI instantly', (
     tester,
   ) async {
-    final repository = MemoryProgressRepository();
-    final model = TrainingViewModel(repository);
+    final repository = FakeProgressRepository();
+    final model = TrainingCubit(repository);
     await model.load();
     final settings = SettingsCubit(
       const StaticPreferences(),
@@ -295,7 +284,7 @@ void main() {
     );
     await tester.pumpWidget(
       DevmateApp(
-        viewModel: model,
+        training: model,
         llmSettings: LlmSettingsRepository(),
         catalog: CatalogCubit(
           CatalogRepositoryImpl(baseTopics: questionCatalogFor('en')),
@@ -318,13 +307,13 @@ void main() {
   testWidgets('theme defaults to dark and switches instantly via settings', (
     tester,
   ) async {
-    final repository = MemoryProgressRepository();
-    final model = TrainingViewModel(repository);
+    final repository = FakeProgressRepository();
+    final model = TrainingCubit(repository);
     await model.load();
     final settings = SettingsCubit(const StaticPreferences());
     await tester.pumpWidget(
       DevmateApp(
-        viewModel: model,
+        training: model,
         llmSettings: LlmSettingsRepository(),
         catalog: CatalogCubit(
           CatalogRepositoryImpl(baseTopics: questionCatalogFor('en')),

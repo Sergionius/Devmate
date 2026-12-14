@@ -8,20 +8,20 @@ import '../core/widgets/platform_ui.dart';
 import '../features/catalog/domain/entities/interview_topic.dart';
 import '../features/catalog/presentation/cubit/catalog_cubit.dart';
 import '../features/catalog/presentation/cubit/catalog_state.dart';
+import '../features/training/presentation/cubit/training_cubit.dart';
 import '../l10n/l10n.dart';
 import 'home_screen.dart';
-import 'training_view_model.dart';
 
 class TopicScreen extends StatefulWidget {
   const TopicScreen({
     super.key,
     required this.topic,
-    required this.viewModel,
+    required this.training,
     required this.catalog,
     this.aiDisabled = false,
   });
   final InterviewTopic topic;
-  final TrainingViewModel viewModel;
+  final TrainingCubit training;
   final CatalogCubit catalog;
 
   final bool aiDisabled;
@@ -47,7 +47,7 @@ class _TopicScreenState extends State<TopicScreen> {
     if (confirmed != true || !mounted) return;
     setState(() => _resettingProgress = true);
     try {
-      await widget.viewModel.resetTopicProgress(topic);
+      await widget.training.resetTopicProgress(topic);
       if (!mounted) return;
       DevmateHaptics.destructiveActionCompleted(context);
       showDevmateNotice(
@@ -123,13 +123,13 @@ class _TopicScreenState extends State<TopicScreen> {
                   ProgressTrack(
                     value: topic.questions.isEmpty
                         ? 0
-                        : widget.viewModel.completedIn(topic) /
+                        : widget.training.state.progress.completedIn(topic) /
                               topic.questions.length,
                   ),
                   const SizedBox(height: 8),
                   Text(
                     context.l10n.topicProgress(
-                      widget.viewModel.completedIn(topic),
+                      widget.training.state.progress.completedIn(topic),
                       topic.questions.length,
                     ),
                     style: TextStyle(color: context.colors.muted, fontSize: 13),
@@ -140,14 +140,18 @@ class _TopicScreenState extends State<TopicScreen> {
                         ? null
                         : () {
                             final next = topic.questions.indexWhere(
-                              (q) => widget.viewModel.scoreFor(q) == null,
+                              (q) =>
+                                  widget.training.state.progress.scoreFor(q) ==
+                                  null,
                             );
                             _openPractice(context, next < 0 ? 0 : next);
                           },
                     icon: const Icon(Icons.arrow_forward_rounded),
                     label: Text(
                       topic.questions.isNotEmpty &&
-                              widget.viewModel.completedIn(topic) ==
+                              widget.training.state.progress.completedIn(
+                                    topic,
+                                  ) ==
                                   topic.questions.length
                           ? context.l10n.repeatTopic
                           : context.l10n.continueTraining,
@@ -181,7 +185,8 @@ class _TopicScreenState extends State<TopicScreen> {
                   OutlinedButton.icon(
                     onPressed:
                         _resettingProgress ||
-                            widget.viewModel.completedIn(topic) == 0
+                            widget.training.state.progress.completedIn(topic) ==
+                                0
                         ? null
                         : () => _resetTopicProgress(topic),
                     icon: const Icon(Icons.restart_alt_rounded, size: 20),
@@ -233,13 +238,13 @@ class _TopicScreenState extends State<TopicScreen> {
                                       height: 1.35,
                                     ),
                                   ),
-                                  if (widget.viewModel.scoreFor(
+                                  if (widget.training.state.progress.scoreFor(
                                         topic.questions[index],
                                       ) !=
                                       null) ...[
                                     const SizedBox(height: 6),
                                     Text(
-                                      widget.viewModel.scoreFor(
+                                      widget.training.state.progress.scoreFor(
                                                 topic.questions[index],
                                               ) ==
                                               10

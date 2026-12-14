@@ -133,20 +133,6 @@ class DevmateBackup {
   }
 }
 
-/// Question-level progress merge: the better score wins, matching how the
-/// app treats repeated answers to the same question.
-Map<String, int> mergeScores(
-  Map<String, int> current,
-  Map<String, int> incoming,
-) {
-  final merged = {...current};
-  incoming.forEach((id, score) {
-    final existing = merged[id];
-    if (existing == null || score > existing) merged[id] = score;
-  });
-  return merged;
-}
-
 /// File name for exports, e.g. `devmate-backup-2026-02-14-1030.json`.
 String transferFileName(String prefix, DateTime now) {
   String two(int value) => value.toString().padLeft(2, '0');

@@ -6,6 +6,7 @@ import '../data/llm_chat_provider.dart';
 import '../data/llm_settings.dart';
 import '../data/topic_draft.dart';
 import '../features/catalog/domain/repositories/catalog_repository.dart';
+import '../features/training/domain/repositories/progress_repository.dart';
 
 enum ChatSaveOutcome { contentAdded, answerReplaced, saveFailed }
 
@@ -19,6 +20,7 @@ class ChatViewModel extends ChangeNotifier {
     this.appendToTopic,
     this.editQuestionId,
     this.completeQuestion,
+    this.progress,
     this.onSessionDetached,
     this.historyRepository,
     this.chatId,
@@ -41,6 +43,10 @@ class ChatViewModel extends ChangeNotifier {
 
   final String? editQuestionId;
   final Future<bool> Function()? completeQuestion;
+
+  /// Training progress behind the `get_progress` tool; shared with the
+  /// rest of the app so the tool never builds its own storage.
+  final ProgressRepository? progress;
 
   final void Function(ChatSession session)? onSessionDetached;
   final ChatHistoryRepository? historyRepository;
@@ -128,6 +134,7 @@ class ChatViewModel extends ChangeNotifier {
               initialHistory: _savedMessages,
               tools: ChatTools(
                 catalog: catalog,
+                progress: progress,
                 exaKey: _exaKey,
                 braveKey: _braveKey,
                 tavilyKey: _tavilyKey,
@@ -145,6 +152,7 @@ class ChatViewModel extends ChangeNotifier {
               systemPrompt: systemPrompt,
               tools: ChatTools(
                 catalog: catalog,
+                progress: progress,
                 exaKey: _exaKey,
                 braveKey: _braveKey,
                 tavilyKey: _tavilyKey,

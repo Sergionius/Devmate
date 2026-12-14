@@ -9,7 +9,6 @@ import 'package:devmate/data/chat_history_repository.dart';
 import 'package:devmate/data/data_transfer.dart';
 import 'package:devmate/data/llm_chat_provider.dart';
 import 'package:devmate/data/llm_settings.dart';
-import 'package:devmate/data/progress_repository.dart';
 import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
 import 'package:devmate/features/catalog/domain/entities/interview_topic.dart';
 import 'package:devmate/features/catalog/presentation/cubit/catalog_cubit.dart';
@@ -20,10 +19,11 @@ import 'package:devmate/features/settings/presentation/cubit/settings_cubit.dart
 import 'package:devmate/features/settings/presentation/cubit/settings_state.dart';
 import 'package:devmate/features/settings/presentation/preferences_locale.dart';
 import 'package:devmate/features/settings/presentation/screens/settings_screen.dart';
+import 'package:devmate/features/training/data/repositories/progress_repository_impl.dart';
+import 'package:devmate/features/training/presentation/cubit/training_cubit.dart';
 import 'package:devmate/l10n/app_localizations.dart';
 import 'package:devmate/ui/ai_settings_screen.dart';
 import 'package:devmate/ui/data_settings_screen.dart';
-import 'package:devmate/ui/training_view_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -34,29 +34,8 @@ import 'package:sembast/sembast_memory.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
+import '../support/fake_progress_repository.dart';
 import '../support/memory_secure_storage.dart';
-
-class _FailingProgress implements ProgressRepository {
-  @override
-  Future<Map<String, int>> load() async => {};
-
-  @override
-  Future<void> save(Map<String, int> values) async {
-    throw StateError('storage unavailable');
-  }
-}
-
-class _MemoryProgress implements ProgressRepository {
-  Map<String, int> scores = {};
-
-  @override
-  Future<Map<String, int>> load() async => {...scores};
-
-  @override
-  Future<void> save(Map<String, int> values) async {
-    scores = {...values};
-  }
-}
 
 MaterialApp _routerApp(GoRouter router) => MaterialApp.router(
   theme: devmateTheme(),
@@ -121,11 +100,16 @@ void main() {
     final topic = await catalog.addUserTopic('Docker', 'Containers', [
       ('What is an image?', 'A template.'),
     ]);
-    final progress = _MemoryProgress();
-    final model = TrainingViewModel(progress, catalogRepository: catalog);
+    final progress = FakeProgressDatasource();
+    final model = TrainingCubit(
+      ProgressRepositoryImpl(
+        localDatasource: progress,
+        catalogRepository: catalog,
+      ),
+    );
     await model.load();
     await model.record(topic.questions.single, knewAnswer: true);
-    expect(model.points, 10);
+    expect(model.state.progress.points, 10);
 
     await tester.pumpWidget(
       MaterialApp(
@@ -135,7 +119,7 @@ void main() {
         home: DataSettingsScreen(
           settingsRepository: settings,
           catalog: catalog,
-          viewModel: model,
+          training: model,
         ),
       ),
     );
@@ -154,14 +138,14 @@ void main() {
     );
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
-    expect(model.points, 10);
+    expect(model.state.progress.points, 10);
     await tester.tap(button.first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Reset progress only').last);
     await tester.pumpAndSettle();
-    expect(model.completed, 0);
-    expect(model.points, 0);
-    expect(progress.scores, isEmpty);
+    expect(model.state.progress.completed, 0);
+    expect(model.state.progress.points, 0);
+    expect(progress.stored, isEmpty);
     expect(
       catalog.topicById(topic.id)!.questions.single.prompt,
       'What is an image?',
@@ -525,10 +509,7 @@ void main() {
   testWidgets('settings overview links to the AI and data sections', (
     tester,
   ) async {
-    final model = TrainingViewModel(
-      _MemoryProgress(),
-      catalogRepository: CatalogRepositoryImpl(),
-    );
+    final model = TrainingCubit(FakeProgressRepository());
 
     unawaited(model.load());
     final router = createRouter(
@@ -587,7 +568,7 @@ void main() {
                 storage: MemorySecureStorage(),
               ),
               catalog: CatalogRepositoryImpl(),
-              viewModel: TrainingViewModel(_MemoryProgress()),
+              training: TrainingCubit(FakeProgressRepository()),
             ),
           ),
         );
@@ -627,11 +608,16 @@ void main() {
     final topic = await catalog.addUserTopic('Docker', 'Containers', [
       ('What is an image?', 'A template.'),
     ]);
-    final progress = _MemoryProgress();
-    final model = TrainingViewModel(progress, catalogRepository: catalog);
+    final progress = FakeProgressDatasource();
+    final model = TrainingCubit(
+      ProgressRepositoryImpl(
+        localDatasource: progress,
+        catalogRepository: catalog,
+      ),
+    );
     await model.load();
     await model.record(topic.questions.single, knewAnswer: true);
-    expect(model.points, 10);
+    expect(model.state.progress.points, 10);
 
     await tester.pumpWidget(
       MaterialApp(
@@ -641,7 +627,7 @@ void main() {
         home: DataSettingsScreen(
           settingsRepository: settings,
           catalog: catalog,
-          viewModel: model,
+          training: model,
         ),
       ),
     );
@@ -680,8 +666,8 @@ void main() {
     expect(docker.questions, hasLength(2));
     expect(docker.questions.last.prompt, 'What is a layer?');
     // Append keeps the recorded progress untouched.
-    expect(model.points, 10);
-    expect(progress.scores, isNotEmpty);
+    expect(model.state.progress.points, 10);
+    expect(progress.stored, isNotEmpty);
   });
 
   testWidgets('import dialog Replace all resets catalog and progress', (
@@ -692,8 +678,13 @@ void main() {
     final topic = await catalog.addUserTopic('Docker', 'Containers', [
       ('What is an image?', 'A template.'),
     ]);
-    final progress = _MemoryProgress();
-    final model = TrainingViewModel(progress, catalogRepository: catalog);
+    final progress = FakeProgressDatasource();
+    final model = TrainingCubit(
+      ProgressRepositoryImpl(
+        localDatasource: progress,
+        catalogRepository: catalog,
+      ),
+    );
     await model.load();
     await model.record(topic.questions.single, knewAnswer: true);
 
@@ -705,7 +696,7 @@ void main() {
         home: DataSettingsScreen(
           settingsRepository: settings,
           catalog: catalog,
-          viewModel: model,
+          training: model,
         ),
       ),
     );
@@ -738,8 +729,8 @@ void main() {
     // Full replace behaves like the former import: user topics are swapped
     // and all recorded progress is cleared.
     expect(catalog.topics.map((t) => t.title), ['Fresh Topic']);
-    expect(model.points, 0);
-    expect(progress.scores, isEmpty);
+    expect(model.state.progress.points, 0);
+    expect(progress.stored, isEmpty);
   });
 
   testWidgets('agent instruction section shows localized Share button', (
@@ -747,8 +738,13 @@ void main() {
   ) async {
     final settings = LlmSettingsRepository(storage: MemorySecureStorage());
     final catalog = CatalogRepositoryImpl();
-    final progress = _MemoryProgress();
-    final model = TrainingViewModel(progress, catalogRepository: catalog);
+    final progress = FakeProgressDatasource();
+    final model = TrainingCubit(
+      ProgressRepositoryImpl(
+        localDatasource: progress,
+        catalogRepository: catalog,
+      ),
+    );
     await model.load();
 
     await tester.pumpWidget(
@@ -759,7 +755,7 @@ void main() {
         home: DataSettingsScreen(
           settingsRepository: settings,
           catalog: catalog,
-          viewModel: model,
+          training: model,
         ),
       ),
     );
@@ -797,7 +793,7 @@ void main() {
             messenger.setMockMessageHandler(SystemChannels.platform.name, null),
       );
       final catalog = CatalogRepositoryImpl();
-      final model = TrainingViewModel(_FailingProgress());
+      final model = TrainingCubit(FakeProgressRepository(failSave: true));
       await model.load();
       await tester.pumpWidget(
         MaterialApp(
@@ -810,7 +806,7 @@ void main() {
               storage: MemorySecureStorage(),
             ),
             catalog: catalog,
-            viewModel: model,
+            training: model,
           ),
         ),
       );
@@ -857,9 +853,12 @@ void main() {
       final topic = await catalog.addUserTopic('Docker', 'Containers', [
         ('What is an image?', 'A template.'),
       ]);
-      final model = TrainingViewModel(
-        _MemoryProgress(),
-        catalogRepository: catalog,
+      final progress = FakeProgressDatasource();
+      final model = TrainingCubit(
+        ProgressRepositoryImpl(
+          localDatasource: progress,
+          catalogRepository: catalog,
+        ),
       );
 
       unawaited(model.load());
@@ -873,7 +872,7 @@ void main() {
           home: DataSettingsScreen(
             settingsRepository: settings,
             catalog: catalog,
-            viewModel: model,
+            training: model,
           ),
         ),
       );
@@ -893,7 +892,7 @@ void main() {
       // Cancel keeps the recorded progress.
       await tester.tap(find.text('Cancel').last);
       await tester.pumpAndSettle();
-      expect(model.points, 10);
+      expect(model.state.progress.points, 10);
       expect(calls, isEmpty);
 
       // Confirm resets it.
@@ -901,7 +900,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Reset progress only').last);
       await tester.pumpAndSettle();
-      expect(model.points, 0);
+      expect(model.state.progress.points, 0);
       expect(calls.single.arguments, 'HapticFeedbackType.successNotification');
     });
   });
@@ -915,9 +914,12 @@ void main() {
       final topic = await catalog.addUserTopic('Docker', 'Containers', [
         ('What is an image?', 'A template.'),
       ]);
-      final model = TrainingViewModel(
-        _MemoryProgress(),
-        catalogRepository: catalog,
+      final progress = FakeProgressDatasource();
+      final model = TrainingCubit(
+        ProgressRepositoryImpl(
+          localDatasource: progress,
+          catalogRepository: catalog,
+        ),
       );
 
       unawaited(model.load());
@@ -932,7 +934,7 @@ void main() {
           home: DataSettingsScreen(
             settingsRepository: settings,
             catalog: catalog,
-            viewModel: model,
+            training: model,
           ),
         ),
       );
@@ -960,7 +962,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
-      expect(model.points, 10);
+      expect(model.state.progress.points, 10);
     },
   );
 
@@ -1025,8 +1027,8 @@ void main() {
   group('file transfer and backup', () {
     late LlmSettingsRepository settings;
     late CatalogRepositoryImpl catalog;
-    late _MemoryProgress progress;
-    late TrainingViewModel model;
+    late FakeProgressDatasource progress;
+    late TrainingCubit model;
     late PreferencesRepositoryImpl appPreferences;
     late InterviewTopic docker;
 
@@ -1044,7 +1046,7 @@ void main() {
           home: DataSettingsScreen(
             settingsRepository: settings,
             catalog: catalog,
-            viewModel: model,
+            training: model,
             appPreferences: appPreferences,
             chatHistory: chatHistory,
             pickJsonFile: pickJsonFile ?? () async => null,
@@ -1071,8 +1073,13 @@ void main() {
       docker = await catalog.addUserTopic('Docker', 'Containers', [
         ('What is an image?', 'A template.'),
       ]);
-      progress = _MemoryProgress();
-      model = TrainingViewModel(progress, catalogRepository: catalog);
+      progress = FakeProgressDatasource();
+      model = TrainingCubit(
+        ProgressRepositoryImpl(
+          localDatasource: progress,
+          catalogRepository: catalog,
+        ),
+      );
       await model.load();
       await model.record(docker.questions.single, knewAnswer: true);
       appPreferences = newPreferences();
@@ -1227,8 +1234,8 @@ void main() {
       final git = catalog.topicById('topic-1');
       expect(git, isNotNull);
       expect(git!.questions.single.id, 'q-rebase');
-      expect(model.scores, {'q-rebase': 10});
-      expect(progress.scores, {'q-rebase': 10});
+      expect(model.state.progress.scores, {'q-rebase': 10});
+      expect(progress.stored, {'q-rebase': 10});
       expect(await appPreferences.loadTheme(), AppThemePreference.light);
       expect(await appPreferences.loadAiDisabled(), isTrue);
       final restoredAi = await settings.load();
@@ -1280,8 +1287,11 @@ void main() {
       expect(http.questions.single.prompt, 'What is 404?');
       // Merge keeps IDs fresh for imported questions, so their backup
       // progress is not applied; existing questions keep the best score.
-      expect(model.scores[docker.questions.single.id], 10);
-      expect(model.scores.containsKey(http.questions.single.id), isFalse);
+      expect(model.state.progress.scores[docker.questions.single.id], 10);
+      expect(
+        model.state.progress.scores.containsKey(http.questions.single.id),
+        isFalse,
+      );
       final ai = await settings.load();
       expect(ai.baseUrl, 'https://current.example/v1');
       expect(await appPreferences.loadTheme(), AppThemePreference.dark);
@@ -1312,7 +1322,7 @@ void main() {
       );
 
       expect(catalog.topics.any((topic) => topic.title == 'Kotlin'), isTrue);
-      expect(model.points, 10);
+      expect(model.state.progress.points, 10);
     });
 
     testWidgets('a foreign file shows a clear error and changes nothing', (
@@ -1325,7 +1335,7 @@ void main() {
 
       expect(find.textContaining('Not a Devmate backup file'), findsOneWidget);
       expect(catalog.topicById('topic-1'), isNull);
-      expect(model.points, 10);
+      expect(model.state.progress.points, 10);
     });
 
     testWidgets('a broken catalog inside a valid backup shows details', (
@@ -1350,7 +1360,7 @@ void main() {
       // Nothing changed: built-ins plus the user topic from setUp remain.
       expect(catalog.topics.length, 11);
       expect(catalog.topics.where((topic) => topic.title == 'Git'), isEmpty);
-      expect(model.points, 10);
+      expect(model.state.progress.points, 10);
     });
   });
 }

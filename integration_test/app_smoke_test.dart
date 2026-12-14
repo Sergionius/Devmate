@@ -2,13 +2,14 @@ import 'dart:async';
 
 import 'package:devmate/app/app.dart';
 import 'package:devmate/data/llm_settings.dart';
-import 'package:devmate/data/progress_repository.dart';
 import 'package:devmate/features/catalog/data/datasources/question_catalog.dart';
 import 'package:devmate/features/catalog/data/datasources/user_topics_local_datasource.dart';
 import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
 import 'package:devmate/features/catalog/presentation/cubit/catalog_cubit.dart';
+import 'package:devmate/features/training/data/datasources/progress_local_datasource.dart';
+import 'package:devmate/features/training/data/repositories/progress_repository_impl.dart';
+import 'package:devmate/features/training/presentation/cubit/training_cubit.dart';
 import 'package:devmate/ui/practice_screen.dart';
-import 'package:devmate/ui/training_view_model.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -31,16 +32,18 @@ void main() {
     );
     final catalogCubit = CatalogCubit(catalog);
     await catalogCubit.load();
-    final model = TrainingViewModel(
-      LocalProgressRepository(preferences),
-      catalogRepository: catalog,
+    final model = TrainingCubit(
+      ProgressRepositoryImpl(
+        localDatasource: LocalProgressDatasource.withPreferences(preferences),
+        catalogRepository: catalog,
+      ),
     );
 
     unawaited(model.load());
 
     await tester.pumpWidget(
       DevmateApp(
-        viewModel: model,
+        training: model,
         llmSettings: LlmSettingsRepository(),
         catalog: catalogCubit,
         // Pin English: the assertions below match the en strings and must
@@ -111,9 +114,9 @@ void main() {
     await tester.tap(find.text('Knew it · +10 XP'));
 
     // The score is persisted (10 XP for a confident answer).
-    await _waitFor(tester, () => model.points == 10);
-    expect(model.points, 10);
-    expect(model.completed, 1);
+    await _waitFor(tester, () => model.state.progress.points == 10);
+    expect(model.state.progress.points, 10);
+    expect(model.state.progress.completed, 1);
   });
 }
 

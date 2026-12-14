@@ -299,18 +299,28 @@ Create only the layers and directories each feature actually needs. Avoid empty 
 - Modify: `lib/data/chat_tools.dart`, `lib/data/data_transfer.dart`
 - Adapt: `test/ui/training_view_model_test.dart`, related widget tests, and `integration_test/app_smoke_test.dart`
 
-- [ ] Preserve the `devmate.progress.v1` format without requiring user data migration.
-- [ ] Extract XP calculation and progress rules from the ViewModel.
-- [ ] Preserve existing 5 and 10 XP scores, best-score precedence, and protection against earning additional points by repeating the same answer.
-- [ ] Preserve filtering of questions that no longer exist in the catalog.
-- [ ] Move the `mergeScores` logic into the training Domain layer and update existing callers.
-- [ ] Implement a shared progress repository with observable snapshots and serialized writes.
-- [ ] Do not publish a successfully saved result until persistence completes.
-- [ ] Implement TrainingCubit to load progress, expose it to the UI, and handle progress-related states.
-- [ ] Migrate all screens and question completion callbacks to the new contracts.
-- [ ] Remove direct construction of `LocalProgressRepository` inside the `get_progress` AI tool; inject the existing repository contract while preserving the tool's response format.
-- [ ] Remove `TrainingViewModel` after migrating all consumers.
-- [ ] Verify concurrent writes, persistence failures, topic resets, full progress resets, and progress restoration.
+- [x] Preserve the `devmate.progress.v1` format without requiring user data migration.
+- [x] Extract XP calculation and progress rules from the ViewModel.
+- [x] Preserve existing 5 and 10 XP scores, best-score precedence, and protection against earning additional points by repeating the same answer.
+- [x] Preserve filtering of questions that no longer exist in the catalog.
+- [x] Move the `mergeScores` logic into the training Domain layer and update existing callers.
+- [x] Implement a shared progress repository with observable snapshots and serialized writes.
+- [x] Do not publish a successfully saved result until persistence completes.
+- [x] Implement TrainingCubit to load progress, expose it to the UI, and handle progress-related states.
+- [x] Migrate all screens and question completion callbacks to the new contracts.
+- [x] Remove direct construction of `LocalProgressRepository` inside the `get_progress` AI tool; inject the existing repository contract while preserving the tool's response format.
+- [x] Remove `TrainingViewModel` after migrating all consumers.
+- [x] Verify concurrent writes, persistence failures, topic resets, full progress resets, and progress restoration.
+
+### Execution Notes
+
+- Structure: `TrainingProgress` entity (immutable score snapshot with `points`/`completed`/`completedIn`/`scoreFor`) and the rich `ProgressRepository` contract (snapshot + `updates` stream + `load`/`recordAnswer`/`resetTopicProgress`/`resetProgress`/`restoreProgress`) in `lib/features/training/domain/`; XP rules extracted verbatim into pure use cases (`applyRecordedAnswer` with the 5/10 constants, `clearTopicProgress`, `clearAllProgress`, `sanitizeRestoredScores`, `mergeScores` — moved here from `data_transfer.dart`, whose copy and its tests moved to `test/features/training/merge_scores_test.dart`). Data: `LocalProgressDatasource` (`@lazySingleton`, lazy storage open, key `devmate.progress.v1` and the tolerant 5/10 JSON parsing preserved byte-for-byte from the old `LocalProgressRepository`) and `ProgressRepositoryImpl` (the old `_enqueueWrite` queue preserved: persist first, then swap the snapshot and fire `updates`, so a published snapshot is always durable and a failed write never changes visible progress).
+- `TrainingCubit` follows the `SettingsCubit`/`CatalogCubit` pattern: starts aligned with the repository snapshot, subscribes to `updates`, exposes `repository` for AI tools, mirrors the old ViewModel semantics (record-vs-record rejected while one is in flight, `record` reports `answerSave` through state, load failures report `progressLoad`, reset/restore failures rethrow to screens, `TrainingError` enum kept with both values).
+- Wiring: `bootstrap()` builds the repository from the DI datasource plus the loaded `CatalogRepository` (unknown-question filtering preserved), registers repository + cubit in `get_it`, and keeps the loading order (preferences -> catalog language -> catalog load -> progress load). `createRouter` now takes the `TrainingCubit` first; `app.dart` was additionally updated because the router signature change forces its constructor (small, necessary, reversible dependency). `ChatTools` no longer constructs `LocalProgressRepository` inside `get_progress`: the repository contract is threaded `router -> ChatScreen -> ChatViewModel -> ChatTools` (mirroring how the catalog flows), so `chat_screen.dart`/`chat_view_model.dart` gained a nullable `progress` parameter beyond the plan's file list — recorded here as a necessary dependency of the injection checkbox; the tool response format is unchanged.
+- Screens: `HomeScreen` swapped the `ListenableBuilder` for a `BlocBuilder<TrainingCubit, TrainingState>` at the same position; `PracticeScreen` uses `BlocBuilder` for the saving-dependent buttons and XP label and reads scores through the state; `TopicScreen`/`DataSettingsScreen` read mutations and snapshots through the cubit with unchanged error/notice flows.
+- Tests: `test/ui/training_view_model_test.dart` moved to `test/features/training/training_cubit_test.dart` and now runs the original scenarios (queueing, concurrency, persistence failures, orphan filtering) against the real `ProgressRepositoryImpl` over a fake datasource, plus new restore and load-failure checks; shared fakes live in `test/support/fake_progress_repository.dart` (repository and datasource level); widget/visual/chat/swipe/practice/topic/settings tests migrated to the cubit with the catalog-attached wiring preserved where the old ViewModel received a `catalogRepository` (restore filtering depends on it); new `progress_local_datasource_test.dart` proves a pre-migration `devmate.progress.v1` document still loads unchanged.
+- Validation: `dart run build_runner build` deterministic (0 outputs on rerun; only `injection.config.dart` gained the datasource registration), `dart format --set-exit-if-changed` clean, `flutter analyze` clean (covers `integration_test/` compilation), and `flutter test test/core test/data test/features test/ui test/platform test/widget_test.dart test/visual_test.dart` = 296 passing / 1 skipped / 0 failing (Task 4 baseline for the same selection: 285 passing / 1 skip; net +11 from the new training tests, all previous checks preserved). Business-rule checks are covered by automated tests: repeat answers never add XP, 5 improves to 10, 10 never decreases, failed writes are not reported as saved, concurrent writes queue, deleted questions are excluded.
+- Not runnable in this environment (recorded, non-blocking): `integration_test/app_smoke_test.dart` was migrated to the new contracts and compiles but needs a connected device/emulator; on-device restart restoration, platform builds, and manual UI verification remain separate checks.
 
 ### Task 6: Migrate the home screen, topics, practice, and search
 

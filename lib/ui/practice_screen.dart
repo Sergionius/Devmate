@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -6,8 +7,9 @@ import '../core/design_system/design_system.dart';
 import '../core/widgets/platform_ui.dart';
 import '../features/catalog/domain/entities/interview_question.dart';
 import '../features/catalog/domain/entities/interview_topic.dart';
+import '../features/training/presentation/cubit/training_cubit.dart';
+import '../features/training/presentation/cubit/training_state.dart';
 import '../l10n/l10n.dart';
-import 'training_view_model.dart';
 
 enum _Stage { answer, compare, rewrite, finished }
 
@@ -16,12 +18,12 @@ class PracticeScreen extends StatefulWidget {
     super.key,
     required this.topic,
     required this.initialIndex,
-    required this.viewModel,
+    required this.training,
     this.aiDisabled = false,
   });
   final InterviewTopic topic;
   final int initialIndex;
-  final TrainingViewModel viewModel;
+  final TrainingCubit training;
 
   final bool aiDisabled;
 
@@ -62,7 +64,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
   }
 
   Future<void> _finish(bool knewAnswer) async {
-    final saved = await widget.viewModel.record(
+    final saved = await widget.training.record(
       _question,
       knewAnswer: knewAnswer,
     );
@@ -74,7 +76,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
       });
       _scrollToTop();
     } else {
-      showDevmateNotice(context, switch (widget.viewModel.error) {
+      showDevmateNotice(context, switch (widget.training.state.error) {
         TrainingError.progressLoad => context.l10n.progressLoadError,
         TrainingError.answerSave => context.l10n.answerSaveError,
         null => context.l10n.practiceSaveFailed,
@@ -87,7 +89,9 @@ class _PracticeScreenState extends State<PracticeScreen> {
       '/chat/question/${widget.topic.id}/$_index',
       extra: draft,
     );
-    if (!mounted || widget.viewModel.scoreFor(_question) != 10) return;
+    if (!mounted || widget.training.state.progress.scoreFor(_question) != 10) {
+      return;
+    }
     setState(() {
       _knewAnswer = true;
       _stage = _Stage.finished;
@@ -144,11 +148,14 @@ class _PracticeScreenState extends State<PracticeScreen> {
                     color: context.colors.accent,
                     size: 19,
                   ),
-                  Text(
-                    '${widget.viewModel.points} XP',
-                    style: TextStyle(
-                      color: context.colors.accent,
-                      fontWeight: FontWeight.w700,
+                  BlocBuilder<TrainingCubit, TrainingState>(
+                    bloc: widget.training,
+                    builder: (context, trainingState) => Text(
+                      '${trainingState.progress.points} XP',
+                      style: TextStyle(
+                        color: context.colors.accent,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ],
@@ -233,14 +240,14 @@ class _PracticeScreenState extends State<PracticeScreen> {
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 14),
-                ListenableBuilder(
-                  listenable: widget.viewModel,
-                  builder: (context, _) => Column(
+                BlocBuilder<TrainingCubit, TrainingState>(
+                  bloc: widget.training,
+                  builder: (context, trainingState) => Column(
                     children: [
                       SizedBox(
                         width: double.infinity,
                         child: FilledButton.icon(
-                          onPressed: widget.viewModel.saving
+                          onPressed: trainingState.saving
                               ? null
                               : () => _finish(true),
                           icon: const Icon(Icons.check_rounded),
@@ -251,7 +258,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
                       SizedBox(
                         width: double.infinity,
                         child: OutlinedButton.icon(
-                          onPressed: widget.viewModel.saving
+                          onPressed: trainingState.saving
                               ? null
                               : () {
                                   setState(() => _stage = _Stage.rewrite);
@@ -302,10 +309,10 @@ class _PracticeScreenState extends State<PracticeScreen> {
                   ),
                 ),
                 const SizedBox(height: 20),
-                ListenableBuilder(
-                  listenable: widget.viewModel,
-                  builder: (context, _) => FilledButton(
-                    onPressed: _hasRewrite && !widget.viewModel.saving
+                BlocBuilder<TrainingCubit, TrainingState>(
+                  bloc: widget.training,
+                  builder: (context, trainingState) => FilledButton(
+                    onPressed: _hasRewrite && !trainingState.saving
                         ? () => _finish(false)
                         : null,
                     child: Text(context.l10n.consolidateXp),

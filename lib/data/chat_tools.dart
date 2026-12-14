@@ -3,10 +3,9 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:openai_dart/openai_dart.dart' as oai;
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../features/catalog/domain/repositories/catalog_repository.dart';
-import 'progress_repository.dart';
+import '../features/training/domain/repositories/progress_repository.dart';
 import 'topic_draft.dart';
 
 /// Catalog context, proposals, and question-scoped completion tools.
@@ -217,10 +216,12 @@ class ChatTools {
           });
         case 'get_progress':
           if (catalog == null) return _error('Catalog unavailable');
-          final scores =
-              await (_progress ??
-                      LocalProgressRepository(SharedPreferencesAsync()))
-                  .load();
+          final repository = _progress;
+          if (repository == null) return _error('Progress unavailable');
+          // Fresh read through the shared repository, like the previous
+          // direct storage read; the response format is unchanged.
+          await repository.load();
+          final scores = repository.progress.scores;
           return jsonEncode([
             for (final topic in catalog!.topics)
               {

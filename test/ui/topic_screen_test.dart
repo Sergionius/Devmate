@@ -1,23 +1,12 @@
-import 'package:devmate/data/progress_repository.dart';
 import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
 import 'package:devmate/features/catalog/presentation/cubit/catalog_cubit.dart';
+import 'package:devmate/features/training/presentation/cubit/training_cubit.dart';
 import 'package:devmate/l10n/app_localizations.dart';
 import 'package:devmate/ui/topic_screen.dart';
-import 'package:devmate/ui/training_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-class _MemoryProgress implements ProgressRepository {
-  Map<String, int> scores = {};
-
-  @override
-  Future<Map<String, int>> load() async => {...scores};
-
-  @override
-  Future<void> save(Map<String, int> values) async {
-    scores = {...values};
-  }
-}
+import '../support/fake_progress_repository.dart';
 
 void main() {
   testWidgets('empty topic updates when a question is added manually', (
@@ -25,7 +14,7 @@ void main() {
   ) async {
     final catalog = CatalogRepositoryImpl(baseTopics: []);
     final topic = await catalog.addUserTopic('My topic', 'Description', []);
-    final model = TrainingViewModel(_MemoryProgress());
+    final model = TrainingCubit(FakeProgressRepository());
     await model.load();
     final catalogCubit = CatalogCubit(catalog);
 
@@ -34,11 +23,7 @@ void main() {
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: TopicScreen(
-          topic: topic,
-          viewModel: model,
-          catalog: catalogCubit,
-        ),
+        home: TopicScreen(topic: topic, training: model, catalog: catalogCubit),
       ),
     );
     await tester.pumpAndSettle();
@@ -65,8 +50,8 @@ void main() {
     final catalog = CatalogRepositoryImpl();
     final topic = catalog.topics.first;
     final other = catalog.topics[1];
-    final repository = _MemoryProgress();
-    final model = TrainingViewModel(repository, catalogRepository: catalog);
+    final repository = FakeProgressRepository();
+    final model = TrainingCubit(repository);
     final catalogCubit = CatalogCubit(catalog);
     await model.load();
     await model.record(topic.questions.first, knewAnswer: true);
@@ -77,11 +62,7 @@ void main() {
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: TopicScreen(
-          topic: topic,
-          viewModel: model,
-          catalog: catalogCubit,
-        ),
+        home: TopicScreen(topic: topic, training: model, catalog: catalogCubit),
       ),
     );
     await tester.pumpAndSettle();
@@ -96,18 +77,18 @@ void main() {
     expect(find.textContaining('Frontend'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
-    expect(model.completedIn(topic), 1);
+    expect(model.state.progress.completedIn(topic), 1);
     await tester.tap(button.first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Reset topic progress').last);
     await tester.pumpAndSettle();
-    expect(model.completedIn(topic), 0);
-    expect(model.completedIn(other), 1);
+    expect(model.state.progress.completedIn(topic), 0);
+    expect(model.state.progress.completedIn(other), 1);
     expect(
       catalog.topicById(topic.id)!.questions.length,
       topic.questions.length,
     );
-    expect(repository.scores.keys, [other.questions.first.id]);
+    expect(repository.stored.keys, [other.questions.first.id]);
     expect(tester.widget<OutlinedButton>(button.first).onPressed, isNull);
   });
 }

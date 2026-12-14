@@ -1,12 +1,13 @@
-import 'package:devmate/data/progress_repository.dart';
 import 'package:devmate/features/catalog/domain/entities/interview_question.dart';
 import 'package:devmate/features/catalog/domain/entities/interview_topic.dart';
+import 'package:devmate/features/training/presentation/cubit/training_cubit.dart';
 import 'package:devmate/l10n/app_localizations.dart';
 import 'package:devmate/ui/practice_screen.dart';
-import 'package:devmate/ui/training_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../support/fake_progress_repository.dart';
 
 void main() {
   const topic = InterviewTopic('t1', 'Topic', 'Description', [
@@ -16,7 +17,7 @@ void main() {
   Future<GoRouter> pumpPractice(
     WidgetTester tester, {
     bool aiDisabled = false,
-    TrainingViewModel? training,
+    TrainingCubit? training,
   }) async {
     final router = GoRouter(
       initialLocation: '/topic/t1/practice/0',
@@ -26,9 +27,8 @@ void main() {
           builder: (context, state) => PracticeScreen(
             topic: topic,
             initialIndex: 0,
-            viewModel:
-                training ??
-                (TrainingViewModel(_MemoryProgressRepository())..load()),
+            training:
+                training ?? (TrainingCubit(FakeProgressRepository())..load()),
             aiDisabled: aiDisabled,
           ),
         ),
@@ -119,7 +119,7 @@ void main() {
   testWidgets('completion in chat shows success on return without advancing', (
     tester,
   ) async {
-    final training = TrainingViewModel(_MemoryProgressRepository());
+    final training = TrainingCubit(FakeProgressRepository());
     await training.load();
     final router = await pumpPractice(tester, training: training);
     await tapVisible(tester, find.text('Work through it with AI'));
@@ -130,7 +130,7 @@ void main() {
       '/topic/t1/practice/0',
     );
     expect(find.text('Progress is saved on this device.'), findsOneWidget);
-    expect(training.scoreFor(topic.questions.first), 10);
+    expect(training.state.progress.scoreFor(topic.questions.first), 10);
   });
 
   testWidgets('the AI walkthrough button is hidden when AI is disabled', (
@@ -147,16 +147,4 @@ void main() {
     expect(find.text('Work through it with AI'), findsNothing);
     expect(find.text('question-chat-marker'), findsNothing);
   });
-}
-
-class _MemoryProgressRepository implements ProgressRepository {
-  Map<String, int> scores = {};
-
-  @override
-  Future<Map<String, int>> load() async => {...scores};
-
-  @override
-  Future<void> save(Map<String, int> scores) async {
-    this.scores = {...scores};
-  }
 }

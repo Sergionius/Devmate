@@ -1,12 +1,10 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/platform/app_environment.dart';
 import '../data/chat_history_repository.dart';
 import '../data/llm_settings.dart';
-import '../data/progress_repository.dart';
 import '../features/catalog/data/datasources/question_catalog.dart';
 import '../features/catalog/data/datasources/user_topics_local_datasource.dart';
 import '../features/catalog/data/repositories/catalog_repository_impl.dart';
@@ -14,7 +12,10 @@ import '../features/catalog/presentation/cubit/catalog_cubit.dart';
 import '../features/settings/domain/repositories/preferences_repository.dart';
 import '../features/settings/presentation/cubit/settings_cubit.dart';
 import '../features/settings/presentation/preferences_locale.dart';
-import '../ui/training_view_model.dart';
+import '../features/training/data/datasources/progress_local_datasource.dart';
+import '../features/training/data/repositories/progress_repository_impl.dart';
+import '../features/training/domain/repositories/progress_repository.dart';
+import '../features/training/presentation/cubit/training_cubit.dart';
 import 'app.dart';
 import 'di/injection.dart';
 
@@ -27,10 +28,9 @@ import 'di/injection.dart';
 ///   app run and never recreated by theme or locale rebuilds: the platform
 ///   environment ([AppEnvironment], registered in the DI container),
 ///   preferences (registered in the DI container), the [SettingsCubit], AI
-///   settings, the catalog repository and its [CatalogCubit], the training
-///   ViewModel (a legacy dependency until its Cubit migration), and chat
-///   history. Screens and route builders must never dispose these shared
-///   instances.
+///   settings, the catalog repository and its [CatalogCubit], the progress
+///   repository and its [TrainingCubit], and chat history. Screens and
+///   route builders must never dispose these shared instances.
 /// - Screen-scoped: ViewModels and text/scroll controllers created inside a
 ///   screen's state are owned by that state and disposed with it.
 ///
@@ -59,21 +59,26 @@ Future<DevmateApp> bootstrap() async {
   final catalogCubit = CatalogCubit(catalog);
   getIt.registerSingleton<CatalogCubit>(catalogCubit);
 
-  await catalogCubit.load();
-
-  // Legacy ViewModel retained until the training feature migrates to a
-  // Cubit; loading starts immediately as before.
-  final viewModel = TrainingViewModel(
-    LocalProgressRepository(SharedPreferencesAsync()),
+  // Shares the loaded catalog so progress only tracks questions that still
+  // exist; the datasource comes from the DI container.
+  final progressRepository = ProgressRepositoryImpl(
+    localDatasource: getIt<LocalProgressDatasource>(),
     catalogRepository: catalog,
   );
-  unawaited(viewModel.load());
+  final training = TrainingCubit(progressRepository);
+  getIt.registerSingleton<ProgressRepository>(progressRepository);
+  getIt.registerSingleton<TrainingCubit>(training);
+
+  await catalogCubit.load();
+
+  // Progress loading starts after the catalog is loaded, as before.
+  unawaited(training.load());
 
   getIt.registerSingleton<SettingsCubit>(settings);
 
   return DevmateApp(
     environment: environment,
-    viewModel: viewModel,
+    training: training,
     llmSettings: llmSettings,
     catalog: catalogCubit,
     settings: settings,

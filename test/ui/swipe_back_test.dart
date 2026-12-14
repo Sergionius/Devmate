@@ -5,16 +5,16 @@ import 'package:devmate/core/design_system/design_system.dart';
 import 'package:devmate/data/chat_history_repository.dart';
 import 'package:devmate/data/llm_chat_provider.dart';
 import 'package:devmate/data/llm_settings.dart';
-import 'package:devmate/data/progress_repository.dart';
 import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
 import 'package:devmate/features/catalog/presentation/cubit/catalog_cubit.dart';
+import 'package:devmate/features/training/presentation/cubit/training_cubit.dart';
 import 'package:devmate/l10n/app_localizations.dart';
-import 'package:devmate/ui/training_view_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sembast/sembast_memory.dart';
 
+import '../support/fake_progress_repository.dart';
 import '../support/memory_secure_storage.dart';
 
 void main() {
@@ -31,10 +31,7 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     try {
       final catalog = CatalogRepositoryImpl();
-      final model = TrainingViewModel(
-        _MemoryProgressRepository(),
-        catalogRepository: catalog,
-      );
+      final model = TrainingCubit(FakeProgressRepository());
 
       unawaited(model.load());
       final history = ChatHistoryRepository(
@@ -89,16 +86,4 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
     }
   });
-}
-
-class _MemoryProgressRepository implements ProgressRepository {
-  Map<String, int> scores = {};
-
-  @override
-  Future<Map<String, int>> load() async => {...scores};
-
-  @override
-  Future<void> save(Map<String, int> scores) async {
-    this.scores = {...scores};
-  }
 }

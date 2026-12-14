@@ -10,8 +10,8 @@ import '../features/catalog/presentation/cubit/catalog_cubit.dart';
 import '../features/settings/presentation/cubit/settings_cubit.dart';
 import '../features/settings/presentation/cubit/settings_state.dart';
 import '../features/settings/presentation/preferences_locale.dart';
+import '../features/training/presentation/cubit/training_cubit.dart';
 import '../l10n/app_localizations.dart';
-import '../ui/training_view_model.dart';
 import 'router.dart';
 
 /// Root application widget.
@@ -28,7 +28,7 @@ import 'router.dart';
 class DevmateApp extends StatelessWidget {
   DevmateApp({
     super.key,
-    required TrainingViewModel viewModel,
+    required TrainingCubit training,
     required LlmSettingsRepository llmSettings,
     required CatalogCubit catalog,
     SettingsCubit? settings,
@@ -37,7 +37,7 @@ class DevmateApp extends StatelessWidget {
     this.environment,
   }) : _settings = settings,
        router = createRouter(
-         viewModel,
+         training,
          llmSettings,
          catalog,
          settings: settings,

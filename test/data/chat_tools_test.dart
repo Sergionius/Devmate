@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import 'package:devmate/data/chat_tools.dart';
-import 'package:devmate/data/progress_repository.dart';
 import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
 import 'package:devmate/features/catalog/domain/entities/interview_question.dart';
 import 'package:devmate/features/catalog/domain/entities/interview_topic.dart';
@@ -10,12 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-class _Progress implements ProgressRepository {
-  @override
-  Future<Map<String, int>> load() async => {'q1': 5};
-  @override
-  Future<void> save(Map<String, int> scores) async {}
-}
+import '../support/fake_progress_repository.dart';
 
 void main() {
   final catalog = CatalogRepositoryImpl(
@@ -36,7 +30,7 @@ void main() {
       final tools = ChatTools(
         catalog: catalog,
         exaKey: '',
-        progress: _Progress(),
+        progress: FakeProgressRepository()..stored = {'q1': 5},
         allowedEditQuestionId: 'q1',
       );
       addTearDown(tools.dispose);

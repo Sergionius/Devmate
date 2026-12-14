@@ -228,21 +228,6 @@ void main() {
     });
   });
 
-  group('mergeScores', () {
-    test('keeps the better score per question', () {
-      expect(
-        mergeScores({'a': 5, 'b': 10, 'c': 5}, {'a': 10, 'b': 5, 'd': 10}),
-        {'a': 10, 'b': 10, 'c': 5, 'd': 10},
-      );
-    });
-
-    test('incoming wins ties and unknown questions pass through', () {
-      expect(mergeScores({'a': 5}, {'a': 5}), {'a': 5});
-      expect(mergeScores({}, {'n': 10}), {'n': 10});
-      expect(mergeScores({'old': 10}, {}), {'old': 10});
-    });
-  });
-
   group('transferFileName', () {
     test('builds a sortable file name', () {
       expect(

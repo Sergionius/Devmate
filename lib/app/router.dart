@@ -12,6 +12,7 @@ import '../features/settings/data/repositories/preferences_repository_impl.dart'
 import '../features/settings/presentation/cubit/settings_cubit.dart';
 import '../features/settings/presentation/cubit/settings_state.dart';
 import '../features/settings/presentation/screens/settings_screen.dart';
+import '../features/training/presentation/cubit/training_cubit.dart';
 import '../l10n/l10n.dart';
 import '../ui/ai_settings_screen.dart';
 import '../ui/chat_history_screen.dart';
@@ -21,7 +22,6 @@ import '../ui/home_screen.dart';
 import '../ui/practice_screen.dart';
 import '../ui/search_screen.dart';
 import '../ui/topic_screen.dart';
-import '../ui/training_view_model.dart';
 import '../ui/vacancy_screen.dart';
 
 /// Rebuilds [builder] whenever the settings cubit flips AI availability,
@@ -78,7 +78,7 @@ GoRoute _route({
 );
 
 GoRouter createRouter(
-  TrainingViewModel viewModel,
+  TrainingCubit training,
   LlmSettingsRepository llmSettings,
   CatalogCubit catalog, {
   SettingsCubit? settings,
@@ -101,7 +101,7 @@ GoRouter createRouter(
         builder: (context, state) => _aiAware(
           settingsCubit,
           (aiDisabled) => HomeScreen(
-            viewModel: viewModel,
+            training: training,
             catalog: catalog,
             settingsRepository: llmSettings,
             aiDisabled: aiDisabled,
@@ -137,7 +137,7 @@ GoRouter createRouter(
             builder: (context, state) => DataSettingsScreen(
               settingsRepository: llmSettings,
               catalog: catalog.repository,
-              viewModel: viewModel,
+              training: training,
               appPreferences: settingsCubit.repository,
               chatHistory: chatHistory,
             ),
@@ -159,6 +159,7 @@ GoRouter createRouter(
               historyRepository: chatHistory,
               chatId: state.pathParameters['chatId'],
               catalog: catalog.repository,
+              progress: training.repository,
               suggestions: [
                 context.l10n.freeSuggestionIcebreaker,
                 context.l10n.freeSuggestionCareer,
@@ -184,6 +185,7 @@ GoRouter createRouter(
             intro: context.l10n.appendChatIntro,
             settingsRepository: llmSettings,
             catalog: catalog.repository,
+            progress: training.repository,
             appendToTopic: topic.id,
             suggestions: [
               context.l10n.appendSuggestionBasics(topic.title),
@@ -201,6 +203,7 @@ GoRouter createRouter(
           intro: context.l10n.createChatIntro,
           settingsRepository: llmSettings,
           catalog: catalog.repository,
+          progress: training.repository,
           suggestions: [
             context.l10n.createSuggestionDocker,
             context.l10n.createSuggestionTypescript,
@@ -260,9 +263,9 @@ GoRouter createRouter(
             intro: context.l10n.questionChatIntro,
             settingsRepository: llmSettings,
             catalog: catalog.repository,
+            progress: training.repository,
             editQuestionId: question.id,
-            completeQuestion: () =>
-                viewModel.record(question, knewAnswer: true),
+            completeQuestion: () => training.record(question, knewAnswer: true),
           );
         },
       ),
@@ -277,7 +280,7 @@ GoRouter createRouter(
             settingsCubit,
             (aiDisabled) => TopicScreen(
               topic: topic,
-              viewModel: viewModel,
+              training: training,
               catalog: catalog,
               aiDisabled: aiDisabled,
             ),
@@ -316,6 +319,7 @@ GoRouter createRouter(
                 intro: context.l10n.questionChatIntro,
                 settingsRepository: llmSettings,
                 catalog: catalog.repository,
+                progress: training.repository,
                 editQuestionId: question.id,
                 suggestions: [context.l10n.appendSuggestionEdgeCases],
               );
@@ -336,7 +340,7 @@ GoRouter createRouter(
                 (aiDisabled) => PracticeScreen(
                   topic: topic,
                   initialIndex: index.clamp(0, topic.questions.length - 1),
-                  viewModel: viewModel,
+                  training: training,
                   aiDisabled: aiDisabled,
                 ),
               );

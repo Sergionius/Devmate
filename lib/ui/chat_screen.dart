@@ -19,6 +19,7 @@ import '../data/llm_chat_provider.dart';
 import '../data/llm_settings.dart';
 import '../data/topic_draft.dart';
 import '../features/catalog/domain/repositories/catalog_repository.dart';
+import '../features/training/domain/repositories/progress_repository.dart';
 import '../l10n/l10n.dart';
 import 'chat_view_model.dart';
 import 'reply_preview.dart';
@@ -37,6 +38,7 @@ class ChatScreen extends StatefulWidget {
     this.initialQuestion,
     this.initialInput,
     this.completeQuestion,
+    this.progress,
     this.sessionFactory,
     this.historyRepository,
     this.chatId,
@@ -54,6 +56,7 @@ class ChatScreen extends StatefulWidget {
   final String? initialQuestion;
   final String? initialInput;
   final Future<bool> Function()? completeQuestion;
+  final ProgressRepository? progress;
   final List<String> suggestions;
   final String intro;
 
@@ -96,6 +99,7 @@ class _ChatScreenState extends State<ChatScreen> {
       appendToTopic: widget.appendToTopic,
       editQuestionId: widget.editQuestionId,
       completeQuestion: widget.completeQuestion,
+      progress: widget.progress,
       onSessionDetached: _detachObservedSession,
       historyRepository: widget.historyRepository,
       chatId: widget.chatId,

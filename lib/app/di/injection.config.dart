@@ -21,6 +21,8 @@ import '../../features/settings/data/repositories/preferences_repository_impl.da
     as _i121;
 import '../../features/settings/domain/repositories/preferences_repository.dart'
     as _i45;
+import '../../features/training/data/datasources/progress_local_datasource.dart'
+    as _i1043;
 
 extension GetItInjectableX on _i174.GetIt {
   // initializes the registration of main-scope dependencies inside of GetIt
@@ -34,6 +36,9 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i480.PreferencesLocalDatasource>(
       () => _i480.PreferencesLocalDatasource(),
+    );
+    gh.lazySingleton<_i1043.LocalProgressDatasource>(
+      () => _i1043.LocalProgressDatasource(),
     );
     gh.lazySingleton<_i45.PreferencesRepository>(
       () => _i121.PreferencesRepositoryImpl(

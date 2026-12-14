@@ -14,8 +14,8 @@ import '../data/llm_settings.dart';
 import '../data/transfer_defaults.dart';
 import '../features/catalog/domain/repositories/catalog_repository.dart';
 import '../features/settings/domain/repositories/preferences_repository.dart';
+import '../features/training/presentation/cubit/training_cubit.dart';
 import '../l10n/l10n.dart';
-import 'training_view_model.dart';
 
 enum _ImportMode { replace, append }
 
@@ -204,7 +204,7 @@ class DataSettingsScreen extends StatefulWidget {
     super.key,
     required this.settingsRepository,
     required this.catalog,
-    required this.viewModel,
+    required this.training,
     this.appPreferences,
     this.chatHistory,
     this.pickJsonFile = defaultPickJsonFile,
@@ -213,7 +213,7 @@ class DataSettingsScreen extends StatefulWidget {
 
   final LlmSettingsRepository settingsRepository;
   final CatalogRepository catalog;
-  final TrainingViewModel viewModel;
+  final TrainingCubit training;
   final PreferencesRepository? appPreferences;
   final ChatHistoryRepository? chatHistory;
 
@@ -311,7 +311,7 @@ class _DataSettingsScreenState extends State<DataSettingsScreen> {
     try {
       if (mode == _ImportMode.replace) {
         await widget.catalog.importJson(source);
-        await widget.viewModel.resetProgress();
+        await widget.training.resetProgress();
       } else {
         await widget.catalog.addJson(source);
       }
@@ -376,7 +376,7 @@ class _DataSettingsScreenState extends State<DataSettingsScreen> {
       final backup = DevmateBackup(
         catalog:
             jsonDecode(widget.catalog.exportJson()) as Map<String, dynamic>,
-        scores: widget.viewModel.scores,
+        scores: widget.training.state.progress.scores,
         exportedAt: now.toUtc().toIso8601String(),
         preferences: await widget.appPreferences?.exportBackup(),
         chats: choice ? await widget.chatHistory?.export() : null,
@@ -456,7 +456,7 @@ class _DataSettingsScreenState extends State<DataSettingsScreen> {
 
   Future<void> _applyBackupReplace(DevmateBackup backup) async {
     await widget.catalog.restoreJson(jsonEncode(backup.catalog));
-    await widget.viewModel.restoreProgress(backup.scores);
+    await widget.training.restoreProgress(backup.scores);
     await widget.appPreferences?.restoreBackup(backup.preferences ?? const {});
     if (backup.chats != null) {
       await widget.chatHistory?.import(backup.chats!, merge: false);
@@ -478,7 +478,7 @@ class _DataSettingsScreenState extends State<DataSettingsScreen> {
     if (topics is List && topics.isNotEmpty) {
       await widget.catalog.addJson(jsonEncode(backup.catalog));
     }
-    await widget.viewModel.restoreProgress(backup.scores, merge: true);
+    await widget.training.restoreProgress(backup.scores, merge: true);
     if (backup.chats != null) {
       await widget.chatHistory?.import(backup.chats!, merge: true);
     }
@@ -496,7 +496,7 @@ class _DataSettingsScreenState extends State<DataSettingsScreen> {
     if (confirmed != true || !mounted) return;
     setState(() => _working = true);
     try {
-      await widget.viewModel.resetProgress();
+      await widget.training.resetProgress();
       if (!mounted) return;
       DevmateHaptics.destructiveActionCompleted(context);
       showDevmateNotice(
@@ -529,7 +529,7 @@ class _DataSettingsScreenState extends State<DataSettingsScreen> {
     setState(() => _working = true);
     try {
       await widget.catalog.reset();
-      await widget.viewModel.resetProgress();
+      await widget.training.resetProgress();
       await widget.settingsRepository.clear();
       if (!mounted) return;
       DevmateHaptics.destructiveActionCompleted(context);
