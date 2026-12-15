@@ -7,7 +7,9 @@ import 'package:devmate/features/catalog/domain/entities/interview_question.dart
 import 'package:devmate/features/catalog/domain/entities/interview_topic.dart';
 import 'package:devmate/features/chat/data/repositories/chat_reply_parser_impl.dart';
 import 'package:devmate/features/chat/data/repositories/chat_session_factory_impl.dart';
-import 'package:devmate/ui/vacancy_view_model.dart';
+import 'package:devmate/features/vacancy/domain/usecases/generate_vacancy_questions.dart';
+import 'package:devmate/features/vacancy/presentation/cubit/vacancy_cubit.dart';
+import 'package:devmate/features/vacancy/presentation/cubit/vacancy_state.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -50,6 +52,15 @@ class _GateSession extends ChangeNotifier implements ChatSession {
   }
 }
 
+class _FailingCatalog extends CatalogRepositoryImpl {
+  @override
+  Future<InterviewTopic> addUserTopic(
+    String title,
+    String description,
+    List<(String prompt, String answer)> questions,
+  ) async => throw StateError('save failed');
+}
+
 void main() {
   late LlmSettingsRepository settings;
   late CatalogRepositoryImpl catalog;
@@ -72,7 +83,7 @@ void main() {
   });
 
   test('generates a preview without saving and saves edited questions only on confirmation', () async {
-    final model = VacancyViewModel(
+    final model = VacancyCubit(
       settings: settings,
       catalog: catalog,
       sessionFactory: ChatSessionFactoryImpl(
@@ -82,11 +93,12 @@ void main() {
           '{"prompt":"Remove?","answer":"Unused."}]}',
         ),
       ),
-      replyParser: const ChatReplyParserImpl(),
+      generateQuestions: const GenerateVacancyQuestions(ChatReplyParserImpl()),
     );
-    addTearDown(model.dispose);
+    addTearDown(model.close);
     await model.generate('job description', 'instruction');
     expect(model.phase, VacancyPhase.preview);
+    expect(model.questions.clear, throwsUnsupportedError);
     expect(catalog.topics, hasLength(1));
     model.cancelGeneration();
     expect(model.phase, VacancyPhase.preview);
@@ -103,15 +115,17 @@ void main() {
     'disabling AI mid-generation cancels without creating a preview',
     () async {
       final session = _GateSession();
-      final model = VacancyViewModel(
+      final model = VacancyCubit(
         settings: settings,
         catalog: catalog,
         sessionFactory: ChatSessionFactoryImpl(
           legacySessionFactory: (_, _) => session,
         ),
-        replyParser: const ChatReplyParserImpl(),
+        generateQuestions: const GenerateVacancyQuestions(
+          ChatReplyParserImpl(),
+        ),
       );
-      addTearDown(model.dispose);
+      addTearDown(model.close);
       final generation = model.generate('job', 'instruction');
       await session.started.future;
       model.cancelGeneration();
@@ -124,19 +138,57 @@ void main() {
     },
   );
 
+  test('missing configuration produces a typed failure', () async {
+    final empty = LlmSettingsRepository(storage: MemorySecureStorage());
+    await empty.clear();
+    final model = VacancyCubit(
+      settings: empty,
+      catalog: catalog,
+      sessionFactory: ChatSessionFactoryImpl(
+        legacySessionFactory: (_, _) => _ReplySession('unused'),
+      ),
+      generateQuestions: const GenerateVacancyQuestions(ChatReplyParserImpl()),
+    );
+    addTearDown(model.close);
+    await model.generate('job', 'instruction');
+    expect(model.phase, VacancyPhase.idle);
+    expect(model.error, VacancyFailure.notConfigured);
+  });
+
+  test('save failure preserves the editable preview', () async {
+    final model = VacancyCubit(
+      settings: settings,
+      catalog: _FailingCatalog(),
+      sessionFactory: ChatSessionFactoryImpl(
+        legacySessionFactory: (_, _) => _ReplySession(
+          '{"title":"Job","questions":[{"prompt":"Q?","answer":"A"}]}',
+        ),
+      ),
+      generateQuestions: const GenerateVacancyQuestions(ChatReplyParserImpl()),
+    );
+    addTearDown(model.close);
+    await model.generate('job', 'instruction');
+    expect(await model.save(title: 'Job'), isFalse);
+    expect(model.phase, VacancyPhase.preview);
+    expect(model.error, VacancyFailure.save);
+    expect(model.questions.single.$1, 'Q?');
+  });
+
   test(
     'can append to existing topic and invalid output preserves input for retry',
     () async {
       var reply = 'not json';
-      final model = VacancyViewModel(
+      final model = VacancyCubit(
         settings: settings,
         catalog: catalog,
         sessionFactory: ChatSessionFactoryImpl(
           legacySessionFactory: (_, _) => _ReplySession(reply),
         ),
-        replyParser: const ChatReplyParserImpl(),
+        generateQuestions: const GenerateVacancyQuestions(
+          ChatReplyParserImpl(),
+        ),
       );
-      addTearDown(model.dispose);
+      addTearDown(model.close);
       await model.generate('job', 'instruction');
       expect(model.phase, VacancyPhase.idle);
       expect(model.error, isNotNull);

@@ -9,6 +9,8 @@ import 'package:devmate/features/catalog/data/repositories/catalog_repository_im
 import 'package:devmate/features/catalog/domain/entities/interview_question.dart';
 import 'package:devmate/features/catalog/domain/entities/interview_topic.dart';
 import 'package:devmate/features/catalog/presentation/cubit/catalog_cubit.dart';
+import 'package:devmate/features/chat/data/repositories/chat_reply_parser_impl.dart';
+import 'package:devmate/features/chat/data/repositories/chat_session_factory_impl.dart';
 import 'package:devmate/l10n/app_localizations.dart';
 import 'package:devmate/ui/vacancy_screen.dart';
 import 'package:flutter/foundation.dart';
@@ -26,8 +28,10 @@ void main() {
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: VacancyScreen(
+        replyParser: const ChatReplyParserImpl(),
         catalog: CatalogCubit(CatalogRepositoryImpl()),
         settings: LlmSettingsRepository(storage: MemorySecureStorage()),
+        sessionFactory: const ChatSessionFactoryImpl(),
         aiDisabled: aiDisabled,
       ),
     );
@@ -68,6 +72,7 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: VacancyScreen(
+          replyParser: const ChatReplyParserImpl(),
           catalog: CatalogCubit(
             CatalogRepositoryImpl(
               baseTopics: const [
@@ -82,7 +87,9 @@ void main() {
             ),
           ),
           settings: settings,
-          sessionFactory: (_, _) => _PreviewSession(),
+          sessionFactory: ChatSessionFactoryImpl(
+            legacySessionFactory: (_, _) => _PreviewSession(),
+          ),
         ),
       ),
     );
@@ -126,13 +133,16 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: VacancyScreen(
+          replyParser: const ChatReplyParserImpl(),
           catalog: CatalogCubit(CatalogRepositoryImpl()),
           settings: settings,
-          sessionFactory: (_, _) => _PreviewSession(
-            response:
-                '{"title":"Practice","questions":['
-                '{"prompt":"First?","answer":"One."},'
-                '{"prompt":"Second?","answer":"Two."}]}',
+          sessionFactory: ChatSessionFactoryImpl(
+            legacySessionFactory: (_, _) => _PreviewSession(
+              response:
+                  '{"title":"Practice","questions":['
+                  '{"prompt":"First?","answer":"One."},'
+                  '{"prompt":"Second?","answer":"Two."}]}',
+            ),
           ),
         ),
       ),
@@ -173,9 +183,12 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: VacancyScreen(
+            replyParser: const ChatReplyParserImpl(),
             catalog: CatalogCubit(CatalogRepositoryImpl()),
             settings: settings,
-            sessionFactory: (_, _) => _PreviewSession(),
+            sessionFactory: ChatSessionFactoryImpl(
+              legacySessionFactory: (_, _) => _PreviewSession(),
+            ),
           ),
         ),
       );
@@ -217,9 +230,12 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: VacancyScreen(
+          replyParser: const ChatReplyParserImpl(),
           catalog: CatalogCubit(CatalogRepositoryImpl()),
           settings: settings,
-          sessionFactory: (_, _) => session,
+          sessionFactory: ChatSessionFactoryImpl(
+            legacySessionFactory: (_, _) => session,
+          ),
         ),
       ),
     );
@@ -261,12 +277,15 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: VacancyScreen(
+          replyParser: const ChatReplyParserImpl(),
           catalog: CatalogCubit(CatalogRepositoryImpl()),
           settings: settings,
-          sessionFactory: (_, _) {
-            generations++;
-            return _PreviewSession();
-          },
+          sessionFactory: ChatSessionFactoryImpl(
+            legacySessionFactory: (_, _) {
+              generations++;
+              return _PreviewSession();
+            },
+          ),
         ),
       ),
     );

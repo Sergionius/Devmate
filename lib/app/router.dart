@@ -23,10 +23,10 @@ import '../features/settings/presentation/cubit/settings_cubit.dart';
 import '../features/settings/presentation/cubit/settings_state.dart';
 import '../features/settings/presentation/screens/settings_screen.dart';
 import '../features/training/presentation/cubit/training_cubit.dart';
+import '../features/vacancy/presentation/screens/vacancy_screen.dart';
 import '../l10n/l10n.dart';
 import '../ui/ai_settings_screen.dart';
 import '../ui/data_settings_screen.dart';
-import '../ui/vacancy_screen.dart';
 
 /// Rebuilds [builder] whenever the settings cubit flips AI availability,
 /// replacing the previous global `aiDisabled` ValueNotifier.
@@ -116,6 +116,8 @@ GoRouter createRouter(
         builder: (context, state) => _aiAware(
           settingsCubit,
           (aiDisabled) => VacancyScreen(
+            sessionFactory: const ChatSessionFactoryImpl(),
+            replyParser: const ChatReplyParserImpl(),
             catalog: catalog,
             settings: llmSettings,
             aiDisabled: aiDisabled,

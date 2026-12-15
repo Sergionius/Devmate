@@ -459,13 +459,13 @@ The legacy ViewModel remains only as a test-side baseline; remove it and the tem
 - Modify: `lib/app/router.dart`, `lib/app/di/`
 - Adapt: `test/ui/vacancy_view_model_test.dart`, `test/ui/vacancy_screen_test.dart`
 
-- [ ] Extract vacancy-based question generation into a dedicated use case using the shared AI Domain contract.
-- [ ] Implement idle, generating, preview, saving, and failure states using Freezed.
-- [ ] Preserve generation cancellation and protection against stale results from previous requests.
-- [ ] Preserve the ability to remove individual proposed questions before confirmation.
-- [ ] Save the generated topic through the shared catalog contract only after explicit user confirmation.
-- [ ] Verify malformed model responses, missing configuration, cancellation, and persistence failures.
-- [ ] Remove `VacancyViewModel` after migrating all consumers.
+- [x] Extract vacancy-based question generation into a dedicated use case using the shared AI Domain contract.
+- [x] Implement idle, generating, preview, saving, and failure states using Freezed.
+- [x] Preserve generation cancellation and protection against stale results from previous requests.
+- [x] Preserve the ability to remove individual proposed questions before confirmation.
+- [x] Save the generated topic through the shared catalog contract only after explicit user confirmation.
+- [x] Verify malformed model responses, missing configuration, cancellation, and persistence failures.
+- [x] Remove `VacancyViewModel` after migrating all consumers.
 
 ### Task 11: Extract import, export, and backup functionality into BackupCubit
 
