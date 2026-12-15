@@ -3,15 +3,22 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../core/design_system/design_system.dart';
-import '../core/widgets/platform_ui.dart';
-import '../features/catalog/domain/entities/interview_topic.dart';
-import '../features/catalog/presentation/cubit/catalog_cubit.dart';
-import '../features/catalog/presentation/cubit/catalog_state.dart';
-import '../features/training/presentation/cubit/training_cubit.dart';
-import '../l10n/l10n.dart';
-import 'home_screen.dart';
+import '../../../../core/design_system/design_system.dart';
+import '../../../../core/widgets/platform_ui.dart';
+import '../../../../l10n/l10n.dart';
+import '../../../practice/domain/usecases/select_next_question.dart';
+import '../../../training/presentation/cubit/training_cubit.dart';
+import '../../domain/entities/interview_topic.dart';
+import '../cubit/catalog_cubit.dart';
+import '../cubit/catalog_state.dart';
+import '../widgets/topic_icon.dart';
 
+/// Topic overview: description, progress, actions and the question list.
+///
+/// Catalog and progress truth live in the application-scoped cubits; this
+/// screen renders their snapshots, runs mutations through the training
+/// cubit, and keeps scrolling, dialogs, and navigation as local UI state.
+/// The first practice question is selected with the shared Domain rule.
 class TopicScreen extends StatefulWidget {
   const TopicScreen({
     super.key,
@@ -139,12 +146,11 @@ class _TopicScreenState extends State<TopicScreen> {
                     onPressed: topic.questions.isEmpty
                         ? null
                         : () {
-                            final next = topic.questions.indexWhere(
-                              (q) =>
-                                  widget.training.state.progress.scoreFor(q) ==
-                                  null,
+                            final next = nextUnansweredIndex(
+                              topic,
+                              widget.training.state.progress,
                             );
-                            _openPractice(context, next < 0 ? 0 : next);
+                            _openPractice(context, next);
                           },
                     icon: const Icon(Icons.arrow_forward_rounded),
                     label: Text(

@@ -7,6 +7,10 @@ import '../data/chat_history_repository.dart';
 import '../data/llm_settings.dart';
 import '../features/catalog/presentation/cubit/catalog_cubit.dart';
 import '../features/catalog/presentation/screens/edit_topic_screen.dart';
+import '../features/catalog/presentation/screens/topic_screen.dart';
+import '../features/home/presentation/screens/home_screen.dart';
+import '../features/practice/presentation/screens/practice_screen.dart';
+import '../features/search/presentation/screens/search_screen.dart';
 import '../features/settings/data/datasources/preferences_local_datasource.dart';
 import '../features/settings/data/repositories/preferences_repository_impl.dart';
 import '../features/settings/presentation/cubit/settings_cubit.dart';
@@ -18,10 +22,6 @@ import '../ui/ai_settings_screen.dart';
 import '../ui/chat_history_screen.dart';
 import '../ui/chat_screen.dart';
 import '../ui/data_settings_screen.dart';
-import '../ui/home_screen.dart';
-import '../ui/practice_screen.dart';
-import '../ui/search_screen.dart';
-import '../ui/topic_screen.dart';
 import '../ui/vacancy_screen.dart';
 
 /// Rebuilds [builder] whenever the settings cubit flips AI availability,
@@ -103,7 +103,6 @@ GoRouter createRouter(
           (aiDisabled) => HomeScreen(
             training: training,
             catalog: catalog,
-            settingsRepository: llmSettings,
             aiDisabled: aiDisabled,
           ),
         ),
@@ -121,7 +120,7 @@ GoRouter createRouter(
       ),
       _route(
         path: '/search',
-        builder: (context, state) => SearchScreen(catalog: catalog),
+        builder: (context, state) => SearchScreen(catalog: catalog.repository),
       ),
       _route(
         path: '/settings',

@@ -2,15 +2,20 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../data/catalog_search.dart';
-import '../features/catalog/presentation/cubit/catalog_cubit.dart';
-import '../features/catalog/presentation/cubit/catalog_state.dart';
-import '../l10n/l10n.dart';
+import '../../../../l10n/l10n.dart';
+import '../../../catalog/domain/repositories/catalog_repository.dart';
+import '../cubit/search_cubit.dart';
+import '../cubit/search_state.dart';
 
+/// Library search: matches topics and questions, optionally in answers.
+///
+/// The text field controller stays in this screen; trimmed queries flow
+/// into the screen-scoped [SearchCubit], which publishes results and
+/// refreshes them when the shared catalog changes.
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key, required this.catalog});
 
-  final CatalogCubit catalog;
+  final CatalogRepository catalog;
 
   @override
   State<SearchScreen> createState() => _SearchScreenState();
@@ -18,35 +23,32 @@ class SearchScreen extends StatefulWidget {
 
 class _SearchScreenState extends State<SearchScreen> {
   final _controller = TextEditingController();
-  bool _includeAnswers = false;
+  late final SearchCubit _cubit;
 
   @override
   void initState() {
     super.initState();
-    _controller.addListener(_update);
+    _cubit = SearchCubit(widget.catalog);
+    _controller.addListener(_onQueryChanged);
   }
 
-  void _update() => setState(() {});
+  void _onQueryChanged() => _cubit.setQuery(_controller.text.trim());
 
   @override
   void dispose() {
-    _controller.removeListener(_update);
+    _controller.removeListener(_onQueryChanged);
     _controller.dispose();
+    _cubit.close();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(context.l10n.searchTitle)),
-    body: BlocBuilder<CatalogCubit, CatalogState>(
-      bloc: widget.catalog,
-      builder: (context, catalogState) {
-        final query = _controller.text.trim();
-        final results = searchCatalog(
-          catalogState.topics,
-          query,
-          includeAnswers: _includeAnswers,
-        );
+    body: BlocBuilder<SearchCubit, SearchState>(
+      bloc: _cubit,
+      builder: (context, searchState) {
+        final results = searchState.results;
         return Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
@@ -60,7 +62,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   decoration: InputDecoration(
                     hintText: context.l10n.searchHint,
                     prefixIcon: const Icon(Icons.search_rounded),
-                    suffixIcon: query.isEmpty
+                    suffixIcon: searchState.query.isEmpty
                         ? null
                         : IconButton(
                             tooltip: context.l10n.searchClear,
@@ -74,13 +76,12 @@ class _SearchScreenState extends State<SearchScreen> {
                   alignment: AlignmentDirectional.centerStart,
                   child: FilterChip(
                     label: Text(context.l10n.searchAnswers),
-                    selected: _includeAnswers,
-                    onSelected: (value) =>
-                        setState(() => _includeAnswers = value),
+                    selected: searchState.includeAnswers,
+                    onSelected: _cubit.setIncludeAnswers,
                   ),
                 ),
                 const SizedBox(height: 20),
-                if (query.isEmpty)
+                if (searchState.query.isEmpty)
                   Text(context.l10n.searchStart)
                 else if (results.topics.isEmpty && results.questions.isEmpty)
                   Text(context.l10n.searchEmpty)

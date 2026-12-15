@@ -1,5 +1,8 @@
-import '../features/catalog/domain/entities/interview_question.dart';
-import '../features/catalog/domain/entities/interview_topic.dart';
+import '../../../catalog/domain/entities/interview_question.dart';
+import '../../../catalog/domain/entities/interview_topic.dart';
+
+/// Pure catalog search: finds topics and questions matching every term of
+/// [query], case-insensitively, keeping the navigable question indexes.
 
 class QuestionSearchHit {
   const QuestionSearchHit(this.topic, this.question, this.index, this.inAnswer);

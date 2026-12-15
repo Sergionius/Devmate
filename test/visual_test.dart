@@ -3,12 +3,12 @@ import 'package:devmate/data/llm_settings.dart';
 import 'package:devmate/features/catalog/data/datasources/question_catalog.dart';
 import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
 import 'package:devmate/features/catalog/presentation/cubit/catalog_cubit.dart';
+import 'package:devmate/features/catalog/presentation/screens/topic_screen.dart';
+import 'package:devmate/features/home/presentation/screens/home_screen.dart';
+import 'package:devmate/features/practice/presentation/screens/practice_screen.dart';
 import 'package:devmate/features/training/presentation/cubit/training_cubit.dart';
 import 'package:devmate/l10n/app_localizations.dart';
 import 'package:devmate/ui/chat_screen.dart';
-import 'package:devmate/ui/home_screen.dart';
-import 'package:devmate/ui/practice_screen.dart';
-import 'package:devmate/ui/topic_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -92,13 +92,7 @@ void main() {
     await model.load();
     await pumpCompactAtLargerText(
       tester,
-      HomeScreen(
-        training: model,
-        catalog: CatalogCubit(catalog),
-        settingsRepository: LlmSettingsRepository(
-          storage: MemorySecureStorage(),
-        ),
-      ),
+      HomeScreen(training: model, catalog: CatalogCubit(catalog)),
     );
     await tester.scrollUntilVisible(
       find.text(catalog.topics.first.title),

@@ -6,10 +6,10 @@ import 'package:devmate/features/catalog/data/datasources/question_catalog.dart'
 import 'package:devmate/features/catalog/data/datasources/user_topics_local_datasource.dart';
 import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
 import 'package:devmate/features/catalog/presentation/cubit/catalog_cubit.dart';
+import 'package:devmate/features/practice/presentation/screens/practice_screen.dart';
 import 'package:devmate/features/training/data/datasources/progress_local_datasource.dart';
 import 'package:devmate/features/training/data/repositories/progress_repository_impl.dart';
 import 'package:devmate/features/training/presentation/cubit/training_cubit.dart';
-import 'package:devmate/ui/practice_screen.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';

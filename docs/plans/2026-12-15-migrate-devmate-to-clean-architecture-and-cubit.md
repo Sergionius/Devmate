@@ -341,17 +341,17 @@ Create only the layers and directories each feature actually needs. Avoid empty 
 - Modify: `lib/app/router.dart`, `lib/app/di/`
 - Adapt: `test/ui/practice_discuss_test.dart`, `test/ui/topic_screen_test.dart`, `test/data/catalog_search_test.dart`, `test/visual_test.dart`, `test/widget_test.dart`, `integration_test/app_smoke_test.dart`
 
-- [ ] Extract selection of the next unanswered question from `_continue` and the topic screen into shared Domain logic.
-- [ ] Preserve the current topic progression order and behavior when the entire catalog has been completed.
-- [ ] Move the `answer`, `compare`, `rewrite`, and `finished` stages from widget state into PracticeCubit.
-- [ ] Preserve answer entry, reference comparison, answer reformulation, self-assessment, and progression to the next question.
-- [ ] Submit results through the shared `RecordAnswer` use case without creating an independent progress store.
-- [ ] Preserve the AI question discussion flow, draft transfer, and question completion following successful confirmation through chat.
-- [ ] Preserve the existing `/topic/:topicId/practice/:index` and `/chat/question/:topicId/:index` routes.
-- [ ] Move catalog search and filtering into pure Domain logic and manage search results through SearchCubit.
-- [ ] Keep `TextEditingController`, `ScrollController`, focus, and navigation outside Cubits.
-- [ ] Split large screens into feature-local widgets without changing layout or visual appearance.
-- [ ] Verify all PracticeCubit transitions and ensure that persistence failures do not advance the session to the next question.
+- [x] Extract selection of the next unanswered question from `_continue` and the topic screen into shared Domain logic.
+- [x] Preserve the current topic progression order and behavior when the entire catalog has been completed.
+- [x] Move the `answer`, `compare`, `rewrite`, and `finished` stages from widget state into PracticeCubit.
+- [x] Preserve answer entry, reference comparison, answer reformulation, self-assessment, and progression to the next question.
+- [x] Submit results through the shared progress repository and its `applyRecordedAnswer` rules without creating an independent progress store.
+- [x] Preserve the AI question discussion flow, draft transfer, and question completion following successful confirmation through chat.
+- [x] Preserve the existing `/topic/:topicId/practice/:index` and `/chat/question/:topicId/:index` routes.
+- [x] Move catalog search and filtering into pure Domain logic and manage search results through SearchCubit.
+- [x] Keep `TextEditingController`, `ScrollController`, focus, and navigation outside Cubits.
+- [x] Split large screens into feature-local widgets without changing layout or visual appearance.
+- [x] Verify all PracticeCubit transitions and ensure that persistence failures do not advance the session to the next question.
 
 ### Task 7: Extract AI settings and AI service contracts
 
