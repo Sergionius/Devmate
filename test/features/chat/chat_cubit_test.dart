@@ -129,6 +129,7 @@ Future<ChatCubit> _makeCubit(
     sessionFactory: _Factory(session),
     replyParser: parser ?? _Parser(),
     catalog: catalog,
+    catalogEditor: catalog,
     appendToTopic: appendToTopic,
     editQuestionId: editQuestionId,
     historyRepository: history,

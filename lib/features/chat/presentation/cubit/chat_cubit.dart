@@ -8,7 +8,8 @@ import '../../../../core/errors/app_failure.dart';
 import '../../../ai_settings/domain/entities/llm_error_kind.dart';
 import '../../../ai_settings/domain/entities/llm_settings.dart';
 import '../../../ai_settings/domain/repositories/ai_settings_repository.dart';
-import '../../../catalog/domain/repositories/catalog_repository.dart';
+import '../../../catalog/domain/repositories/catalog_editor.dart';
+import '../../../catalog/domain/repositories/catalog_reader.dart';
 import '../../../chat_history/domain/repositories/chat_history_access.dart';
 import '../../../training/domain/repositories/progress_repository.dart';
 import '../../domain/entities/chat_message.dart';
@@ -25,6 +26,7 @@ class ChatCubit extends Cubit<ChatState> {
     required this.replyParser,
     this.systemPrompt = '',
     this.catalog,
+    this.catalogEditor,
     this.appendToTopic,
     this.editQuestionId,
     this.completeQuestion,
@@ -37,7 +39,8 @@ class ChatCubit extends Cubit<ChatState> {
   final ChatSessionFactory sessionFactory;
   final ChatReplyParser replyParser;
   final String systemPrompt;
-  final CatalogRepository? catalog;
+  final CatalogReader? catalog;
+  final CatalogEditor? catalogEditor;
   final String? appendToTopic;
   final String? editQuestionId;
   final Future<bool> Function()? completeQuestion;
@@ -312,15 +315,16 @@ class ChatCubit extends Cubit<ChatState> {
     if (draft == null || state.draftSaving) return null;
     _emit(state.copyWith(draftSaving: true));
     try {
-      if (appendToTopic != null) {
-        await catalog!.addQuestionsToTopic(appendToTopic!, draft.questions);
-      } else {
-        await catalog!.addUserTopic(
-          draft.title!,
-          draft.description ?? '',
-          draft.questions,
-        );
-      }
+      final editor = catalogEditor;
+      if (editor == null) return ChatSaveOutcome.saveFailed;
+      final result = appendToTopic != null
+          ? await editor.appendQuestions(appendToTopic!, draft.questions)
+          : await editor.createTopic(
+              draft.title!,
+              draft.description ?? '',
+              draft.questions,
+            );
+      if (!result.isSuccess) return ChatSaveOutcome.saveFailed;
       _emit(state.copyWith(draft: null));
       return ChatSaveOutcome.contentAdded;
     } catch (_) {
@@ -337,11 +341,14 @@ class ChatCubit extends Cubit<ChatState> {
     }
     _emit(state.copyWith(draftSaving: true));
     try {
-      await catalog!.updateQuestion(
+      final editor = catalogEditor;
+      if (editor == null) return ChatSaveOutcome.saveFailed;
+      final result = await editor.editQuestion(
         editQuestionId!,
         update.prompt,
         update.answer,
       );
+      if (!result.isSuccess) return ChatSaveOutcome.saveFailed;
       _emit(state.copyWith(answerUpdate: null));
       return ChatSaveOutcome.answerReplaced;
     } catch (_) {

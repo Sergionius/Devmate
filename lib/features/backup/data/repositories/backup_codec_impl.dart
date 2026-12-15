@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:injectable/injectable.dart';
 
+import '../../../catalog/domain/repositories/catalog_codec.dart';
 import '../../../chat_history/data/mappers/chat_message_mapper.dart';
 import '../../../chat_history/data/repositories/chat_history_repository.dart';
 import '../../../chat_history/domain/entities/chat_archive.dart';
@@ -14,15 +15,16 @@ import '../datasources/data_transfer.dart';
 /// The existing version-1 JSON envelope, mapped to immutable domain snapshots.
 @LazySingleton(as: BackupCodec)
 class BackupCodecImpl implements BackupCodec {
-  const BackupCodecImpl();
+  const BackupCodecImpl({required this.catalogCodec});
+
+  final CatalogCodec catalogCodec;
 
   @override
   BackupDocument decode(String source) {
     final backup = DevmateBackup.parse(source);
-    final topics = backup.catalog['topics'];
+    final catalog = catalogCodec.decodeSnapshot(jsonEncode(backup.catalog));
     return BackupDocument(
-      catalogPayload: jsonEncode(backup.catalog),
-      topicCount: topics is List ? topics.length : 0,
+      catalog: catalog,
       scores: backup.scores,
       preferences: _preferencesFromJson(backup.preferences),
       ai: backup.ai,
@@ -33,7 +35,9 @@ class BackupCodecImpl implements BackupCodec {
 
   @override
   String encode(BackupDocument document) => DevmateBackup(
-    catalog: jsonDecode(document.catalogPayload) as Map<String, dynamic>,
+    catalog: jsonDecode(
+      catalogCodec.encodeSnapshot(document.catalog),
+    ) as Map<String, dynamic>,
     scores: document.scores,
     preferences: _preferencesToJson(document.preferences),
     ai: document.ai,

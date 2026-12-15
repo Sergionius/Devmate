@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:bloc/bloc.dart';
 
-import '../../../catalog/domain/repositories/catalog_repository.dart';
+import '../../../catalog/domain/repositories/catalog_reader.dart';
 import '../../domain/usecases/search_catalog.dart';
 import 'search_state.dart';
 
@@ -10,7 +10,7 @@ import 'search_state.dart';
 ///
 /// Created by the search screen for one visit and closed with it; it owns
 /// no catalog truth of its own: the query runs against the shared
-/// [CatalogRepository] snapshot, and a live subscription re-runs the
+/// [CatalogReader] snapshot, and a live subscription re-runs the
 /// current search when the catalog changes while the screen is open
 /// (matching the previous rebuild-on-notify behavior). Search matching is
 /// pure Domain logic; this cubit only keeps the inputs and the results.
@@ -19,7 +19,7 @@ class SearchCubit extends Cubit<SearchState> {
     _subscription = _catalog.updates.listen((_) => _search());
   }
 
-  final CatalogRepository _catalog;
+  final CatalogReader _catalog;
   StreamSubscription<void>? _subscription;
 
   /// Runs the search for a new [query]; an unchanged query is ignored.

@@ -10,6 +10,8 @@ import '../features/ai_settings/domain/repositories/connection_tester.dart';
 import '../features/backup/data/repositories/backup_codec_impl.dart';
 import '../features/backup/domain/repositories/backup_codec.dart';
 import '../features/backup/domain/repositories/backup_repository.dart';
+import '../features/catalog/data/repositories/catalog_codec_impl.dart';
+import '../features/catalog/domain/repositories/catalog_codec.dart';
 import '../features/catalog/presentation/cubit/catalog_cubit.dart';
 import '../features/chat/data/repositories/chat_reply_parser_impl.dart';
 import '../features/chat/data/repositories/chat_session_factory_impl.dart';
@@ -48,7 +50,10 @@ class DevmateApp extends StatelessWidget {
     this.preferences,
     this.environment,
     ConnectionTester connectionTester = const ConnectionTesterImpl(),
-    BackupCodec backupCodec = const BackupCodecImpl(),
+    BackupCodec backupCodec = const BackupCodecImpl(
+      catalogCodec: CatalogCodecImpl(),
+    ),
+    CatalogCodec catalogCodec = const CatalogCodecImpl(),
     ChatReplyParser replyParser = const ChatReplyParserImpl(),
     ChatSessionFactory sessionFactory = const ChatSessionFactoryImpl(),
   }) : _settings = settings,
@@ -60,6 +65,7 @@ class DevmateApp extends StatelessWidget {
          chatHistory: chatHistory,
          connectionTester: connectionTester,
          backupCodec: backupCodec,
+         catalogCodec: catalogCodec,
          backupRepository: backupRepository,
          preferences: preferences,
          replyParser: replyParser,

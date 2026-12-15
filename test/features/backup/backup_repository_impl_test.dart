@@ -6,7 +6,9 @@ import 'package:devmate/features/backup/data/repositories/backup_codec_impl.dart
 import 'package:devmate/features/backup/domain/entities/backup_document.dart';
 import 'package:devmate/features/backup/domain/repositories/backup_repository.dart';
 import 'package:devmate/features/backup/domain/usecases/backup_coordinator.dart';
+import 'package:devmate/features/catalog/data/repositories/catalog_codec_impl.dart';
 import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
+import 'package:devmate/features/catalog/domain/entities/catalog_snapshot.dart';
 import 'package:devmate/features/chat/domain/entities/chat_message.dart';
 import 'package:devmate/features/chat_history/domain/entities/chat_archive.dart';
 import 'package:devmate/features/chat_history/domain/entities/chat_summary.dart';
@@ -59,8 +61,9 @@ void main() {
     );
     history = _History();
     repository = BackupCoordinator(
-      codec: const BackupCodecImpl(),
+      codec: const BackupCodecImpl(catalogCodec: CatalogCodecImpl()),
       catalog: catalog,
+      catalogCodec: const CatalogCodecImpl(),
       progress: progress,
       aiSettings: ai,
       chatHistory: history,
@@ -87,23 +90,25 @@ void main() {
     expect(omitted.preferences, isNull);
     expect(empty.preferences, const AppPreferencesBackup());
     expect(partial.preferences, const AppPreferencesBackup(aiDisabled: true));
-    final encoded = const BackupCodecImpl().encode(
-      BackupDocument(
-        catalogPayload: '{"version":1,"topics":[]}',
-        topicCount: 0,
-        scores: const {},
-        preferences: const AppPreferencesBackup(),
-      ),
-    );
+    final encoded = const BackupCodecImpl(catalogCodec: CatalogCodecImpl())
+        .encode(
+          BackupDocument(
+            catalog: CatalogSnapshot([]),
+            scores: const {},
+            preferences: const AppPreferencesBackup(),
+          ),
+        );
     expect((jsonDecode(encoded) as Map).containsKey('preferences'), isTrue);
-    final explicitSystem = const BackupCodecImpl().encode(
-      BackupDocument(
-        catalogPayload: '{"version":1,"topics":[]}',
-        topicCount: 0,
-        scores: const {},
-        preferences: const AppPreferencesBackup(language: AppLanguage.system),
-      ),
-    );
+    final explicitSystem =
+        const BackupCodecImpl(catalogCodec: CatalogCodecImpl()).encode(
+          BackupDocument(
+            catalog: CatalogSnapshot([]),
+            scores: const {},
+            preferences: const AppPreferencesBackup(
+              language: AppLanguage.system,
+            ),
+          ),
+        );
     expect(
       repository.parseBackup(explicitSystem).preferences?.language,
       AppLanguage.system,

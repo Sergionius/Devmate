@@ -358,21 +358,21 @@ Neither direct imports nor indirect callbacks may be used to connect one feature
 - Modify: `test/data/catalog_search_test.dart`
 - Modify: affected catalog repository fakes and callers in `test/`
 
-- [ ] Define narrow contracts for catalog queries, mutations, and snapshot transfer.
-- [ ] Keep a single authoritative catalog repository implementation shared by all contracts.
-- [ ] Bind narrow interfaces to the same repository instance through the application composition module.
-- [ ] Replace JSON-oriented catalog repository methods with typed snapshot, import, restore, and merge operations.
-- [ ] Keep JSON parsing, serialization, DTOs, version fields, and malformed-document handling inside Data implementations.
-- [ ] Preserve separate validation rules for question import and complete backup restoration.
-- [ ] Preserve fresh ID generation for question imports and original ID preservation for backup replacement.
-- [ ] Preserve empty-catalog backup restoration, duplicate-ID rejection, title conflict handling, overrides, and extra questions.
-- [ ] Return typed results for fallible catalog loading and mutation operations.
-- [ ] Preserve serialized mutations, persistence-before-publication, and observable catalog updates.
-- [ ] Expose immutable catalog snapshots through the read contract.
-- [ ] Update all existing callers and test doubles to consume the smallest applicable contract.
-- [ ] Ensure search and progress consumers cannot invoke catalog editing or destructive transfer operations through their injected interfaces.
-- [ ] Update backup coordination and encoding to use typed catalog snapshots without changing the existing backup envelope.
-- [ ] Keep generated catalog content unchanged.
+- [x] Define narrow contracts for catalog queries, mutations, and snapshot transfer.
+- [x] Keep a single authoritative catalog repository implementation shared by all contracts.
+- [x] Bind narrow interfaces to the same repository instance through the application composition module.
+- [x] Replace JSON-oriented catalog repository methods with typed snapshot, import, restore, and merge operations.
+- [x] Keep JSON parsing, serialization, DTOs, version fields, and malformed-document handling inside Data implementations.
+- [x] Preserve separate validation rules for question import and complete backup restoration.
+- [x] Preserve fresh ID generation for question imports and original ID preservation for backup replacement.
+- [x] Preserve empty-catalog backup restoration, duplicate-ID rejection, title conflict handling, overrides, and extra questions.
+- [x] Return typed results for fallible catalog loading and mutation operations.
+- [x] Preserve serialized mutations, persistence-before-publication, and observable catalog updates.
+- [x] Expose immutable catalog snapshots through the read contract.
+- [x] Update all existing callers and test doubles to consume the smallest applicable contract.
+- [x] Ensure search and progress consumers cannot invoke catalog editing or destructive transfer operations through their injected interfaces.
+- [x] Update backup coordination and encoding to use typed catalog snapshots without changing the existing backup envelope.
+- [x] Keep generated catalog content unchanged.
 
 ### Task 8: Complete typed training operations and remove indirect Cubit dependencies
 

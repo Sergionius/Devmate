@@ -8,7 +8,10 @@ import 'package:devmate/features/backup/domain/repositories/backup_repository.da
 import 'package:devmate/features/backup/domain/usecases/backup_coordinator.dart';
 import 'package:devmate/features/catalog/data/datasources/user_topics_local_datasource.dart';
 import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
+import 'package:devmate/features/catalog/domain/repositories/catalog_editor.dart';
+import 'package:devmate/features/catalog/domain/repositories/catalog_reader.dart';
 import 'package:devmate/features/catalog/domain/repositories/catalog_repository.dart';
+import 'package:devmate/features/catalog/domain/repositories/catalog_transfer.dart';
 import 'package:devmate/features/chat/data/repositories/chat_reply_parser_impl.dart';
 import 'package:devmate/features/chat/data/repositories/chat_session_factory_impl.dart';
 import 'package:devmate/features/chat/domain/repositories/chat_reply_parser.dart';
@@ -59,6 +62,9 @@ void main() {
       // Runtime language selects this catalog instance, and progress must use
       // that exact instance rather than constructing a second repository.
       expect(identical(dependencies<CatalogRepository>(), catalog), isTrue);
+      expect(identical(dependencies<CatalogReader>(), catalog), isTrue);
+      expect(identical(dependencies<CatalogEditor>(), catalog), isTrue);
+      expect(identical(dependencies<CatalogTransfer>(), catalog), isTrue);
       expect(dependencies.isRegistered<ProgressRepository>(), isTrue);
     },
   );
@@ -98,6 +104,9 @@ void main() {
       expect(identical(first, second), isFalse);
       expect(identical(first<CatalogRepository>(), firstCatalog), isTrue);
       expect(identical(second<CatalogRepository>(), secondCatalog), isTrue);
+      expect(identical(first<CatalogReader>(), firstCatalog), isTrue);
+      expect(identical(first<CatalogEditor>(), firstCatalog), isTrue);
+      expect(identical(first<CatalogTransfer>(), firstCatalog), isTrue);
       expect(
         identical(
           first<PreferencesRepository>(),

@@ -13,6 +13,8 @@ import '../features/backup/domain/repositories/backup_codec.dart';
 import '../features/backup/domain/repositories/backup_repository.dart';
 import '../features/backup/domain/usecases/backup_coordinator.dart';
 import '../features/backup/presentation/screens/data_settings_screen.dart';
+import '../features/catalog/data/repositories/catalog_codec_impl.dart';
+import '../features/catalog/domain/repositories/catalog_codec.dart';
 import '../features/catalog/presentation/cubit/catalog_cubit.dart';
 import '../features/catalog/presentation/screens/edit_topic_screen.dart';
 import '../features/catalog/presentation/screens/topic_screen.dart';
@@ -97,7 +99,10 @@ GoRouter createRouter(
   SettingsCubit? settings,
   ChatHistoryRepository? chatHistory,
   ConnectionTester connectionTester = const ConnectionTesterImpl(),
-  BackupCodec backupCodec = const BackupCodecImpl(),
+  BackupCodec backupCodec = const BackupCodecImpl(
+    catalogCodec: CatalogCodecImpl(),
+  ),
+  CatalogCodec catalogCodec = const CatalogCodecImpl(),
   BackupRepository? backupRepository,
   PreferencesRepository? preferences,
   ChatReplyParser replyParser = const ChatReplyParserImpl(),
@@ -124,6 +129,7 @@ GoRouter createRouter(
       backupRepository ??
       BackupCoordinator(
         codec: backupCodec,
+        catalogCodec: catalogCodec,
         aiSettings: llmSettings,
         catalog: catalog.repository,
         progress: training.repository,
@@ -201,6 +207,7 @@ GoRouter createRouter(
               historyRepository: ChatHistoryAccessImpl(chatHistory!),
               chatId: state.pathParameters['chatId'],
               catalog: catalog.repository,
+              catalogEditor: catalog.repository,
               progress: training.repository,
               suggestions: [
                 context.l10n.freeSuggestionIcebreaker,
@@ -229,6 +236,7 @@ GoRouter createRouter(
             intro: context.l10n.appendChatIntro,
             settingsRepository: llmSettings,
             catalog: catalog.repository,
+            catalogEditor: catalog.repository,
             progress: training.repository,
             appendToTopic: topic.id,
             suggestions: [
@@ -249,6 +257,7 @@ GoRouter createRouter(
           intro: context.l10n.createChatIntro,
           settingsRepository: llmSettings,
           catalog: catalog.repository,
+          catalogEditor: catalog.repository,
           progress: training.repository,
           suggestions: [
             context.l10n.createSuggestionDocker,
@@ -275,6 +284,7 @@ GoRouter createRouter(
             intro: context.l10n.topicChatIntro,
             settingsRepository: llmSettings,
             catalog: catalog.repository,
+            catalogEditor: catalog.repository,
             suggestions: [
               context.l10n.topicSuggestionStart,
               context.l10n.topicSuggestionQuiz,
@@ -313,6 +323,7 @@ GoRouter createRouter(
             intro: context.l10n.questionChatIntro,
             settingsRepository: llmSettings,
             catalog: catalog.repository,
+            catalogEditor: catalog.repository,
             progress: training.repository,
             editQuestionId: question.id,
             completeQuestion: () => training.record(question, knewAnswer: true),
@@ -371,6 +382,7 @@ GoRouter createRouter(
                 intro: context.l10n.questionChatIntro,
                 settingsRepository: llmSettings,
                 catalog: catalog.repository,
+                catalogEditor: catalog.repository,
                 progress: training.repository,
                 editQuestionId: question.id,
                 suggestions: [context.l10n.appendSuggestionEdgeCases],

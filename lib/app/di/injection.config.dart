@@ -30,8 +30,16 @@ import '../../features/backup/domain/repositories/backup_repository.dart'
     as _i979;
 import '../../features/catalog/data/datasources/user_topics_local_datasource.dart'
     as _i58;
+import '../../features/catalog/data/repositories/catalog_codec_impl.dart'
+    as _i479;
+import '../../features/catalog/domain/repositories/catalog_codec.dart' as _i673;
+import '../../features/catalog/domain/repositories/catalog_editor.dart' as _i6;
+import '../../features/catalog/domain/repositories/catalog_reader.dart'
+    as _i971;
 import '../../features/catalog/domain/repositories/catalog_repository.dart'
     as _i1018;
+import '../../features/catalog/domain/repositories/catalog_transfer.dart'
+    as _i44;
 import '../../features/chat/data/repositories/chat_reply_parser_impl.dart'
     as _i613;
 import '../../features/chat/data/repositories/chat_session_factory_impl.dart'
@@ -71,10 +79,19 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i480.PreferencesLocalDatasource>(
       () => _i480.PreferencesLocalDatasource(),
     );
-    gh.lazySingleton<_i185.BackupCodec>(() => const _i1061.BackupCodecImpl());
+    gh.lazySingleton<_i971.CatalogReader>(
+      () => externalModule.catalogReader(gh<_i1018.CatalogRepository>()),
+    );
+    gh.lazySingleton<_i6.CatalogEditor>(
+      () => externalModule.catalogEditor(gh<_i1018.CatalogRepository>()),
+    );
+    gh.lazySingleton<_i44.CatalogTransfer>(
+      () => externalModule.catalogTransfer(gh<_i1018.CatalogRepository>()),
+    );
     gh.lazySingleton<_i1043.ProgressLocalDatasource>(
       () => _i1043.LocalProgressDatasource(),
     );
+    gh.lazySingleton<_i673.CatalogCodec>(() => const _i479.CatalogCodecImpl());
     gh.lazySingleton<_i58.UserTopicsDataSource>(
       () => _i58.LocalUserTopicsDataSource(),
     );
@@ -90,6 +107,9 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i1069.ConnectionTester>(
       () => const _i1037.ConnectionTesterImpl(),
+    );
+    gh.lazySingleton<_i185.BackupCodec>(
+      () => _i1061.BackupCodecImpl(catalogCodec: gh<_i673.CatalogCodec>()),
     );
     gh.lazySingleton<_i45.PreferencesRepository>(
       () => _i121.PreferencesRepositoryImpl(
@@ -117,7 +137,8 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i979.BackupRepository>(
       () => externalModule.backupRepository(
         gh<_i185.BackupCodec>(),
-        gh<_i1018.CatalogRepository>(),
+        gh<_i44.CatalogTransfer>(),
+        gh<_i673.CatalogCodec>(),
         gh<_i135.ProgressRepository>(),
         gh<_i304.AiSettingsRepository>(),
         gh<_i45.PreferencesRepository>(),

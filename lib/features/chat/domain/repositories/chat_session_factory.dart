@@ -1,5 +1,5 @@
 import '../../../ai_settings/domain/entities/llm_settings.dart';
-import '../../../catalog/domain/repositories/catalog_repository.dart';
+import '../../../catalog/domain/repositories/catalog_reader.dart';
 import '../../../training/domain/repositories/progress_repository.dart';
 import '../entities/chat_message.dart';
 import 'chat_session.dart';
@@ -23,7 +23,7 @@ class ChatSessionRequest {
   final LlmSettings settings;
   final String systemPrompt;
   final List<ChatMessage> initialMessages;
-  final CatalogRepository? catalog;
+  final CatalogReader? catalog;
   final ProgressRepository? progress;
   final String exaKey;
   final String braveKey;

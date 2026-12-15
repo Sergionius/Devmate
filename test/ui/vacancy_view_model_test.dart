@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:devmate/core/errors/app_failure.dart';
+import 'package:devmate/core/result/result.dart';
 import 'package:devmate/features/ai_settings/data/repositories/llm_settings_repository.dart';
 import 'package:devmate/features/ai_settings/domain/entities/llm_settings.dart';
 import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
@@ -55,11 +57,11 @@ class _GateSession extends ChangeNotifier implements TestLegacySession {
 
 class _FailingCatalog extends CatalogRepositoryImpl {
   @override
-  Future<InterviewTopic> addUserTopic(
+  Future<Result<InterviewTopic>> createTopic(
     String title,
     String description,
     List<(String prompt, String answer)> questions,
-  ) async => throw StateError('save failed');
+  ) async => const Failure(StorageFailure.write());
 }
 
 void main() {
@@ -87,6 +89,7 @@ void main() {
     final model = VacancyCubit(
       settings: settings,
       catalog: catalog,
+      catalogEditor: catalog,
       sessionFactory: TestSessionFactory(
         (_, _) => _ReplySession(
           '{"title":"Job prep","description":"Role",'
@@ -119,6 +122,7 @@ void main() {
       final model = VacancyCubit(
         settings: settings,
         catalog: catalog,
+        catalogEditor: catalog,
         sessionFactory: TestSessionFactory((_, _) => session),
         generateQuestions: const GenerateVacancyQuestions(
           ChatReplyParserImpl(),
@@ -143,6 +147,7 @@ void main() {
     final model = VacancyCubit(
       settings: empty,
       catalog: catalog,
+      catalogEditor: catalog,
       sessionFactory: TestSessionFactory((_, _) => _ReplySession('unused')),
       generateQuestions: const GenerateVacancyQuestions(ChatReplyParserImpl()),
     );
@@ -153,9 +158,11 @@ void main() {
   });
 
   test('save failure preserves the editable preview', () async {
+    final failingCatalog = _FailingCatalog();
     final model = VacancyCubit(
       settings: settings,
-      catalog: _FailingCatalog(),
+      catalog: failingCatalog,
+      catalogEditor: failingCatalog,
       sessionFactory: TestSessionFactory(
         (_, _) => _ReplySession(
           '{"title":"Job","questions":[{"prompt":"Q?","answer":"A"}]}',
@@ -178,6 +185,7 @@ void main() {
       final model = VacancyCubit(
         settings: settings,
         catalog: catalog,
+        catalogEditor: catalog,
         sessionFactory: TestSessionFactory((_, _) => _ReplySession(reply)),
         generateQuestions: const GenerateVacancyQuestions(
           ChatReplyParserImpl(),

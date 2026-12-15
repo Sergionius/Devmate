@@ -1,7 +1,8 @@
 import 'package:bloc/bloc.dart';
 
 import '../../../ai_settings/domain/repositories/ai_settings_repository.dart';
-import '../../../catalog/domain/repositories/catalog_repository.dart';
+import '../../../catalog/domain/repositories/catalog_editor.dart';
+import '../../../catalog/domain/repositories/catalog_reader.dart';
 import '../../../chat/domain/entities/topic_draft.dart';
 import '../../../chat/domain/repositories/chat_session.dart';
 import '../../../chat/domain/repositories/chat_session_factory.dart';
@@ -12,12 +13,14 @@ class VacancyCubit extends Cubit<VacancyState> {
   VacancyCubit({
     required this.settings,
     required this.catalog,
+    required this.catalogEditor,
     required this._sessionFactory,
     required this._generateQuestions,
   }) : super(const VacancyState());
 
   final AiSettingsRepository settings;
-  final CatalogRepository catalog;
+  final CatalogReader catalog;
+  final CatalogEditor catalogEditor;
   final ChatSessionFactory _sessionFactory;
   final GenerateVacancyQuestions _generateQuestions;
   int _generation = 0;
@@ -131,14 +134,23 @@ class VacancyCubit extends Cubit<VacancyState> {
     final questions = state.questions;
     emit(state.copyWith(phase: VacancyPhase.saving, error: null));
     try {
-      if (topicId != null) {
-        await catalog.addQuestionsToTopic(topicId, questions);
-      } else {
-        await catalog.addUserTopic(
-          title!.trim(),
-          description.trim(),
-          questions,
-        );
+      final saved = topicId != null
+          ? (await catalogEditor.appendQuestions(topicId, questions)).isSuccess
+          : (await catalogEditor.createTopic(
+              title!.trim(),
+              description.trim(),
+              questions,
+            )).isSuccess;
+      if (!saved) {
+        if (!_disposed) {
+          emit(
+            state.copyWith(
+              phase: VacancyPhase.preview,
+              error: VacancyFailure.save,
+            ),
+          );
+        }
+        return false;
       }
       if (!_disposed) emit(const VacancyState());
       return true;

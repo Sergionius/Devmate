@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:openai_dart/openai_dart.dart' as oai;
 
-import '../../../catalog/domain/repositories/catalog_repository.dart';
+import '../../../catalog/domain/repositories/catalog_reader.dart';
 import '../../../training/domain/repositories/progress_repository.dart';
 import 'topic_draft_parser.dart';
 
@@ -24,7 +24,7 @@ class ChatTools {
   }) : _client = client ?? http.Client(),
        _ownsClient = client == null;
 
-  final CatalogRepository? catalog;
+  final CatalogReader? catalog;
   final String exaKey;
   final String braveKey;
   final String tavilyKey;

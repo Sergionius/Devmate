@@ -3,7 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/l10n.dart';
-import '../../../catalog/domain/repositories/catalog_repository.dart';
+import '../../../catalog/domain/repositories/catalog_reader.dart';
 import '../cubit/search_cubit.dart';
 import '../cubit/search_state.dart';
 
@@ -15,7 +15,7 @@ import '../cubit/search_state.dart';
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key, required this.catalog});
 
-  final CatalogRepository catalog;
+  final CatalogReader catalog;
 
   @override
   State<SearchScreen> createState() => _SearchScreenState();

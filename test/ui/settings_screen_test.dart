@@ -15,6 +15,7 @@ import 'package:devmate/features/backup/data/datasources/transfer_defaults.dart'
 import 'package:devmate/features/backup/data/repositories/backup_codec_impl.dart';
 import 'package:devmate/features/backup/domain/usecases/backup_coordinator.dart';
 import 'package:devmate/features/backup/presentation/screens/data_settings_screen.dart';
+import 'package:devmate/features/catalog/data/repositories/catalog_codec_impl.dart';
 import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
 import 'package:devmate/features/catalog/domain/entities/interview_topic.dart';
 import 'package:devmate/features/catalog/domain/repositories/catalog_repository.dart';
@@ -64,7 +65,8 @@ DataSettingsScreen testDataSettingsScreen({
   Future<void> Function(String, String) shareJsonFile = defaultShareJsonFile,
 }) => DataSettingsScreen(
   repository: BackupCoordinator(
-    codec: const BackupCodecImpl(),
+    codec: const BackupCodecImpl(catalogCodec: CatalogCodecImpl()),
+    catalogCodec: const CatalogCodecImpl(),
     aiSettings: settingsRepository,
     catalog: catalog,
     progress: training.repository,

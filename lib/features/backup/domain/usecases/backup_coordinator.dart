@@ -1,5 +1,8 @@
+import '../../../../core/result/result.dart';
 import '../../../ai_settings/domain/repositories/ai_settings_repository.dart';
-import '../../../catalog/domain/repositories/catalog_repository.dart';
+import '../../../catalog/domain/entities/catalog_import.dart';
+import '../../../catalog/domain/repositories/catalog_codec.dart';
+import '../../../catalog/domain/repositories/catalog_transfer.dart';
 import '../../../chat_history/domain/repositories/chat_history_access.dart';
 import '../../../settings/domain/repositories/preferences_repository.dart';
 import '../../../training/domain/repositories/progress_repository.dart';
@@ -12,6 +15,7 @@ class BackupCoordinator implements BackupRepository {
   const BackupCoordinator({
     required this.codec,
     required this.catalog,
+    required this.catalogCodec,
     required this.progress,
     required this.aiSettings,
     this.preferences,
@@ -19,23 +23,29 @@ class BackupCoordinator implements BackupRepository {
   });
 
   final BackupCodec codec;
-  final CatalogRepository catalog;
+  final CatalogTransfer catalog;
+  final CatalogCodec catalogCodec;
   final ProgressRepository progress;
   final AiSettingsRepository aiSettings;
   final PreferencesRepository? preferences;
   final ChatHistoryAccess? chatHistory;
 
   @override
-  String exportQuestions() => catalog.exportJson();
+  String exportQuestions() =>
+      catalogCodec.encodeSnapshot(catalog.exportSnapshot());
 
   @override
   Future<void> importQuestions(String source, {required bool replace}) async {
     if (replace) {
       await progress.load();
-      await catalog.importJson(source);
+      await _requireCatalogSuccess(
+        catalog.replaceWithImport(catalogCodec.decodeImport(source)),
+      );
       await progress.resetProgress();
     } else {
-      await catalog.addJson(source);
+      await _requireCatalogSuccess(
+        catalog.mergeImport(catalogCodec.decodeImport(source)),
+      );
     }
   }
 
@@ -53,8 +63,7 @@ class BackupCoordinator implements BackupRepository {
     }
     return codec.encode(
       BackupDocument(
-        catalogPayload: catalog.exportJson(),
-        topicCount: 0,
+        catalog: catalog.exportSnapshot(),
         scores: progress.progress.scores,
         exportedAt: now.toUtc().toIso8601String(),
         preferences: preferencesResult?.valueOrNull,
@@ -70,7 +79,6 @@ class BackupCoordinator implements BackupRepository {
   @override
   BackupDocument parseBackup(String source) {
     final backup = codec.decode(source);
-    catalog.validateRestoreJson(backup.catalogPayload);
     return backup;
   }
 
@@ -82,14 +90,18 @@ class BackupCoordinator implements BackupRepository {
     try {
       await progress.load();
       if (merge) {
-        if (backup.topicCount > 0) await catalog.addJson(backup.catalogPayload);
+        if (backup.topicCount > 0) {
+          await _requireCatalogSuccess(
+            catalog.mergeImport(CatalogImport.fromSnapshot(backup.catalog)),
+          );
+        }
         await progress.restoreProgress(backup.scores, merge: true);
         if (backup.chats != null) {
           await chatHistory?.import(backup.chats!, merge: true);
         }
         return;
       }
-      await catalog.restoreJson(backup.catalogPayload);
+      await _requireCatalogSuccess(catalog.restoreSnapshot(backup.catalog));
       await progress.restoreProgress(backup.scores);
       final preferencesResult = await preferences?.restoreBackup(
         backup.preferences,
@@ -116,6 +128,11 @@ class BackupCoordinator implements BackupRepository {
     }
   }
 
+  Future<void> _requireCatalogSuccess(Future<Result<void>> operation) async {
+    final result = await operation;
+    if (result case Failure<void>(:final failure)) throw failure;
+  }
+
   @override
   Future<void> resetProgress() async {
     await progress.load();
@@ -125,7 +142,7 @@ class BackupCoordinator implements BackupRepository {
   @override
   Future<void> resetAll() async {
     await progress.load();
-    await catalog.reset();
+    await _requireCatalogSuccess(catalog.resetCatalog());
     await progress.resetProgress();
     await aiSettings.clear();
   }

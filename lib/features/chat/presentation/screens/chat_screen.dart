@@ -20,7 +20,8 @@ import '../../../../core/widgets/platform_ui.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../ai_settings/domain/entities/llm_error_kind.dart';
 import '../../../ai_settings/domain/repositories/ai_settings_repository.dart';
-import '../../../catalog/domain/repositories/catalog_repository.dart';
+import '../../../catalog/domain/repositories/catalog_editor.dart';
+import '../../../catalog/domain/repositories/catalog_reader.dart';
 import '../../../chat_history/domain/repositories/chat_history_access.dart';
 import '../../../training/domain/repositories/progress_repository.dart';
 import '../../domain/entities/chat_message.dart';
@@ -42,6 +43,7 @@ class ChatScreen extends StatefulWidget {
     required this.intro,
     this.suggestions = const [],
     this.catalog,
+    this.catalogEditor,
     this.appendToTopic,
     this.editQuestionId,
     this.initialQuestion,
@@ -56,7 +58,8 @@ class ChatScreen extends StatefulWidget {
   final String systemPrompt;
   final AiSettingsRepository settingsRepository;
 
-  final CatalogRepository? catalog;
+  final CatalogReader? catalog;
+  final CatalogEditor? catalogEditor;
 
   final String? appendToTopic;
 
@@ -106,6 +109,11 @@ class _ChatScreenState extends State<ChatScreen> {
       replyParser: widget.replyParser,
       systemPrompt: widget.systemPrompt,
       catalog: widget.catalog,
+      catalogEditor:
+          widget.catalogEditor ??
+          (widget.catalog is CatalogEditor
+              ? widget.catalog as CatalogEditor
+              : null),
       appendToTopic: widget.appendToTopic,
       editQuestionId: widget.editQuestionId,
       completeQuestion: widget.completeQuestion,

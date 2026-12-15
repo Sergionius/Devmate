@@ -1,5 +1,6 @@
 import 'package:devmate/features/backup/domain/entities/backup_document.dart';
 import 'package:devmate/features/catalog/domain/entities/catalog_overrides.dart';
+import 'package:devmate/features/catalog/domain/entities/catalog_snapshot.dart';
 import 'package:devmate/features/catalog/domain/entities/interview_question.dart';
 import 'package:devmate/features/catalog/domain/entities/interview_topic.dart';
 import 'package:devmate/features/chat/domain/entities/topic_draft.dart';
@@ -72,8 +73,7 @@ void main() {
       aiDisabled: true,
     );
     final backup = BackupDocument(
-      catalogPayload: '{}',
-      topicCount: 0,
+      catalog: CatalogSnapshot([]),
       scores: const {},
       preferences: preferences,
     );

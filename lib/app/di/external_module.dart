@@ -7,7 +7,11 @@ import '../../features/ai_settings/domain/repositories/ai_settings_repository.da
 import '../../features/backup/domain/repositories/backup_codec.dart';
 import '../../features/backup/domain/repositories/backup_repository.dart';
 import '../../features/backup/domain/usecases/backup_coordinator.dart';
+import '../../features/catalog/domain/repositories/catalog_codec.dart';
+import '../../features/catalog/domain/repositories/catalog_editor.dart';
+import '../../features/catalog/domain/repositories/catalog_reader.dart';
 import '../../features/catalog/domain/repositories/catalog_repository.dart';
+import '../../features/catalog/domain/repositories/catalog_transfer.dart';
 import '../../features/chat_history/data/repositories/chat_history_repository.dart';
 import '../../features/chat_history/domain/repositories/chat_history_access.dart';
 import '../../features/settings/domain/repositories/preferences_repository.dart';
@@ -19,6 +23,15 @@ void disposeAppEnvironment(AppEnvironment environment) => environment.dispose();
 /// from application-owned implementation annotations.
 @module
 abstract class ExternalModule {
+  @lazySingleton
+  CatalogReader catalogReader(CatalogRepository repository) => repository;
+
+  @lazySingleton
+  CatalogEditor catalogEditor(CatalogRepository repository) => repository;
+
+  @lazySingleton
+  CatalogTransfer catalogTransfer(CatalogRepository repository) => repository;
+
   /// One host adapter for the lifetime of the app. It owns host listeners and
   /// is disposed only when the application container is reset.
   @Environment(Environment.prod)
@@ -43,7 +56,8 @@ abstract class ExternalModule {
   @lazySingleton
   BackupRepository backupRepository(
     BackupCodec codec,
-    CatalogRepository catalog,
+    CatalogTransfer catalog,
+    CatalogCodec catalogCodec,
     ProgressRepository progress,
     AiSettingsRepository aiSettings,
     PreferencesRepository preferences,
@@ -51,6 +65,7 @@ abstract class ExternalModule {
   ) => BackupCoordinator(
     codec: codec,
     catalog: catalog,
+    catalogCodec: catalogCodec,
     progress: progress,
     aiSettings: aiSettings,
     preferences: preferences,

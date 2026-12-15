@@ -36,8 +36,8 @@ class DevmateBackup {
   static const formatId = 'devmate-backup';
   static const supportedVersion = 1;
 
-  /// Raw `{"version": 1, "topics": [...]}` catalog payload, ready to feed
-  /// into `CatalogRepository.restoreJson` / `CatalogRepository.addJson`.
+  /// Raw `{"version": 1, "topics": [...]}` catalog document. The catalog
+  /// codec validates its internal schema during backup decoding.
   final Map<String, dynamic> catalog;
 
   /// Training progress: question ID → self-assessment score (5 or 10).

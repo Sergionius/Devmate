@@ -1,12 +1,18 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:uuid/uuid.dart';
 
+import '../../../../core/errors/app_failure.dart';
+import '../../../../core/result/result.dart';
+import '../../domain/entities/catalog_import.dart';
 import '../../domain/entities/catalog_overrides.dart';
+import '../../domain/entities/catalog_snapshot.dart';
 import '../../domain/entities/interview_question.dart';
 import '../../domain/entities/interview_topic.dart';
+import '../../domain/repositories/catalog_editor.dart';
+import '../../domain/repositories/catalog_reader.dart';
 import '../../domain/repositories/catalog_repository.dart';
+import '../../domain/repositories/catalog_transfer.dart';
 import '../../domain/usecases/compose_catalog.dart';
 import '../datasources/question_catalog.dart';
 import '../datasources/user_topics_local_datasource.dart';
@@ -23,7 +29,12 @@ import '../models/user_topic_models.dart';
 /// a failed write leaves the visible catalog untouched. After every
 /// applied change the [updates] stream fires (replacing the old
 /// `ChangeNotifier` notifications) and observers re-read the snapshot.
-class CatalogRepositoryImpl implements CatalogRepository {
+class CatalogRepositoryImpl
+    implements
+        CatalogRepository,
+        CatalogReader,
+        CatalogEditor,
+        CatalogTransfer {
   CatalogRepositoryImpl({
     UserTopicsDataSource? userTopicsRepository,
     List<InterviewTopic>? baseTopics,
@@ -65,6 +76,18 @@ class CatalogRepositoryImpl implements CatalogRepository {
   /// failures never reach this point.
   void _notify() => _updates.add(null);
 
+  Future<Result<T>> _capture<T>(Future<T> Function() operation) async {
+    try {
+      return Result<T>.success(await operation());
+    } on ArgumentError catch (_) {
+      return Failure<T>(const ValidationFailure.malformed());
+    } on FormatException catch (_) {
+      return Failure<T>(const ValidationFailure.malformed());
+    } on Exception catch (_) {
+      return Failure<T>(const StorageFailure.write());
+    }
+  }
+
   /// Waits for queued mutations and closes the observable stream when the
   /// application container releases this repository.
   Future<void> dispose() => _disposeFuture ??= _dispose();
@@ -84,6 +107,9 @@ class CatalogRepositoryImpl implements CatalogRepository {
       overrides: _overrides,
     ),
   );
+
+  @override
+  CatalogSnapshot get snapshot => CatalogSnapshot(topics);
 
   @override
   InterviewTopic? topicById(String id) {
@@ -110,6 +136,37 @@ class CatalogRepositoryImpl implements CatalogRepository {
       for (final question in topic.questions) question.id,
     ],
   };
+
+  @override
+  Future<Result<InterviewTopic>> createTopic(
+    String title,
+    String description,
+    List<(String prompt, String answer)> questions,
+  ) => _capture(() => addUserTopic(title, description, questions));
+
+  @override
+  Future<Result<void>> appendQuestions(
+    String topicId,
+    List<(String prompt, String answer)> questions,
+  ) => _capture(() => addQuestionsToTopic(topicId, questions));
+
+  @override
+  Future<Result<void>> editQuestion(
+    String questionId,
+    String prompt,
+    String answer,
+  ) => _capture(() => updateQuestion(questionId, prompt, answer));
+
+  @override
+  Future<Result<void>> removeQuestion(String questionId) =>
+      _capture(() => deleteQuestion(questionId));
+
+  @override
+  Future<Result<void>> editTopic(
+    String topicId,
+    String title,
+    String description,
+  ) => _capture(() => updateTopicMeta(topicId, title, description));
 
   @override
   Future<InterviewTopic> addUserTopic(
@@ -340,71 +397,67 @@ class CatalogRepositoryImpl implements CatalogRepository {
   }
 
   @override
-  String exportJson() => const JsonEncoder.withIndent('  ').convert({
-    'version': 1,
-    'topics': [for (final topic in topics) userTopicToDto(topic).toJson()],
-  });
+  CatalogSnapshot exportSnapshot() => CatalogSnapshot(topics);
 
   @override
-  Future<void> importJson(String source) => _enqueueMutation(() async {
-    final parsedTopics = parseImportTopics(source);
-    final imported = [
-      for (final parsed in parsedTopics)
-        InterviewTopic(_uuid.v4(), parsed.title, parsed.description, [
-          for (final (prompt, answer) in parsed.questions)
-            InterviewQuestion(_uuid.v4(), prompt, answer),
-        ]),
-    ];
-    final repository = _userTopics;
-    final overrides = CatalogOverrides(
-      deletedQuestionIds: {
-        for (final topic in _baseTopics)
-          for (final question in topic.questions) question.id,
-      },
-    );
-    if (repository != null) {
-      await repository.save([
-        for (final topic in imported) userTopicToDto(topic).toJson(),
-      ]);
-      await repository.saveExtra({});
-      await repository.saveOverrides(catalogOverridesToJson(overrides));
-    }
-    _userList = imported;
-    _extraQuestions.clear();
-    _overrides = overrides;
-    _notify();
-  });
+  Future<Result<void>> replaceWithImport(CatalogImport catalog) => _capture(
+    () => _enqueueMutation(() async {
+      final imported = [
+        for (final parsed in catalog.topics)
+          InterviewTopic(_uuid.v4(), parsed.title, parsed.description, [
+            for (final (prompt, answer) in parsed.questions)
+              InterviewQuestion(_uuid.v4(), prompt, answer),
+          ]),
+      ];
+      final overrides = CatalogOverrides(
+        deletedQuestionIds: {
+          for (final topic in _baseTopics)
+            for (final question in topic.questions) question.id,
+        },
+      );
+      final repository = _userTopics;
+      if (repository != null) {
+        await repository.save([
+          for (final topic in imported) userTopicToDto(topic).toJson(),
+        ]);
+        await repository.saveExtra({});
+        await repository.saveOverrides(catalogOverridesToJson(overrides));
+      }
+      _userList = imported;
+      _extraQuestions.clear();
+      _overrides = overrides;
+      _notify();
+    }),
+  );
 
   @override
-  void validateRestoreJson(String source) => parseRestoreTopics(source);
+  Future<Result<void>> restoreSnapshot(CatalogSnapshot snapshot) => _capture(
+    () => _enqueueMutation(() async {
+      final restored = List<InterviewTopic>.of(snapshot.topics);
+      final overrides = CatalogOverrides(
+        deletedQuestionIds: {
+          for (final topic in _baseTopics)
+            for (final question in topic.questions) question.id,
+        },
+      );
+      final repository = _userTopics;
+      if (repository != null) {
+        await repository.save([
+          for (final topic in restored) userTopicToDto(topic).toJson(),
+        ]);
+        await repository.saveExtra({});
+        await repository.saveOverrides(catalogOverridesToJson(overrides));
+      }
+      _userList = restored;
+      _extraQuestions.clear();
+      _overrides = overrides;
+      _notify();
+    }),
+  );
 
   @override
-  Future<void> restoreJson(String source) => _enqueueMutation(() async {
-    final restored = parseRestoreTopics(source);
-    final repository = _userTopics;
-    final overrides = CatalogOverrides(
-      deletedQuestionIds: {
-        for (final topic in _baseTopics)
-          for (final question in topic.questions) question.id,
-      },
-    );
-    if (repository != null) {
-      await repository.save([
-        for (final topic in restored) userTopicToDto(topic).toJson(),
-      ]);
-      await repository.saveExtra({});
-      await repository.saveOverrides(catalogOverridesToJson(overrides));
-    }
-    _userList = restored;
-    _extraQuestions.clear();
-    _overrides = overrides;
-    _notify();
-  });
-
-  @override
-  Future<void> addJson(String source) async {
-    final parsedTopics = parseImportTopics(source);
-    for (final parsed in parsedTopics) {
+  Future<Result<void>> mergeImport(CatalogImport catalog) => _capture(() async {
+    for (final parsed in catalog.topics) {
       final existing = _visibleTopicByTitle(parsed.title);
       if (existing == null) {
         await addUserTopic(parsed.title, parsed.description, parsed.questions);
@@ -412,7 +465,7 @@ class CatalogRepositoryImpl implements CatalogRepository {
         await addQuestionsToTopic(existing.id, parsed.questions);
       }
     }
-  }
+  });
 
   @override
   Future<void> reset() => _enqueueMutation(() async {
@@ -429,9 +482,17 @@ class CatalogRepositoryImpl implements CatalogRepository {
   });
 
   @override
-  Future<void> load() => _enqueueMutation(() async {
+  Future<Result<void>> resetCatalog() => _capture(reset);
+
+  @override
+  Future<void> load() async {
+    await loadSnapshot();
+  }
+
+  @override
+  Future<Result<void>> loadSnapshot() => _enqueueMutation(() async {
     final repository = _userTopics;
-    if (repository == null) return;
+    if (repository == null) return Result.voidSuccess();
     try {
       final loadedTopics = [
         for (final raw in await repository.load())
@@ -456,8 +517,10 @@ class CatalogRepositoryImpl implements CatalogRepository {
         ..addAll(loadedExtra);
       _overrides = loadedOverrides;
       _notify();
-    } on Exception {
+      return Result.voidSuccess();
+    } on Exception catch (_) {
       // A read failure must not discard topics already loaded in memory.
+      return const Failure<void>(StorageFailure.read());
     }
   });
 }

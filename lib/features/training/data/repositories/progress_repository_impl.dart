@@ -2,7 +2,7 @@ import 'dart:async';
 
 import '../../../catalog/domain/entities/interview_question.dart';
 import '../../../catalog/domain/entities/interview_topic.dart';
-import '../../../catalog/domain/repositories/catalog_repository.dart';
+import '../../../catalog/domain/repositories/catalog_reader.dart';
 import '../../domain/entities/training_progress.dart';
 import '../../domain/repositories/progress_repository.dart';
 import '../../domain/usecases/record_answer.dart';
@@ -22,7 +22,7 @@ import '../datasources/progress_local_datasource.dart';
 class ProgressRepositoryImpl implements ProgressRepository {
   ProgressRepositoryImpl({
     required ProgressLocalDatasource localDatasource,
-    CatalogRepository? catalogRepository,
+    CatalogReader? catalogRepository,
   }) : _datasource = localDatasource,
        _catalog = catalogRepository;
 
@@ -30,7 +30,7 @@ class ProgressRepositoryImpl implements ProgressRepository {
 
   /// Used to drop progress of questions that no longer exist in the
   /// catalog; `null` keeps every stored score.
-  final CatalogRepository? _catalog;
+  final CatalogReader? _catalog;
 
   TrainingProgress _progress = TrainingProgress.empty;
   Future<void> _pendingWrite = Future<void>.value();

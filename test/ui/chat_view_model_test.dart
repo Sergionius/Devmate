@@ -153,6 +153,7 @@ ChatCubit _newCubit({
 }) => ChatCubit(
   settingsRepository: settingsRepository,
   catalog: catalog,
+  catalogEditor: catalog,
   appendToTopic: appendToTopic,
   editQuestionId: editQuestionId,
   historyRepository: historyRepository,

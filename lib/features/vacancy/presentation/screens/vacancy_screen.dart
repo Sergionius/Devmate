@@ -43,6 +43,7 @@ class _VacancyScreenState extends State<VacancyScreen> {
   late final VacancyCubit _model = VacancyCubit(
     settings: widget.settings,
     catalog: widget.catalog.repository,
+    catalogEditor: widget.catalog.repository,
     sessionFactory: widget.sessionFactory,
     generateQuestions: GenerateVacancyQuestions(widget.replyParser),
   );

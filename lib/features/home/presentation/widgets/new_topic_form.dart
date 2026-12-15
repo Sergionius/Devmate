@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/design_system/design_system.dart';
 import '../../../../core/widgets/platform_ui.dart';
-import '../../../../features/catalog/domain/repositories/catalog_repository.dart';
+import '../../../../features/catalog/domain/repositories/catalog_editor.dart';
 import '../../../../l10n/l10n.dart';
 
 /// Modal form of the home screen's "Add topic" tile: title and
@@ -12,7 +12,7 @@ import '../../../../l10n/l10n.dart';
 class NewTopicForm extends StatefulWidget {
   const NewTopicForm({super.key, required this.catalog});
 
-  final CatalogRepository catalog;
+  final CatalogEditor catalog;
 
   @override
   State<NewTopicForm> createState() => _NewTopicFormState();
@@ -42,12 +42,20 @@ class _NewTopicFormState extends State<NewTopicForm> {
       _error = null;
     });
     try {
-      final topic = await widget.catalog.addUserTopic(
+      final result = await widget.catalog.createTopic(
         _title.text,
         _description.text,
         [],
       );
-      if (mounted) Navigator.pop(context, topic);
+      final topic = result.valueOrNull;
+      if (topic != null) {
+        if (mounted) Navigator.pop(context, topic);
+      } else if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = context.l10n.createSaveError;
+        });
+      }
     } catch (_) {
       if (mounted) {
         setState(() {

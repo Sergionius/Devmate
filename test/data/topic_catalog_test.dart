@@ -2,8 +2,39 @@ import 'dart:async';
 
 import 'package:devmate/features/catalog/data/datasources/question_catalog.dart';
 import 'package:devmate/features/catalog/data/datasources/user_topics_local_datasource.dart';
+import 'package:devmate/features/catalog/data/repositories/catalog_codec_impl.dart';
 import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+const _catalogCodec = CatalogCodecImpl();
+
+String _exportCatalog(CatalogRepositoryImpl catalog) =>
+    _catalogCodec.encodeSnapshot(catalog.exportSnapshot());
+
+Future<void> _importCatalog(
+  CatalogRepositoryImpl catalog,
+  String source,
+) async {
+  final result = await catalog.replaceWithImport(
+    _catalogCodec.decodeImport(source),
+  );
+  expect(result.isSuccess, isTrue);
+}
+
+Future<void> _mergeCatalog(CatalogRepositoryImpl catalog, String source) async {
+  final result = await catalog.mergeImport(_catalogCodec.decodeImport(source));
+  expect(result.isSuccess, isTrue);
+}
+
+Future<void> _restoreCatalog(
+  CatalogRepositoryImpl catalog,
+  String source,
+) async {
+  final result = await catalog.restoreSnapshot(
+    _catalogCodec.decodeSnapshot(source),
+  );
+  expect(result.isSuccess, isTrue);
+}
 
 class MemoryUserTopics implements UserTopicsDataSource {
   List<Map<String, dynamic>> stored = [];
@@ -107,7 +138,7 @@ void main() {
     await reloaded.load();
     expect(reloaded.topicById(added.id)?.questions, isEmpty);
     final imported = CatalogRepositoryImpl();
-    await imported.importJson(reloaded.exportJson());
+    await _importCatalog(imported, _exportCatalog(reloaded));
     expect(imported.topics.last.title, 'Empty');
     expect(imported.topics.last.questions, isEmpty);
   });
@@ -222,22 +253,23 @@ void main() {
     await catalog.addUserTopic('Docker', 'Containers', [
       ('Image?', 'A template.'),
     ]);
-    final json = catalog.exportJson();
-    await catalog.importJson(json);
+    final json = _exportCatalog(catalog);
+    await _importCatalog(catalog, json);
     expect(catalog.topics.length, 11);
     expect(catalog.topics.first.title, 'Frontend');
     expect(
       catalog.topics.first.questions.first.prompt,
       original.questions.first.prompt,
     );
-    final before = catalog.exportJson();
+    final before = _exportCatalog(catalog);
     await expectLater(
-      catalog.importJson(
+      _importCatalog(
+        catalog,
         '{"version":1,"topics":[{"title":"X","description":"D","questions":[{"prompt":"P"}]}]}',
       ),
       throwsFormatException,
     );
-    expect(catalog.exportJson(), before);
+    expect(_exportCatalog(catalog), before);
     await catalog.reset();
     expect(catalog.topics.length, 10);
     expect(
@@ -255,9 +287,9 @@ void main() {
   test('exporting a topic without description imports back fine', () async {
     final catalog = CatalogRepositoryImpl();
     await catalog.addUserTopic('Docker', '', [('Image?', 'A template.')]);
-    final json = catalog.exportJson();
+    final json = _exportCatalog(catalog);
     final restored = CatalogRepositoryImpl();
-    await restored.importJson(json);
+    await _importCatalog(restored, json);
     expect(restored.topics.last.description, isEmpty);
     expect(restored.topics.last.questions.single.prompt, 'Image?');
   });
@@ -528,7 +560,8 @@ void main() {
       final frontendBefore = catalog.topicById('frontend')!;
       final dockerBefore = catalog.topicById(docker.id)!;
 
-      await catalog.addJson(
+      await _mergeCatalog(
+        catalog,
         '{"version":1,"topics":['
         '{"title":"  frontend  ","description":"Ignored","questions":['
         '{"id":"ignored-input-id","prompt":"Appended to built-in","answer":"Yes"}]},'
@@ -604,7 +637,8 @@ void main() {
       final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
       await catalog.load();
 
-      await catalog.addJson(
+      await _mergeCatalog(
+        catalog,
         '{"version":1,"topics":['
         '{"title":"Docker","description":"First","questions":['
         '{"prompt":"Q1","answer":"A1"}]},'
@@ -638,26 +672,31 @@ void main() {
       await catalog.addQuestionsToTopic('frontend', [
         ('Extra', 'Extra answer'),
       ]);
-      final beforeExport = catalog.exportJson();
+      final beforeExport = _exportCatalog(catalog);
       final beforeStored = List.of(repo.stored);
       final beforeExtra = Map.of(repo.extraStored);
       final beforeOverrides = Map.of(repo.overridesStored);
 
       await expectLater(
-        catalog.addJson(
+        _mergeCatalog(
+          catalog,
           '{"version":1,"topics":[{"title":"X","description":"D","questions":[{"prompt":"P"}]}]}',
         ),
         throwsFormatException,
       );
-      await expectLater(catalog.addJson('not json'), throwsFormatException);
       await expectLater(
-        catalog.addJson(
+        _mergeCatalog(catalog, 'not json'),
+        throwsFormatException,
+      );
+      await expectLater(
+        _mergeCatalog(
+          catalog,
           '{"version":2,"topics":[{"title":"X","description":"D","questions":[{"prompt":"P","answer":"A"}]}]}',
         ),
         throwsFormatException,
       );
 
-      expect(catalog.exportJson(), beforeExport);
+      expect(_exportCatalog(catalog), beforeExport);
       expect(repo.stored, beforeStored);
       expect(repo.extraStored, beforeExtra);
       expect(repo.overridesStored, beforeOverrides);
@@ -677,7 +716,7 @@ void main() {
       final repo = MemoryUserTopics();
       final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
       await catalog.load();
-      await catalog.restoreJson(payload);
+      await _restoreCatalog(catalog, payload);
       final topic = catalog.topicById('topic-1');
       expect(topic, isNotNull);
       expect(topic!.title, 'Docker');
@@ -691,7 +730,7 @@ void main() {
       final repo = MemoryUserTopics();
       final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
       await catalog.load();
-      await catalog.restoreJson(payload);
+      await _restoreCatalog(catalog, payload);
       final reloaded = CatalogRepositoryImpl(userTopicsRepository: repo);
       await reloaded.load();
       expect(reloaded.topicById('topic-1')!.questions.single.id, 'q-image');
@@ -702,7 +741,7 @@ void main() {
       final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
       await catalog.load();
       await catalog.addUserTopic('Docker', '', [('Image?', 'A template.')]);
-      await catalog.restoreJson('{"version":1,"topics":[]}');
+      await _restoreCatalog(catalog, '{"version":1,"topics":[]}');
       expect(catalog.topics.where((topic) => topic.title == 'Docker'), isEmpty);
       expect(repo.stored, isEmpty);
     });
@@ -711,8 +750,8 @@ void main() {
       final repo = MemoryUserTopics();
       final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
       await catalog.load();
-      await catalog.restoreJson(payload);
-      final before = catalog.exportJson();
+      await _restoreCatalog(catalog, payload);
+      final before = _exportCatalog(catalog);
       final beforeStored = List.of(repo.stored);
 
       const duplicateTopic =
@@ -739,9 +778,12 @@ void main() {
         emptyId,
         missingQuestionId,
       ]) {
-        await expectLater(catalog.restoreJson(source), throwsFormatException);
+        await expectLater(
+          _restoreCatalog(catalog, source),
+          throwsFormatException,
+        );
       }
-      expect(catalog.exportJson(), before);
+      expect(_exportCatalog(catalog), before);
       expect(repo.stored, beforeStored);
     });
   });
