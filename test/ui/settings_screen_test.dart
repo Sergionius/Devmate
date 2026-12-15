@@ -10,12 +10,19 @@ import 'package:devmate/data/data_transfer.dart';
 import 'package:devmate/data/llm_chat_provider.dart';
 import 'package:devmate/data/llm_settings.dart';
 import 'package:devmate/features/ai_settings/data/repositories/connection_tester_impl.dart';
+import 'package:devmate/features/ai_settings/domain/repositories/ai_settings_repository.dart';
+import 'package:devmate/features/backup/data/datasources/transfer_defaults.dart';
+import 'package:devmate/features/backup/data/repositories/backup_codec_impl.dart';
+import 'package:devmate/features/backup/domain/usecases/backup_coordinator.dart';
 import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
 import 'package:devmate/features/catalog/domain/entities/interview_topic.dart';
+import 'package:devmate/features/catalog/domain/repositories/catalog_repository.dart';
 import 'package:devmate/features/catalog/presentation/cubit/catalog_cubit.dart';
+import 'package:devmate/features/chat_history/data/repositories/chat_history_access_impl.dart';
 import 'package:devmate/features/settings/data/datasources/preferences_local_datasource.dart';
 import 'package:devmate/features/settings/data/repositories/preferences_repository_impl.dart';
 import 'package:devmate/features/settings/domain/entities/app_preferences.dart';
+import 'package:devmate/features/settings/domain/repositories/preferences_repository.dart';
 import 'package:devmate/features/settings/presentation/cubit/settings_cubit.dart';
 import 'package:devmate/features/settings/presentation/cubit/settings_state.dart';
 import 'package:devmate/features/settings/presentation/preferences_locale.dart';
@@ -44,6 +51,31 @@ MaterialApp _routerApp(GoRouter router) => MaterialApp.router(
   locale: const Locale('en'),
   localizationsDelegates: AppLocalizations.localizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
+);
+
+DataSettingsScreen testDataSettingsScreen({
+  required AiSettingsRepository settingsRepository,
+  required CatalogRepository catalog,
+  required TrainingCubit training,
+  PreferencesRepository? appPreferences,
+  ChatHistoryRepository? chatHistory,
+  Future<void> Function()? onPreferencesRestored,
+  Future<String?> Function() pickJsonFile = defaultPickJsonFile,
+  Future<void> Function(String, String) shareJsonFile = defaultShareJsonFile,
+}) => DataSettingsScreen(
+  repository: BackupCoordinator(
+    codec: const BackupCodecImpl(),
+    aiSettings: settingsRepository,
+    catalog: catalog,
+    progress: training.repository,
+    preferences: appPreferences,
+    chatHistory: chatHistory == null
+        ? null
+        : ChatHistoryAccessImpl(chatHistory),
+  ),
+  pickJsonFile: pickJsonFile,
+  shareJsonFile: shareJsonFile,
+  onPreferencesRestored: onPreferencesRestored,
 );
 
 PreferencesRepositoryImpl newPreferences() =>
@@ -117,7 +149,7 @@ void main() {
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: DataSettingsScreen(
+        home: testDataSettingsScreen(
           settingsRepository: settings,
           catalog: catalog,
           training: model,
@@ -582,7 +614,7 @@ void main() {
             locale: const Locale('en'),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
-            home: DataSettingsScreen(
+            home: testDataSettingsScreen(
               settingsRepository: LlmSettingsRepository(
                 storage: MemorySecureStorage(),
               ),
@@ -643,7 +675,7 @@ void main() {
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: DataSettingsScreen(
+        home: testDataSettingsScreen(
           settingsRepository: settings,
           catalog: catalog,
           training: model,
@@ -712,7 +744,7 @@ void main() {
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: DataSettingsScreen(
+        home: testDataSettingsScreen(
           settingsRepository: settings,
           catalog: catalog,
           training: model,
@@ -771,7 +803,7 @@ void main() {
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: DataSettingsScreen(
+        home: testDataSettingsScreen(
           settingsRepository: settings,
           catalog: catalog,
           training: model,
@@ -820,7 +852,7 @@ void main() {
           locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: DataSettingsScreen(
+          home: testDataSettingsScreen(
             settingsRepository: LlmSettingsRepository(
               storage: MemorySecureStorage(),
             ),
@@ -888,7 +920,7 @@ void main() {
           locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: DataSettingsScreen(
+          home: testDataSettingsScreen(
             settingsRepository: settings,
             catalog: catalog,
             training: model,
@@ -950,7 +982,7 @@ void main() {
           locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: DataSettingsScreen(
+          home: testDataSettingsScreen(
             settingsRepository: settings,
             catalog: catalog,
             training: model,
@@ -1056,18 +1088,20 @@ void main() {
       Future<String?> Function()? pickJsonFile,
       void Function(String fileName, String content)? onShare,
       ChatHistoryRepository? chatHistory,
+      Future<void> Function()? onPreferencesRestored,
     }) async {
       await tester.pumpWidget(
         MaterialApp(
           locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: DataSettingsScreen(
+          home: testDataSettingsScreen(
             settingsRepository: settings,
             catalog: catalog,
             training: model,
             appPreferences: appPreferences,
             chatHistory: chatHistory,
+            onPreferencesRestored: onPreferencesRestored,
             pickJsonFile: pickJsonFile ?? () async => null,
             shareJsonFile: (fileName, content) async =>
                 onShare?.call(fileName, content),
@@ -1214,6 +1248,66 @@ void main() {
       expect(
         DevmateBackup.parse(shared.single).chats!.single.messages.single.text,
         'Private note',
+      );
+    });
+
+    testWidgets('restored preferences refresh the app state', (tester) async {
+      final settingsCubit = SettingsCubit(appPreferences);
+      addTearDown(settingsCubit.close);
+      await settingsCubit.load();
+      final backup = DevmateBackup(
+        catalog: {'version': 1, 'topics': []},
+        scores: const {},
+        preferences: {'theme': 'light', 'aiDisabled': true},
+      );
+      await pumpScreen(
+        tester,
+        pickJsonFile: () async => backup.encode(),
+        onPreferencesRestored: settingsCubit.load,
+      );
+      await scrollTo(tester, 'Import backup');
+      await tester.tap(find.text('Import backup'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Replace everything'));
+      await pumpUntil(tester, () => settingsCubit.state.aiDisabled);
+      expect(settingsCubit.state.theme, AppThemePreference.light);
+      expect(settingsCubit.state.aiDisabled, isTrue);
+    });
+
+    testWidgets('backup restore warns when a later write fails', (
+      tester,
+    ) async {
+      final backup = DevmateBackup(
+        catalog: {
+          'version': 1,
+          'topics': [
+            {
+              'id': 'partial',
+              'title': 'Partial',
+              'description': '',
+              'questions': [],
+            },
+          ],
+        },
+        scores: const {},
+      );
+      progress.failSave = true;
+      await pumpScreen(tester, pickJsonFile: () async => backup.encode());
+      await scrollTo(tester, 'Import backup');
+      await tester.tap(find.text('Import backup'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Replace everything'));
+      await pumpUntil(
+        tester,
+        () => find
+            .textContaining('Some data may already have changed')
+            .evaluate()
+            .isNotEmpty,
+      );
+      expect(catalog.topicById('partial'), isNotNull);
+      expect(
+        find.textContaining('Some data may already have changed'),
+        findsOneWidget,
       );
     });
 

@@ -486,19 +486,19 @@ The legacy ViewModel remains only as a test-side baseline; remove it and the tem
 - Modify: `lib/app/router.dart`, `lib/app/di/`
 - Adapt: `test/data/data_transfer_test.dart`, `test/data/transfer_defaults_test.dart`, `test/ui/settings_screen_test.dart`
 
-- [ ] Extract Domain use cases for catalog export, question import, backup creation, restoration, merging, and resetting.
-- [ ] Move coordination between catalog, progress, preferences, and chat history from widgets into corresponding use cases.
-- [ ] Preserve the `devmate-backup` version 1 format and compatibility with previously generated files.
-- [ ] Preserve upfront validation of backup structure and catalog content before applying mutations.
-- [ ] Preserve the distinction between replacement and merging, including stable identifiers and best-score precedence.
-- [ ] Preserve the distinction between an omitted chat history field and an explicitly supplied empty list.
-- [ ] Exclude API keys and sensitive diagnostics from exported data.
-- [ ] Preserve platform-specific file reading, native sharing, and Windows Save As behavior.
-- [ ] Treat system dialog cancellation as a normal outcome rather than an error.
-- [ ] Preserve the current scope of full reset, progress reset, and restoration operations without deleting additional data.
-- [ ] Ensure related screens receive updates through shared repositories after successful changes and accurately report partial failures during sequential restoration.
-- [ ] Implement BackupCubit while keeping confirmation dialogs, system navigation, and result presentation in the UI.
-- [ ] Verify restoration of files created before the architectural migration.
+- [x] Extract Domain use cases for catalog export, question import, backup creation, restoration, merging, and resetting.
+- [x] Move coordination between catalog, progress, preferences, and chat history from widgets into corresponding use cases.
+- [x] Preserve the `devmate-backup` version 1 format and compatibility with previously generated files.
+- [x] Preserve upfront validation of backup structure and catalog content before applying mutations.
+- [x] Preserve the distinction between replacement and merging, including stable identifiers and best-score precedence.
+- [x] Preserve the distinction between an omitted chat history field and an explicitly supplied empty list.
+- [x] Exclude API keys and sensitive diagnostics from exported data.
+- [x] Preserve platform-specific file reading, native sharing, and Windows Save As behavior.
+- [x] Treat system dialog cancellation as a normal outcome rather than an error.
+- [x] Preserve the current scope of full reset, progress reset, and restoration operations without deleting additional data.
+- [x] Ensure related screens receive updates through shared repositories after successful changes and accurately report partial failures during sequential restoration.
+- [x] Implement BackupCubit while keeping confirmation dialogs, system navigation, and result presentation in the UI.
+- [x] Verify restoration of files created before the architectural migration.
 
 ### Task 12: Complete the migration and enforce architectural boundaries
 

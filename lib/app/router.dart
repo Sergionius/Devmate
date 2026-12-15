@@ -6,6 +6,10 @@ import '../core/design_system/design_system.dart';
 import '../data/chat_history_repository.dart';
 import '../features/ai_settings/data/repositories/connection_tester_impl.dart';
 import '../features/ai_settings/domain/repositories/ai_settings_repository.dart';
+import '../features/backup/data/datasources/transfer_defaults.dart';
+import '../features/backup/data/repositories/backup_codec_impl.dart';
+import '../features/backup/domain/usecases/backup_coordinator.dart';
+import '../features/backup/presentation/screens/data_settings_screen.dart';
 import '../features/catalog/presentation/cubit/catalog_cubit.dart';
 import '../features/catalog/presentation/screens/edit_topic_screen.dart';
 import '../features/catalog/presentation/screens/topic_screen.dart';
@@ -26,7 +30,6 @@ import '../features/training/presentation/cubit/training_cubit.dart';
 import '../features/vacancy/presentation/screens/vacancy_screen.dart';
 import '../l10n/l10n.dart';
 import '../ui/ai_settings_screen.dart';
-import '../ui/data_settings_screen.dart';
 
 /// Rebuilds [builder] whenever the settings cubit flips AI availability,
 /// replacing the previous global `aiDisabled` ValueNotifier.
@@ -142,11 +145,17 @@ GoRouter createRouter(
           _route(
             path: 'data',
             builder: (context, state) => DataSettingsScreen(
-              settingsRepository: llmSettings,
-              catalog: catalog.repository,
-              training: training,
-              appPreferences: settingsCubit.repository,
-              chatHistory: chatHistory,
+              repository: BackupCoordinator(
+                codec: const BackupCodecImpl(),
+                aiSettings: llmSettings,
+                catalog: catalog.repository,
+                progress: training.repository,
+                preferences: settingsCubit.repository,
+                chatHistory: ChatHistoryAccessImpl(chatHistory!),
+              ),
+              pickJsonFile: defaultPickJsonFile,
+              shareJsonFile: defaultShareJsonFile,
+              onPreferencesRestored: settingsCubit.load,
             ),
           ),
         ],

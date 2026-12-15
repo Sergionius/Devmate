@@ -98,6 +98,7 @@
   "backupImportedMerge": "Topics added. Existing questions keep their best score; progress for newly added topics starts fresh",
   "backupInvalid": "Not a Devmate backup file",
   "backupImportFailed": "Failed to restore the backup",
+  "backupImportPartialFailure": "Backup restore failed. Some data may already have changed.",
   "pageNotFound": "This page does not exist.",
   "goHome": "Home",
   "aiSettings": "AI settings",

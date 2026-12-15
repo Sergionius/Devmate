@@ -309,6 +309,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get backupImportFailed => 'Не удалось восстановить бэкап';
 
   @override
+  String get backupImportPartialFailure =>
+      'Не удалось восстановить бэкап. Часть данных могла измениться.';
+
+  @override
   String get pageNotFound => 'Такой страницы нет.';
 
   @override

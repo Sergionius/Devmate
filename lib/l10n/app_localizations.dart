@@ -644,6 +644,12 @@ abstract class AppLocalizations {
   /// **'Не удалось восстановить бэкап'**
   String get backupImportFailed;
 
+  /// No description provided for @backupImportPartialFailure.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось восстановить бэкап. Часть данных могла измениться.'**
+  String get backupImportPartialFailure;
+
   /// No description provided for @pageNotFound.
   ///
   /// In ru, this message translates to:

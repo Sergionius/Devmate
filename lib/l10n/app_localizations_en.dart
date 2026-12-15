@@ -309,6 +309,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backupImportFailed => 'Failed to restore the backup';
 
   @override
+  String get backupImportPartialFailure =>
+      'Backup restore failed. Some data may already have changed.';
+
+  @override
   String get pageNotFound => 'This page does not exist.';
 
   @override
