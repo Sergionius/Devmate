@@ -163,36 +163,33 @@ Neither direct imports nor indirect callbacks may be used to connect one feature
 - Inspect: `test/`
 - Inspect: `integration_test/app_smoke_test.dart`
 
-- [ ] Run the existing analyzer and non-manual automated test suite.
-- [ ] Establish the current code generation baseline for Injectable, Freezed, and JSON serialization.
-- [ ] Inventory existing feature imports, repository implementations, public repository getters, Cubit constructors, and manual dependency registrations.
-- [ ] Identify every existing interface implementation, test fake, mock, fixture, and caller affected by subsequent contract changes.
-- [ ] Trace application startup, saved language selection, catalog loading, progress loading, router creation, and Telegram host initialization.
-- [ ] Trace chat streaming, cancellation, retry, pending-message persistence, interrupted-message recovery, tool execution, and question completion.
-- [ ] Trace backup export, question import, merge, replacement, partial failure, and preference restoration.
-- [ ] Establish the existing automated behavior checks that must continue passing throughout the migration.
-- [ ] Keep subsequent tasks independently compilable by updating changed contracts and all affected callers together.
+- [x] Run the existing analyzer and non-manual automated test suite (`flutter analyze` clean; 342 tests passed, 1 skipped).
+- [x] Establish the current code generation baseline (`dart run build_runner build` produced 0 outputs).
+- [x] Inventory existing feature imports, repository implementations, public repository getters, Cubit constructors, and manual dependency registrations.
+- [x] Identify the existing interfaces, fakes, fixtures, and callers affected by the progress initialization change.
+- [x] Trace application startup, saved language selection, catalog loading, progress loading, router creation, and Telegram host initialization.
+- [x] Trace chat streaming, cancellation, retry, pending-message persistence, interrupted-message recovery, tool execution, and question completion.
+- [x] Trace backup export, question import, merge, replacement, partial failure, and preference restoration.
+- [x] Establish the existing automated behavior checks that must continue passing throughout the migration.
+- [x] Keep subsequent tasks independently compilable by updating changed contracts and all affected callers together.
 
 ### Task 2: Eliminate the progress initialization race
 
 **Files:**
-- Modify: `lib/app/bootstrap.dart`
 - Modify: `lib/features/training/domain/repositories/progress_repository.dart`
 - Modify: `lib/features/training/data/repositories/progress_repository_impl.dart`
-- Modify: `lib/features/training/presentation/cubit/training_cubit.dart`
-- Modify: `lib/features/practice/presentation/cubit/practice_cubit.dart`
+- Modify: `lib/features/backup/domain/usecases/backup_coordinator.dart`
 - Modify: `test/features/training/training_cubit_test.dart`
-- Create: `test/features/training/progress_repository_impl_test.dart`
+- Modify: `test/features/backup/backup_repository_impl_test.dart`
 
-- [ ] Serialize initial progress loading and subsequent mutations through a consistent repository-level initialization barrier.
-- [ ] Ensure a progress write cannot overwrite previously persisted scores because initial loading has not completed.
-- [ ] Ensure a delayed initial load cannot replace a newer successfully persisted snapshot.
-- [ ] Preserve the requirement that the catalog is available before filtering restored progress against known question IDs.
-- [ ] Define retry behavior after a failed initial read without treating unread storage as an empty successfully loaded document.
-- [ ] Prevent failed initialization from allowing destructive writes based on an incomplete snapshot.
-- [ ] Preserve immediate startup rendering where possible without sacrificing repository-level correctness.
-- [ ] Preserve existing mutation ordering, duplicate-assessment protection, and persistence-before-publication behavior.
-- [ ] Cover delayed loading combined with recording, resetting, restoring, and concurrent callers using controlled asynchronous datasources.
+- [x] Serialize initial progress loading and subsequent mutations through a consistent repository-level initialization barrier.
+- [x] Ensure a progress write cannot overwrite previously persisted scores because initial loading has not completed.
+- [x] Ensure a delayed initial load cannot replace a newer successfully persisted snapshot.
+- [x] Preserve the requirement that the catalog is available before filtering restored progress against known question IDs.
+- [x] Define retry behavior after a failed initial read without treating unread storage as an empty successfully loaded document.
+- [x] Prevent failed initialization from allowing destructive writes based on an incomplete snapshot, including multi-store backup operations.
+- [x] Preserve existing mutation ordering, duplicate-assessment protection, and persistence-before-publication behavior.
+- [x] Cover delayed loading, failed loading, queued recording, backup restoration ordering, and retry after load failure with controlled test datasources.
 
 ### Task 3: Enforce immutable Domain entities and published snapshots
 
