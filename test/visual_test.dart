@@ -1,16 +1,16 @@
 import 'package:devmate/core/design_system/design_system.dart';
-import 'package:devmate/data/llm_settings.dart';
+import 'package:devmate/features/ai_settings/data/repositories/llm_settings_repository.dart';
 import 'package:devmate/features/catalog/data/datasources/question_catalog.dart';
 import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
 import 'package:devmate/features/catalog/presentation/cubit/catalog_cubit.dart';
 import 'package:devmate/features/catalog/presentation/screens/topic_screen.dart';
 import 'package:devmate/features/chat/data/repositories/chat_reply_parser_impl.dart';
 import 'package:devmate/features/chat/data/repositories/chat_session_factory_impl.dart';
+import 'package:devmate/features/chat/presentation/screens/chat_screen.dart';
 import 'package:devmate/features/home/presentation/screens/home_screen.dart';
 import 'package:devmate/features/practice/presentation/screens/practice_screen.dart';
 import 'package:devmate/features/training/presentation/cubit/training_cubit.dart';
 import 'package:devmate/l10n/app_localizations.dart';
-import 'package:devmate/ui/chat_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 

@@ -1,4 +1,4 @@
-import 'package:devmate/data/topic_draft.dart';
+import 'package:devmate/features/chat/data/datasources/topic_draft_parser.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

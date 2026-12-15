@@ -1,6 +1,7 @@
 import 'dart:convert';
 
-import 'package:devmate/data/llm_settings.dart';
+import 'package:devmate/features/ai_settings/data/repositories/llm_settings_repository.dart';
+import 'package:devmate/features/ai_settings/domain/entities/llm_settings.dart';
 import 'package:devmate/features/backup/data/repositories/backup_codec_impl.dart';
 import 'package:devmate/features/backup/domain/repositories/backup_repository.dart';
 import 'package:devmate/features/backup/domain/usecases/backup_coordinator.dart';

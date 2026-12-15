@@ -1,5 +1,6 @@
-import 'package:devmate/data/llm_settings.dart';
+import 'package:devmate/features/ai_settings/data/repositories/llm_settings_repository.dart';
 import 'package:devmate/features/ai_settings/domain/entities/llm_error_kind.dart';
+import 'package:devmate/features/ai_settings/domain/entities/llm_settings.dart';
 import 'package:devmate/features/ai_settings/domain/repositories/connection_tester.dart';
 import 'package:devmate/features/ai_settings/presentation/cubit/ai_settings_cubit.dart';
 import 'package:devmate/features/ai_settings/presentation/cubit/ai_settings_state.dart';

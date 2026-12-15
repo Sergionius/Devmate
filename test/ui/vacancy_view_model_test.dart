@@ -1,12 +1,12 @@
 import 'dart:async';
 
-import 'package:devmate/data/llm_chat_provider.dart';
-import 'package:devmate/data/llm_settings.dart';
+import 'package:devmate/features/ai_settings/data/repositories/llm_settings_repository.dart';
+import 'package:devmate/features/ai_settings/domain/entities/llm_settings.dart';
 import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
 import 'package:devmate/features/catalog/domain/entities/interview_question.dart';
 import 'package:devmate/features/catalog/domain/entities/interview_topic.dart';
+import 'package:devmate/features/chat/data/datasources/llm_chat_provider.dart';
 import 'package:devmate/features/chat/data/repositories/chat_reply_parser_impl.dart';
-import 'package:devmate/features/chat/data/repositories/chat_session_factory_impl.dart';
 import 'package:devmate/features/vacancy/domain/usecases/generate_vacancy_questions.dart';
 import 'package:devmate/features/vacancy/presentation/cubit/vacancy_cubit.dart';
 import 'package:devmate/features/vacancy/presentation/cubit/vacancy_state.dart';
@@ -14,8 +14,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/memory_secure_storage.dart';
+import '../support/test_chat_session.dart';
 
-class _ReplySession extends ChangeNotifier implements ChatSession {
+class _ReplySession extends ChangeNotifier implements TestLegacySession {
   _ReplySession(this.reply);
   final String reply;
   final List<LlmChatMessage> _history = [];
@@ -31,7 +32,7 @@ class _ReplySession extends ChangeNotifier implements ChatSession {
   }
 }
 
-class _GateSession extends ChangeNotifier implements ChatSession {
+class _GateSession extends ChangeNotifier implements TestLegacySession {
   final started = Completer<void>();
   final release = Completer<void>();
   final _history = <LlmChatMessage>[];
@@ -86,8 +87,8 @@ void main() {
     final model = VacancyCubit(
       settings: settings,
       catalog: catalog,
-      sessionFactory: ChatSessionFactoryImpl(
-        legacySessionFactory: (_, _) => _ReplySession(
+      sessionFactory: TestSessionFactory(
+        (_, _) => _ReplySession(
           '{"title":"Job prep","description":"Role",'
           '"questions":[{"prompt":"Original?","answer":"Reference."},'
           '{"prompt":"Remove?","answer":"Unused."}]}',
@@ -118,9 +119,7 @@ void main() {
       final model = VacancyCubit(
         settings: settings,
         catalog: catalog,
-        sessionFactory: ChatSessionFactoryImpl(
-          legacySessionFactory: (_, _) => session,
-        ),
+        sessionFactory: TestSessionFactory((_, _) => session),
         generateQuestions: const GenerateVacancyQuestions(
           ChatReplyParserImpl(),
         ),
@@ -144,9 +143,7 @@ void main() {
     final model = VacancyCubit(
       settings: empty,
       catalog: catalog,
-      sessionFactory: ChatSessionFactoryImpl(
-        legacySessionFactory: (_, _) => _ReplySession('unused'),
-      ),
+      sessionFactory: TestSessionFactory((_, _) => _ReplySession('unused')),
       generateQuestions: const GenerateVacancyQuestions(ChatReplyParserImpl()),
     );
     addTearDown(model.close);
@@ -159,8 +156,8 @@ void main() {
     final model = VacancyCubit(
       settings: settings,
       catalog: _FailingCatalog(),
-      sessionFactory: ChatSessionFactoryImpl(
-        legacySessionFactory: (_, _) => _ReplySession(
+      sessionFactory: TestSessionFactory(
+        (_, _) => _ReplySession(
           '{"title":"Job","questions":[{"prompt":"Q?","answer":"A"}]}',
         ),
       ),
@@ -181,9 +178,7 @@ void main() {
       final model = VacancyCubit(
         settings: settings,
         catalog: catalog,
-        sessionFactory: ChatSessionFactoryImpl(
-          legacySessionFactory: (_, _) => _ReplySession(reply),
-        ),
+        sessionFactory: TestSessionFactory((_, _) => _ReplySession(reply)),
         generateQuestions: const GenerateVacancyQuestions(
           ChatReplyParserImpl(),
         ),

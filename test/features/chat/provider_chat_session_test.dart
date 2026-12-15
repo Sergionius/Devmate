@@ -1,12 +1,20 @@
 import 'dart:async';
 
-import 'package:devmate/data/llm_chat_provider.dart';
-import 'package:devmate/features/chat/data/repositories/legacy_chat_session_adapter.dart';
+import 'package:devmate/features/ai_settings/domain/entities/llm_settings.dart';
+import 'package:devmate/features/chat/data/datasources/llm_chat_provider.dart';
+import 'package:devmate/features/chat/data/repositories/provider_chat_session.dart';
 import 'package:devmate/features/chat/domain/repositories/chat_session.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-class _Session extends ChangeNotifier implements ChatSession {
+class _Session extends OpenAiCompatibleProvider {
+  _Session()
+    : super(
+        settings: const LlmSettings(baseUrl: "", model: "", apiKey: ""),
+        systemPrompt: '',
+      );
+  final _updates = StreamController<void>.broadcast(sync: true);
+  @override
+  Stream<void> get updates => _updates.stream;
   final _messages = <LlmChatMessage>[];
   bool disposed = false;
 
@@ -17,20 +25,29 @@ class _Session extends ChangeNotifier implements ChatSession {
   Stream<String> sendMessageStream(String prompt, {bool retry = false}) async* {
     final message = LlmChatMessage(LlmRole.assistant, '');
     _messages.add(message);
-    notifyListeners();
+    _updates.add(null);
     message.text = 'hello';
-    notifyListeners();
+    _updates.add(null);
     yield 'hello';
   }
 
   @override
   void dispose() {
     disposed = true;
+    unawaited(_updates.close());
     super.dispose();
   }
 }
 
-class _ControlledSession extends ChangeNotifier implements ChatSession {
+class _ControlledSession extends OpenAiCompatibleProvider {
+  _ControlledSession()
+    : super(
+        settings: const LlmSettings(baseUrl: "", model: "", apiKey: ""),
+        systemPrompt: '',
+      );
+  final _updates = StreamController<void>.broadcast(sync: true);
+  @override
+  Stream<void> get updates => _updates.stream;
   final controller = StreamController<String>();
   final messages = <LlmChatMessage>[];
   bool disposed = false;
@@ -41,7 +58,7 @@ class _ControlledSession extends ChangeNotifier implements ChatSession {
   @override
   Stream<String> sendMessageStream(String prompt, {bool retry = false}) {
     messages.add(LlmChatMessage(LlmRole.assistant, ''));
-    notifyListeners();
+    _updates.add(null);
     return controller.stream;
   }
 
@@ -49,6 +66,7 @@ class _ControlledSession extends ChangeNotifier implements ChatSession {
   void dispose() {
     disposed = true;
     unawaited(controller.close());
+    unawaited(_updates.close());
     super.dispose();
   }
 }
@@ -56,7 +74,7 @@ class _ControlledSession extends ChangeNotifier implements ChatSession {
 void main() {
   test('emits immutable message snapshots and lifecycle events', () async {
     final underlying = _Session();
-    final adapter = LegacyChatSessionAdapter(underlying);
+    final adapter = ProviderChatSession(underlying);
     final events = <ChatSessionEvent>[];
     final subscription = adapter.events.listen(events.add);
     expect(await adapter.send('question').join(), 'hello');
@@ -73,7 +91,7 @@ void main() {
 
   test('consumer cancellation reports interruption', () async {
     final session = _ControlledSession();
-    final adapter = LegacyChatSessionAdapter(session);
+    final adapter = ProviderChatSession(session);
     final events = <ChatSessionEvent>[];
     final eventSubscription = adapter.events.listen(events.add);
     final subscription = adapter.send('question').listen((_) {});
@@ -86,7 +104,7 @@ void main() {
 
   test('rejects concurrent sends and rejects sends after disposal', () async {
     final session = _ControlledSession();
-    final adapter = LegacyChatSessionAdapter(session);
+    final adapter = ProviderChatSession(session);
     final first = adapter.send('first').listen((_) {});
     await Future<void>.delayed(Duration.zero);
     await expectLater(adapter.send('second').toList(), throwsStateError);
@@ -97,7 +115,7 @@ void main() {
 
   test('emits failure when provider stream throws', () async {
     final session = _ControlledSession();
-    final adapter = LegacyChatSessionAdapter(session);
+    final adapter = ProviderChatSession(session);
     final events = <ChatSessionEvent>[];
     final eventSubscription = adapter.events.listen(events.add);
     final result = adapter.send('question').toList();

@@ -1,5 +1,5 @@
-import 'package:devmate/data/llm_chat_provider.dart';
-import 'package:devmate/data/llm_settings.dart';
+import 'package:devmate/features/ai_settings/domain/entities/llm_settings.dart';
+import 'package:devmate/features/chat/data/datasources/llm_chat_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openai_dart/openai_dart.dart' as oai;
 

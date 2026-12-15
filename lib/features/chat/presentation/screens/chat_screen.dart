@@ -418,7 +418,11 @@ class _ChatScreenState extends State<ChatScreen> {
                 ),
               ],
             ),
-        child: _Bubble(message: message, streaming: streaming),
+        child: _Bubble(
+          message: message,
+          streaming: streaming,
+          replyParser: widget.replyParser,
+        ),
       ),
       if (!streaming && _messageText(message).isNotEmpty)
         Align(
@@ -686,10 +690,15 @@ class _SuggestionCard extends StatelessWidget {
 }
 
 class _Bubble extends StatelessWidget {
-  const _Bubble({required this.message, required this.streaming});
+  const _Bubble({
+    required this.message,
+    required this.streaming,
+    required this.replyParser,
+  });
 
   final ChatMessage message;
   final bool streaming;
+  final ChatReplyParser replyParser;
 
   @override
   Widget build(BuildContext context) {
@@ -771,7 +780,7 @@ class _Bubble extends StatelessWidget {
       );
     }
     if (!streaming) {
-      final preview = replyPreviewMarkdown(text);
+      final preview = replyPreviewMarkdown(text, replyParser);
       if (preview != null) {
         return MarkdownBody(
           data: preview,

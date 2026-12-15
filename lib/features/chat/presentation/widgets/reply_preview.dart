@@ -1,6 +1,7 @@
-import '../../data/datasources/topic_draft_parser.dart';
+import '../../domain/entities/topic_draft.dart';
+import '../../domain/repositories/chat_reply_parser.dart';
 
-String? replyPreviewMarkdown(String text) {
+String? replyPreviewMarkdown(String text, ChatReplyParser parser) {
   var candidate = text.trim();
   final fenced = RegExp(
     r'^```(?:json)?\s*(.*)\s*```$',
@@ -9,9 +10,9 @@ String? replyPreviewMarkdown(String text) {
   ).firstMatch(candidate);
   if (fenced != null) candidate = fenced.group(1)!.trim();
   if (!candidate.startsWith('{') || !candidate.endsWith('}')) return null;
-  final draft = parseTopicDraft(candidate);
+  final draft = parser.parseTopic(candidate);
   if (draft != null) return topicDraftPreviewMarkdown(draft);
-  final update = parseAnswerUpdate(candidate);
+  final update = parser.parseAnswer(candidate);
   if (update != null) return answerUpdatePreviewMarkdown(update);
   return null;
 }

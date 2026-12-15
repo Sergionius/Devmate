@@ -3,21 +3,23 @@ import 'dart:async';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:devmate/core/design_system/design_system.dart';
 import 'package:devmate/core/widgets/platform_ui.dart';
-import 'package:devmate/data/llm_chat_provider.dart';
-import 'package:devmate/data/llm_settings.dart';
+import 'package:devmate/features/ai_settings/data/repositories/llm_settings_repository.dart';
+import 'package:devmate/features/ai_settings/domain/entities/llm_settings.dart';
 import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
 import 'package:devmate/features/catalog/domain/entities/interview_question.dart';
 import 'package:devmate/features/catalog/domain/entities/interview_topic.dart';
 import 'package:devmate/features/catalog/presentation/cubit/catalog_cubit.dart';
+import 'package:devmate/features/chat/data/datasources/llm_chat_provider.dart';
 import 'package:devmate/features/chat/data/repositories/chat_reply_parser_impl.dart';
 import 'package:devmate/features/chat/data/repositories/chat_session_factory_impl.dart';
+import 'package:devmate/features/vacancy/presentation/screens/vacancy_screen.dart';
 import 'package:devmate/l10n/app_localizations.dart';
-import 'package:devmate/ui/vacancy_screen.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/memory_secure_storage.dart';
+import '../support/test_chat_session.dart';
 
 void main() {
   testWidgets('disabling AI hides vacancy import even on an open screen', (
@@ -87,9 +89,7 @@ void main() {
             ),
           ),
           settings: settings,
-          sessionFactory: ChatSessionFactoryImpl(
-            legacySessionFactory: (_, _) => _PreviewSession(),
-          ),
+          sessionFactory: TestSessionFactory((_, _) => _PreviewSession()),
         ),
       ),
     );
@@ -136,8 +136,8 @@ void main() {
           replyParser: const ChatReplyParserImpl(),
           catalog: CatalogCubit(CatalogRepositoryImpl()),
           settings: settings,
-          sessionFactory: ChatSessionFactoryImpl(
-            legacySessionFactory: (_, _) => _PreviewSession(
+          sessionFactory: TestSessionFactory(
+            (_, _) => _PreviewSession(
               response:
                   '{"title":"Practice","questions":['
                   '{"prompt":"First?","answer":"One."},'
@@ -186,9 +186,7 @@ void main() {
             replyParser: const ChatReplyParserImpl(),
             catalog: CatalogCubit(CatalogRepositoryImpl()),
             settings: settings,
-            sessionFactory: ChatSessionFactoryImpl(
-              legacySessionFactory: (_, _) => _PreviewSession(),
-            ),
+            sessionFactory: TestSessionFactory((_, _) => _PreviewSession()),
           ),
         ),
       );
@@ -233,9 +231,7 @@ void main() {
           replyParser: const ChatReplyParserImpl(),
           catalog: CatalogCubit(CatalogRepositoryImpl()),
           settings: settings,
-          sessionFactory: ChatSessionFactoryImpl(
-            legacySessionFactory: (_, _) => session,
-          ),
+          sessionFactory: TestSessionFactory((_, _) => session),
         ),
       ),
     );
@@ -280,12 +276,10 @@ void main() {
           replyParser: const ChatReplyParserImpl(),
           catalog: CatalogCubit(CatalogRepositoryImpl()),
           settings: settings,
-          sessionFactory: ChatSessionFactoryImpl(
-            legacySessionFactory: (_, _) {
-              generations++;
-              return _PreviewSession();
-            },
-          ),
+          sessionFactory: TestSessionFactory((_, _) {
+            generations++;
+            return _PreviewSession();
+          }),
         ),
       ),
     );
@@ -307,7 +301,7 @@ void main() {
   });
 }
 
-class _WaitingSession extends ChangeNotifier implements ChatSession {
+class _WaitingSession extends ChangeNotifier implements TestLegacySession {
   final _gate = Completer<void>();
   final _history = <LlmChatMessage>[];
   @override
@@ -329,7 +323,7 @@ class _WaitingSession extends ChangeNotifier implements ChatSession {
   }
 }
 
-class _PreviewSession extends ChangeNotifier implements ChatSession {
+class _PreviewSession extends ChangeNotifier implements TestLegacySession {
   _PreviewSession({
     this.response = '{"title":"Practice","questions":[{"prompt":"Question?","answer":"Reference."}]}',
   });

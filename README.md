@@ -14,7 +14,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the layer map and the decisions behin
 > [`cupertino_ui`](https://pub.dev/packages/cupertino_ui) — official packages from the
 > [flutter/packages](https://github.com/flutter/packages) monorepo, adopted early while Flutter
 > moves these libraries out of the SDK into packages. The app layers its own design tokens
-> (colors, spacing, radii, typography) on top of them in `lib/ui/design_system.dart`.
+> (colors, spacing, radii, typography) on top of them in `lib/core/design_system/design_system.dart`.
 
 ## Features
 
@@ -86,7 +86,7 @@ The GLM Coding Plan subscription works through a separate endpoint, `https://api
 
 On native iOS, Android, macOS, and Windows, requests are not subject to browser CORS because native HTTP requests skip browser preflight. Provider availability and credentials still need to be verified on each platform. To use z.ai endpoints in a browser, you need your own proxy server.
 
-Questions live in `assets/data/questions.json` — the single source of truth. After editing the JSON, run `python3 tools/generate_catalog.py` and it will rebuild `lib/data/question_catalog.dart` (the generated file is not meant to be edited by hand). Models are in `lib/domain/`, progress storage in `lib/data/progress_repository.dart`, state and screens in `lib/ui/`. There is no automatic scoring of free-form answers yet: the user compares their answer against the reference on their own.
+Questions live in `assets/data/questions.json` and `assets/data/questions_en.json`. After editing them, run `python3 tools/generate_catalog.py` to rebuild `lib/features/catalog/data/datasources/question_catalog.dart`; do not edit the generated file by hand. Code is organized by feature under `lib/features/`, with domain, data, and presentation layers where needed. See [ARCHITECTURE.md](ARCHITECTURE.md) for the application structure. There is no automatic scoring of free-form answers yet: the user compares their answer against the reference on their own.
 
 ## Icons
 

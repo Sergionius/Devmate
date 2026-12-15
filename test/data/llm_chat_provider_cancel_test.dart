@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:devmate/data/llm_chat_provider.dart';
-import 'package:devmate/data/llm_settings.dart';
+import 'package:devmate/features/ai_settings/domain/entities/llm_settings.dart';
+import 'package:devmate/features/chat/data/datasources/llm_chat_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 String _chunkJson(String text) => jsonEncode({

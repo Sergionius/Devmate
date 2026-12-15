@@ -1,6 +1,6 @@
 # 0001. State management without frameworks
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-0007](0007-feature-first-clean-architecture-and-cubit.md)
 - **Date:** 2026-11
 
 ## Context

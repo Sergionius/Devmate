@@ -1,7 +1,7 @@
 import 'package:devmate/app/app.dart';
 import 'package:devmate/core/design_system/design_system.dart';
 import 'package:devmate/core/widgets/platform_ui.dart';
-import 'package:devmate/data/llm_settings.dart';
+import 'package:devmate/features/ai_settings/data/repositories/llm_settings_repository.dart';
 import 'package:devmate/features/catalog/data/datasources/question_catalog.dart';
 import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
 import 'package:devmate/features/catalog/presentation/cubit/catalog_cubit.dart';

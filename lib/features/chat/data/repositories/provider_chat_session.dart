@@ -6,18 +6,13 @@ import '../../domain/entities/topic_draft.dart';
 import '../../domain/repositories/chat_session.dart';
 import '../datasources/llm_chat_provider.dart';
 
-/// Bridges the existing streaming provider while the chat screen is migrated.
-class LegacyChatSessionAdapter implements ChatSessionPort {
-  LegacyChatSessionAdapter(this._session) {
-    final session = _session;
-    if (session is OpenAiCompatibleProvider) {
-      _providerUpdates = session.updates.listen((_) => _updated());
-    } else {
-      session.addListener(_updated);
-    }
+/// Adapts the provider's streaming updates to immutable domain events.
+class ProviderChatSession implements ChatSessionPort {
+  ProviderChatSession(this._session) {
+    _providerUpdates = _session.updates.listen((_) => _updated());
   }
 
-  final ChatSession _session;
+  final OpenAiCompatibleProvider _session;
   final _events = StreamController<ChatSessionEvent>.broadcast(sync: true);
   StreamSubscription<void>? _providerUpdates;
   bool _disposed = false;
@@ -31,13 +26,10 @@ class LegacyChatSessionAdapter implements ChatSessionPort {
   Stream<ChatSessionEvent> get events => _events.stream;
 
   @override
-  TopicDraft? get proposedDraft =>
-      _session is OpenAiCompatibleProvider ? _session.proposedDraft : null;
+  TopicDraft? get proposedDraft => _session.proposedDraft;
 
   @override
-  AnswerUpdate? get proposedAnswerUpdate => _session is OpenAiCompatibleProvider
-      ? _session.proposedAnswerUpdate
-      : null;
+  AnswerUpdate? get proposedAnswerUpdate => _session.proposedAnswerUpdate;
 
   void _updated() {
     if (!_disposed) _events.add(ChatSessionUpdated(messages));
@@ -82,12 +74,7 @@ class LegacyChatSessionAdapter implements ChatSessionPort {
   @override
   void dispose() {
     if (_disposed) return;
-    final subscription = _providerUpdates;
-    if (subscription == null) {
-      _session.removeListener(_updated);
-    } else {
-      unawaited(subscription.cancel());
-    }
+    unawaited(_providerUpdates?.cancel());
     _session.dispose();
     _disposed = true;
     unawaited(_events.close());

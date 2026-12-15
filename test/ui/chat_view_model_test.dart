@@ -2,20 +2,27 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:devmate/data/chat_history_repository.dart';
-import 'package:devmate/data/llm_chat_provider.dart';
-import 'package:devmate/data/llm_settings.dart';
-import 'package:devmate/data/topic_draft.dart';
+import 'package:devmate/features/ai_settings/data/repositories/llm_settings_repository.dart';
+import 'package:devmate/features/ai_settings/domain/entities/llm_settings.dart';
+import 'package:devmate/features/ai_settings/domain/repositories/ai_settings_repository.dart';
 import 'package:devmate/features/catalog/data/datasources/user_topics_local_datasource.dart';
 import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
+import 'package:devmate/features/chat/data/datasources/llm_chat_provider.dart';
+import 'package:devmate/features/chat/data/datasources/topic_draft_parser.dart';
+import 'package:devmate/features/chat/data/repositories/chat_reply_parser_impl.dart';
+import 'package:devmate/features/chat/data/repositories/chat_session_factory_impl.dart';
+import 'package:devmate/features/chat/presentation/cubit/chat_cubit.dart';
+import 'package:devmate/features/chat/presentation/cubit/chat_state.dart';
 import 'package:devmate/features/chat_history/data/repositories/chat_history_access_impl.dart';
+import 'package:devmate/features/chat_history/data/repositories/chat_history_repository.dart';
+import 'package:devmate/features/chat_history/domain/repositories/chat_history_access.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sembast/sembast_memory.dart';
 
-import '../support/legacy_chat_view_model.dart';
 import '../support/memory_secure_storage.dart';
+import '../support/test_chat_session.dart';
 
 LlmSettingsRepository _settingsRepo() =>
     LlmSettingsRepository(storage: MemorySecureStorage());
@@ -47,7 +54,7 @@ class _MemoryTopicsRepository implements UserTopicsDataSource {
       savedOverrides.add(overrides);
 }
 
-class _FakeSession extends ChangeNotifier implements ChatSession {
+class _FakeSession extends ChangeNotifier implements TestLegacySession {
   _FakeSession(this._replies);
 
   final List<Object> _replies;
@@ -133,14 +140,35 @@ class _ProposalSession extends OpenAiCompatibleProvider {
   }
 }
 
-LegacyChatViewModel _viewModel({
+ChatCubit _newCubit({
+  required AiSettingsRepository settingsRepository,
+  CatalogRepositoryImpl? catalog,
+  String? appendToTopic,
+  String? editQuestionId,
+  ChatHistoryAccess? historyRepository,
+  String? chatId,
+  Object Function(LlmSettings, String)? sessionFactory,
+}) => ChatCubit(
+  settingsRepository: settingsRepository,
+  catalog: catalog,
+  appendToTopic: appendToTopic,
+  editQuestionId: editQuestionId,
+  historyRepository: historyRepository,
+  chatId: chatId,
+  sessionFactory: historyRepository == null && sessionFactory != null
+      ? TestSessionFactory(sessionFactory)
+      : const ChatSessionFactoryImpl(),
+  replyParser: const ChatReplyParserImpl(),
+);
+
+ChatCubit _viewModel({
   required LlmSettingsRepository settingsRepository,
   CatalogRepositoryImpl? catalog,
   String? appendToTopic,
   String? editQuestionId,
   required _FakeSession session,
 }) {
-  final viewModel = LegacyChatViewModel(
+  final viewModel = _newCubit(
     settingsRepository: settingsRepository,
     catalog: catalog,
     appendToTopic: appendToTopic,
@@ -265,6 +293,14 @@ const _draftJson =
     '[{"prompt":"What is an image?","answer":"A filesystem template"}]}';
 
 void main() {
+  test('append topic title falls back to the topic id', () async {
+    final cubit = _newCubit(
+      settingsRepository: _settingsRepo(),
+      appendToTopic: 'missing-topic',
+    );
+    expect(cubit.appendTopicTitle, 'missing-topic');
+    await cubit.close();
+  });
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('free chat hydrates saved messages and rejects unknown ID', () async {
@@ -278,28 +314,28 @@ void main() {
       LlmChatMessage(LlmRole.assistant, 'Saved answer'),
     ]);
     final settings = await _configuredRepo();
-    final model = LegacyChatViewModel(
+    final model = _newCubit(
       settingsRepository: settings,
       historyRepository: ChatHistoryAccessImpl(history),
       chatId: chat.id,
     );
     await model.loadSettings();
-    model.ensureSession();
+
     expect(model.messages.map((message) => message.text), [
       'Saved prompt',
       'Saved answer',
     ]);
-    model.dispose();
+    unawaited(model.close());
 
-    final missing = LegacyChatViewModel(
+    final missing = _newCubit(
       settingsRepository: settings,
       historyRepository: ChatHistoryAccessImpl(history),
       chatId: 'unknown',
     );
     await missing.loadSettings();
-    expect(missing.settingsPhase, ChatSettingsPhase.error);
+    expect(missing.settingsPhase, ChatPhase.error);
     expect(missing.historyLoadFailed, isTrue);
-    missing.dispose();
+    unawaited(missing.close());
   });
 
   test(
@@ -325,13 +361,12 @@ void main() {
             databaseFactoryMemory.openDatabase('pending-history'),
       );
       final chat = await history.create();
-      final model = LegacyChatViewModel(
+      final model = _newCubit(
         settingsRepository: settings,
         historyRepository: ChatHistoryAccessImpl(history),
         chatId: chat.id,
       );
       await model.loadSettings();
-      model.ensureSession();
 
       var accepted = false;
       final sending = model.send('Question', onAccepted: () => accepted = true);
@@ -342,16 +377,16 @@ void main() {
       expect(pending.last.failed, isTrue);
       expect(pending.last.errorKind, LlmErrorKind.interrupted);
 
-      final restored = LegacyChatViewModel(
+      final restored = _newCubit(
         settingsRepository: settings,
         historyRepository: ChatHistoryAccessImpl(history),
         chatId: chat.id,
       );
       await restored.loadSettings();
-      restored.ensureSession();
+
       expect(restored.retryPrompt, 'Question');
 
-      model.dispose();
+      unawaited(model.close());
       release.complete();
       await sending.timeout(const Duration(seconds: 3));
       final interrupted = await history.loadMessages(chat.id);
@@ -361,7 +396,7 @@ void main() {
       await restored.retry().timeout(const Duration(seconds: 3));
       expect(restored.messages, hasLength(2));
       expect(restored.messages.first.text, 'Question');
-      restored.dispose();
+      unawaited(restored.close());
     },
   );
 
@@ -385,16 +420,17 @@ void main() {
       openDatabase: () => databaseFactoryMemory.openDatabase('partial-history'),
     );
     final chat = await history.create();
-    final model = LegacyChatViewModel(
+    final model = _newCubit(
       settingsRepository: settings,
       historyRepository: ChatHistoryAccessImpl(history),
       chatId: chat.id,
     );
     await model.loadSettings();
-    model.ensureSession();
+
     final received = Completer<void>();
-    model.session!.addListener(() {
-      if (model.messages.last.text.startsWith('Partial') &&
+    model.stream.listen((_) {
+      if (model.messages.isNotEmpty &&
+          model.messages.last.text.startsWith('Partial') &&
           !received.isCompleted) {
         received.complete();
       }
@@ -411,7 +447,7 @@ void main() {
         'Reply chunk was not observed: ${model.messages.map((m) => '${m.role}: ${m.text} (${m.errorKind})').toList()}',
       ),
     );
-    model.dispose();
+    unawaited(model.close());
     release.complete();
     await sending.timeout(const Duration(seconds: 3));
     final saved = await history.loadMessages(chat.id);
@@ -441,14 +477,13 @@ void main() {
       );
       final history = _DelayedFinalSaveRepository('delayed-final-save');
       final chat = await history.create();
-      final model = LegacyChatViewModel(
+      final model = _newCubit(
         settingsRepository: settings,
         historyRepository: ChatHistoryAccessImpl(history),
         chatId: chat.id,
       );
-      addTearDown(model.dispose);
+      addTearDown(model.close);
       await model.loadSettings();
-      model.ensureSession();
 
       final sending = model.send('First');
       await history.started.future.timeout(const Duration(seconds: 3));
@@ -480,26 +515,26 @@ void main() {
     );
     final history = _DelayedInterruptedSaveRepository();
     final chat = await history.create();
-    final first = LegacyChatViewModel(
+    final first = _newCubit(
       settingsRepository: settings,
       historyRepository: ChatHistoryAccessImpl(history),
       chatId: chat.id,
     );
     await first.loadSettings();
-    first.ensureSession();
+
     final sending = first.send('Question');
     await started.future.timeout(const Duration(seconds: 3));
-    first.dispose();
+    unawaited(first.close());
     release.complete();
     await history.started.future.timeout(const Duration(seconds: 3));
 
-    final reopened = LegacyChatViewModel(
+    final reopened = _newCubit(
       settingsRepository: settings,
       historyRepository: ChatHistoryAccessImpl(history),
       chatId: chat.id,
     );
     await reopened.loadSettings();
-    reopened.ensureSession();
+
     expect(reopened.retryPrompt, 'Question');
     await reopened.retry().timeout(const Duration(seconds: 3));
     final current = await history.loadMessages(chat.id);
@@ -510,27 +545,27 @@ void main() {
     final afterOldSave = await history.loadMessages(chat.id);
     expect(afterOldSave.last.text, current.last.text);
     expect(afterOldSave.last.failed, current.last.failed);
-    reopened.dispose();
+    unawaited(reopened.close());
   });
 
   test('failed pre-save does not send or accept the input', () async {
     final history = _FailingChatHistoryRepository();
     final chat = await history.create();
-    final model = LegacyChatViewModel(
+    final model = _newCubit(
       settingsRepository: await _configuredRepo(),
       historyRepository: ChatHistoryAccessImpl(history),
       chatId: chat.id,
     );
-    addTearDown(model.dispose);
+    addTearDown(model.close);
     await model.loadSettings();
-    model.ensureSession();
+
     var accepted = false;
 
     await model.send('Still editable', onAccepted: () => accepted = true);
     expect(accepted, isFalse);
     expect(model.messages, isEmpty);
     expect(model.streaming, isFalse);
-    expect(model.persistenceError, isA<StateError>());
+    expect(model.persistenceError, isTrue);
   });
 
   test('send consumes the stream to the end and fills the history', () async {
@@ -539,9 +574,9 @@ void main() {
     final viewModel = _viewModel(settingsRepository: repo, session: session);
 
     await viewModel.loadSettings();
-    expect(viewModel.settingsPhase, ChatSettingsPhase.ready);
-    viewModel.ensureSession();
-    expect(viewModel.session, same(session));
+    expect(viewModel.settingsPhase, ChatPhase.ready);
+
+    expect(viewModel.sessionReady, isTrue);
 
     await viewModel.send('  question  ');
     expect(viewModel.messages, hasLength(2));
@@ -556,7 +591,6 @@ void main() {
     final session = _FakeSession([controller.stream]);
     final viewModel = _viewModel(settingsRepository: repo, session: session);
     await viewModel.loadSettings();
-    viewModel.ensureSession();
 
     final sending = viewModel.send('first');
     expect(viewModel.streaming, isTrue);
@@ -576,7 +610,6 @@ void main() {
       final session = _FakeSession([Exception('network')]);
       final viewModel = _viewModel(settingsRepository: repo, session: session);
       await viewModel.loadSettings();
-      viewModel.ensureSession();
 
       await viewModel.send('question');
       expect(viewModel.messages, hasLength(2));
@@ -595,14 +628,14 @@ void main() {
         ('What is an isolate?', 'A separate memory heap.'),
       ]),
     );
-    final model = LegacyChatViewModel(
+    final model = _newCubit(
       settingsRepository: await _configuredRepo(),
       catalog: catalog,
       sessionFactory: (_, _) => session,
     );
-    addTearDown(model.dispose);
+    addTearDown(model.close);
     await model.loadSettings();
-    model.ensureSession();
+
     await model.send('Add a question');
     expect(model.draft?.title, 'Dart');
     expect(catalog.topics, isEmpty);
@@ -625,7 +658,6 @@ void main() {
       session: session,
     );
     await viewModel.loadSettings();
-    viewModel.ensureSession();
 
     await viewModel.send('make a topic');
     expect(viewModel.draft?.title, 'Docker');
@@ -647,7 +679,6 @@ void main() {
       session: session,
     );
     await viewModel.loadSettings();
-    viewModel.ensureSession();
 
     await viewModel.send('make a topic');
     expect(viewModel.draft, isNotNull);
@@ -671,7 +702,6 @@ void main() {
       session: session,
     );
     await viewModel.loadSettings();
-    viewModel.ensureSession();
 
     await viewModel.send('add a question');
     expect(viewModel.draft?.questions, hasLength(1));
@@ -689,15 +719,15 @@ void main() {
     final session = _ProposalSession(
       answer: AnswerUpdate(question.prompt, 'Updated answer'),
     );
-    final model = LegacyChatViewModel(
+    final model = _newCubit(
       settingsRepository: await _configuredRepo(),
       catalog: catalog,
       editQuestionId: question.id,
       sessionFactory: (_, _) => session,
     );
-    addTearDown(model.dispose);
+    addTearDown(model.close);
     await model.loadSettings();
-    model.ensureSession();
+
     await model.send('Improve the answer');
     expect(model.answerUpdate?.answer, 'Updated answer');
     expect(catalog.topics.first.questions.first.answer, question.answer);
@@ -721,7 +751,6 @@ void main() {
       session: session,
     );
     await viewModel.loadSettings();
-    viewModel.ensureSession();
 
     await viewModel.send('rewrite the answer');
     expect(viewModel.answerUpdate?.prompt, 'Refined question');
@@ -747,7 +776,7 @@ void main() {
       session: session,
     );
     await viewModel.loadSettings();
-    viewModel.ensureSession();
+
     await viewModel.send('hello');
 
     expect(await viewModel.applyDraft(), isNull);
@@ -760,10 +789,10 @@ void main() {
     final viewModel = _viewModel(settingsRepository: repo, session: session);
     await viewModel.loadSettings();
 
-    expect(viewModel.settingsPhase, ChatSettingsPhase.ready);
-    expect(viewModel.settings?.isConfigured, isFalse);
-    viewModel.ensureSession();
-    expect(viewModel.session, isNull);
+    expect(viewModel.settingsPhase, ChatPhase.ready);
+    expect(viewModel.configured, isFalse);
+
+    expect(viewModel.sessionReady, isFalse);
     await viewModel.send('question');
     expect(session.history, isEmpty);
   });
@@ -775,12 +804,12 @@ void main() {
       var call = 0;
       final first = _FakeSession(['reply 1']);
       final second = _FakeSession(['reply 2']);
-      final viewModel = LegacyChatViewModel(
+      final viewModel = _newCubit(
         settingsRepository: repo,
         sessionFactory: (_, _) => ++call == 1 ? first : second,
       );
       await viewModel.loadSettings();
-      viewModel.ensureSession();
+
       await viewModel.send('question');
       expect(viewModel.messages, hasLength(2));
 
@@ -794,9 +823,9 @@ void main() {
       await viewModel.reloadSettings();
 
       expect(viewModel.messages, isEmpty);
-      viewModel.ensureSession();
-      expect(viewModel.session, same(second));
-      expect(viewModel.settings?.model, 'new-model');
+
+      expect(viewModel.sessionReady, isTrue);
+      expect((await repo.load()).model, 'new-model');
     },
   );
 
@@ -804,9 +833,12 @@ void main() {
     final repo = await _configuredRepo();
     final controller = StreamController<String>();
     final session = _FakeSession([controller.stream]);
-    final viewModel = _viewModel(settingsRepository: repo, session: session);
+    var created = 0;
+    final viewModel = _newCubit(
+      settingsRepository: repo,
+      sessionFactory: (_, _) => created++ == 0 ? session : _FakeSession([]),
+    );
     await viewModel.loadSettings();
-    viewModel.ensureSession();
 
     final sending = viewModel.send('question');
     await viewModel.reloadSettings();
@@ -818,8 +850,9 @@ void main() {
     await sending;
 
     expect(viewModel.messages, isEmpty);
-    expect(viewModel.session, isNull);
+    expect(viewModel.sessionReady, isTrue);
     expect(viewModel.streaming, isFalse);
+    await viewModel.close();
   });
 
   test(
@@ -830,13 +863,13 @@ void main() {
       final session = _FakeSession([controller.stream]);
       final viewModel = _viewModel(settingsRepository: repo, session: session);
       await viewModel.loadSettings();
-      viewModel.ensureSession();
 
       final sending = viewModel.send('question');
-      viewModel.dispose();
+      await Future<void>.delayed(Duration.zero);
+      unawaited(viewModel.close());
 
       await sending.timeout(const Duration(seconds: 2));
-      expect(viewModel.streaming, isFalse);
+      expect(viewModel.isClosed, isTrue);
       await controller.close();
     },
   );
@@ -847,10 +880,10 @@ void main() {
     final viewModel = _viewModel(settingsRepository: repo, session: session);
 
     await viewModel.loadSettings();
-    expect(viewModel.settingsPhase, ChatSettingsPhase.error);
-    expect(viewModel.settingsError, isA<Exception>());
-    viewModel.ensureSession();
-    expect(viewModel.session, isNull);
+    expect(viewModel.settingsPhase, ChatPhase.error);
+    expect(viewModel.settingsError, isNotNull);
+
+    expect(viewModel.sessionReady, isFalse);
   });
 }
 

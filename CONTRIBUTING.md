@@ -21,12 +21,16 @@ Thank you for helping improve Devmate! This guide covers the local developer wor
 
 ## Checks
 
-Run both before submitting a PR, and make sure they pass:
+Run the analyzer and non-manual tests before submitting a PR:
 
 ```sh
 flutter analyze
-flutter test
+flutter test $(find test -name '*_test.dart' ! -path 'test/manual/*')
 ```
+
+When changing Freezed, JSON serialization, or injectable declarations, run
+`dart run build_runner build` and commit the generated Dart files. CI checks
+that generated code and the question catalog are up to date.
 
 The tests in `test/manual/` (`real_llm_smoke_test`, `real_topic_generation_test`) send real requests to an LLM provider. They are skipped automatically when `assets/config/.env` is absent. To run them locally, copy `.env.example` to `assets/config/.env` and fill in your own values — **never commit that file**, it is excluded from Git and is not bundled with the app. If the file is present, `flutter test` also runs these paid/metered requests; remove it or explicitly select the non-manual test paths for offline checks.
 
@@ -38,7 +42,7 @@ The tests in `test/manual/` (`real_llm_smoke_test`, `real_topic_generation_test`
   python3 tools/generate_catalog.py
   ```
 
-  `lib/data/question_catalog.dart` is generated — do not edit it by hand.
+  `lib/features/catalog/data/datasources/question_catalog.dart` is generated — do not edit it by hand.
 - **Translations** are in `lib/l10n/app_en.arb` (source of truth) and `lib/l10n/app_ru.arb`. Generated localization classes (`lib/l10n/app_localizations*.dart`) update automatically via `flutter gen-l10n` when you run `flutter pub get` (`generate: true` in `pubspec.yaml`).
 - **Icons** are generated from `assets/branding/devmate_source.png` by `python3 tools/generate_icons.py` (requires Pillow). Do not edit generated icon assets by hand.
 

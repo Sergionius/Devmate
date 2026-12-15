@@ -1,4 +1,4 @@
-import '../../../../data/llm_chat_provider.dart';
+import '../../../chat/data/datasources/llm_chat_provider.dart';
 import '../../../chat/domain/entities/chat_message.dart';
 
 ChatMessage toChatMessage(LlmChatMessage message) => ChatMessage(

@@ -4,9 +4,17 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/design_system/design_system.dart';
 import '../core/platform/app_environment.dart';
-import '../data/chat_history_repository.dart';
+import '../features/ai_settings/data/repositories/connection_tester_impl.dart';
 import '../features/ai_settings/domain/repositories/ai_settings_repository.dart';
+import '../features/ai_settings/domain/repositories/connection_tester.dart';
+import '../features/backup/data/repositories/backup_codec_impl.dart';
+import '../features/backup/domain/repositories/backup_codec.dart';
 import '../features/catalog/presentation/cubit/catalog_cubit.dart';
+import '../features/chat/data/repositories/chat_reply_parser_impl.dart';
+import '../features/chat/data/repositories/chat_session_factory_impl.dart';
+import '../features/chat/domain/repositories/chat_reply_parser.dart';
+import '../features/chat/domain/repositories/chat_session_factory.dart';
+import '../features/chat_history/data/repositories/chat_history_repository.dart';
 import '../features/settings/presentation/cubit/settings_cubit.dart';
 import '../features/settings/presentation/cubit/settings_state.dart';
 import '../features/settings/presentation/preferences_locale.dart';
@@ -35,6 +43,10 @@ class DevmateApp extends StatelessWidget {
     this.locale,
     this.chatHistory,
     this.environment,
+    ConnectionTester connectionTester = const ConnectionTesterImpl(),
+    BackupCodec backupCodec = const BackupCodecImpl(),
+    ChatReplyParser replyParser = const ChatReplyParserImpl(),
+    ChatSessionFactory sessionFactory = const ChatSessionFactoryImpl(),
   }) : _settings = settings,
        router = createRouter(
          training,
@@ -42,6 +54,10 @@ class DevmateApp extends StatelessWidget {
          catalog,
          settings: settings,
          chatHistory: chatHistory,
+         connectionTester: connectionTester,
+         backupCodec: backupCodec,
+         replyParser: replyParser,
+         sessionFactory: sessionFactory,
        ) {
     environment?.attachRouter(router);
   }

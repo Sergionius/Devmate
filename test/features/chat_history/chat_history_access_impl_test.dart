@@ -1,7 +1,7 @@
-import 'package:devmate/data/chat_history_repository.dart';
-import 'package:devmate/data/llm_chat_provider.dart';
+import 'package:devmate/features/chat/data/datasources/llm_chat_provider.dart';
 import 'package:devmate/features/chat/domain/entities/chat_message.dart';
 import 'package:devmate/features/chat_history/data/repositories/chat_history_access_impl.dart';
+import 'package:devmate/features/chat_history/data/repositories/chat_history_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sembast/sembast_memory.dart';
 

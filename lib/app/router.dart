@@ -3,11 +3,13 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/design_system/design_system.dart';
-import '../data/chat_history_repository.dart';
 import '../features/ai_settings/data/repositories/connection_tester_impl.dart';
 import '../features/ai_settings/domain/repositories/ai_settings_repository.dart';
+import '../features/ai_settings/domain/repositories/connection_tester.dart';
+import '../features/ai_settings/presentation/screens/ai_settings_screen.dart';
 import '../features/backup/data/datasources/transfer_defaults.dart';
 import '../features/backup/data/repositories/backup_codec_impl.dart';
+import '../features/backup/domain/repositories/backup_codec.dart';
 import '../features/backup/domain/usecases/backup_coordinator.dart';
 import '../features/backup/presentation/screens/data_settings_screen.dart';
 import '../features/catalog/presentation/cubit/catalog_cubit.dart';
@@ -15,8 +17,11 @@ import '../features/catalog/presentation/screens/edit_topic_screen.dart';
 import '../features/catalog/presentation/screens/topic_screen.dart';
 import '../features/chat/data/repositories/chat_reply_parser_impl.dart';
 import '../features/chat/data/repositories/chat_session_factory_impl.dart';
+import '../features/chat/domain/repositories/chat_reply_parser.dart';
+import '../features/chat/domain/repositories/chat_session_factory.dart';
 import '../features/chat/presentation/screens/chat_screen.dart';
 import '../features/chat_history/data/repositories/chat_history_access_impl.dart';
+import '../features/chat_history/data/repositories/chat_history_repository.dart';
 import '../features/chat_history/presentation/screens/chat_history_screen.dart';
 import '../features/home/presentation/screens/home_screen.dart';
 import '../features/practice/presentation/screens/practice_screen.dart';
@@ -29,7 +34,6 @@ import '../features/settings/presentation/screens/settings_screen.dart';
 import '../features/training/presentation/cubit/training_cubit.dart';
 import '../features/vacancy/presentation/screens/vacancy_screen.dart';
 import '../l10n/l10n.dart';
-import '../ui/ai_settings_screen.dart';
 
 /// Rebuilds [builder] whenever the settings cubit flips AI availability,
 /// replacing the previous global `aiDisabled` ValueNotifier.
@@ -90,11 +94,14 @@ GoRouter createRouter(
   CatalogCubit catalog, {
   SettingsCubit? settings,
   ChatHistoryRepository? chatHistory,
+  ConnectionTester connectionTester = const ConnectionTesterImpl(),
+  BackupCodec backupCodec = const BackupCodecImpl(),
+  ChatReplyParser replyParser = const ChatReplyParserImpl(),
+  ChatSessionFactory sessionFactory = const ChatSessionFactoryImpl(),
 }) {
   chatHistory ??= ChatHistoryRepository();
-  // Temporary default until the final boundary-enforcement task removes
-  // hidden construction: a standalone cubit over its own storage.
-  // A final local keeps type promotion valid inside the route closures.
+  // Standalone router tests may omit app-scoped settings; production passes
+  // the cubit from bootstrap. Keep a final local for the route closures.
   final SettingsCubit settingsCubit =
       settings ??
       SettingsCubit(PreferencesRepositoryImpl(PreferencesLocalDatasource()));
@@ -119,8 +126,8 @@ GoRouter createRouter(
         builder: (context, state) => _aiAware(
           settingsCubit,
           (aiDisabled) => VacancyScreen(
-            sessionFactory: const ChatSessionFactoryImpl(),
-            replyParser: const ChatReplyParserImpl(),
+            sessionFactory: sessionFactory,
+            replyParser: replyParser,
             catalog: catalog,
             settings: llmSettings,
             aiDisabled: aiDisabled,
@@ -139,14 +146,14 @@ GoRouter createRouter(
             path: 'ai',
             builder: (context, state) => AiSettingsScreen(
               settingsRepository: llmSettings,
-              connectionTester: const ConnectionTesterImpl(),
+              connectionTester: connectionTester,
             ),
           ),
           _route(
             path: 'data',
             builder: (context, state) => DataSettingsScreen(
               repository: BackupCoordinator(
-                codec: const BackupCodecImpl(),
+                codec: backupCodec,
                 aiSettings: llmSettings,
                 catalog: catalog.repository,
                 progress: training.repository,
@@ -168,8 +175,8 @@ GoRouter createRouter(
           _route(
             path: ':chatId',
             builder: (context, state) => ChatScreen(
-              sessionFactory: const ChatSessionFactoryImpl(),
-              replyParser: const ChatReplyParserImpl(),
+              sessionFactory: sessionFactory,
+              replyParser: replyParser,
               title: context.l10n.freeChatTitle,
               systemPrompt: context.l10n.freeSystemPrompt,
               intro: context.l10n.freeChatIntro,
@@ -195,8 +202,8 @@ GoRouter createRouter(
           );
           if (topic == null) return const NotFoundScreen();
           return ChatScreen(
-            sessionFactory: const ChatSessionFactoryImpl(),
-            replyParser: const ChatReplyParserImpl(),
+            sessionFactory: sessionFactory,
+            replyParser: replyParser,
             title: context.l10n.appendChatTitle(topic.title),
             systemPrompt: context.l10n.appendSystemPrompt(
               topic.title,
@@ -218,8 +225,8 @@ GoRouter createRouter(
       _route(
         path: '/chat/create',
         builder: (context, state) => ChatScreen(
-          sessionFactory: const ChatSessionFactoryImpl(),
-          replyParser: const ChatReplyParserImpl(),
+          sessionFactory: sessionFactory,
+          replyParser: replyParser,
           title: context.l10n.createChatTitle,
           systemPrompt: context.l10n.createSystemPrompt,
           intro: context.l10n.createChatIntro,
@@ -241,8 +248,8 @@ GoRouter createRouter(
           );
           if (topic == null) return const NotFoundScreen();
           return ChatScreen(
-            sessionFactory: const ChatSessionFactoryImpl(),
-            replyParser: const ChatReplyParserImpl(),
+            sessionFactory: sessionFactory,
+            replyParser: replyParser,
             title: context.l10n.topicChatTitle(topic.title),
             systemPrompt: context.l10n.topicSystemPrompt(
               topic.title,
@@ -273,8 +280,8 @@ GoRouter createRouter(
           if (question == null) return const NotFoundScreen();
           final draft = (state.extra is String) ? state.extra as String : '';
           return ChatScreen(
-            sessionFactory: const ChatSessionFactoryImpl(),
-            replyParser: const ChatReplyParserImpl(),
+            sessionFactory: sessionFactory,
+            replyParser: replyParser,
             title: context.l10n.questionChatTitle(index + 1),
             systemPrompt:
                 context.l10n.questionSystemPrompt(
@@ -337,8 +344,8 @@ GoRouter createRouter(
                 return const NotFoundScreen();
               }
               return ChatScreen(
-                sessionFactory: const ChatSessionFactoryImpl(),
-                replyParser: const ChatReplyParserImpl(),
+                sessionFactory: sessionFactory,
+                replyParser: replyParser,
                 title: context.l10n.appendChatTitle(topic.title),
                 systemPrompt: context.l10n.questionSystemPrompt(
                   question.prompt,

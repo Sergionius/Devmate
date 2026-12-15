@@ -66,8 +66,9 @@ class ChatCubit extends Cubit<ChatState> {
   AnswerUpdate? get answerUpdate => state.answerUpdate;
   List<ChatMessage> get messages => state.messages;
 
-  String? get appendTopicTitle =>
-      appendToTopic == null ? null : catalog?.topicById(appendToTopic!)?.title;
+  String? get appendTopicTitle => appendToTopic == null
+      ? null
+      : catalog?.topicById(appendToTopic!)?.title ?? appendToTopic;
 
   String? get retryPrompt {
     final history = state.messages;

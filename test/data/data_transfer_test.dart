@@ -1,8 +1,8 @@
 import 'dart:convert';
 
-import 'package:devmate/data/chat_history_repository.dart';
-import 'package:devmate/data/data_transfer.dart';
-import 'package:devmate/data/llm_chat_provider.dart';
+import 'package:devmate/features/backup/data/datasources/data_transfer.dart';
+import 'package:devmate/features/chat/data/datasources/llm_chat_provider.dart';
+import 'package:devmate/features/chat_history/data/repositories/chat_history_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

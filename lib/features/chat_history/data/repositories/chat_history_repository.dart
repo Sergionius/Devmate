@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:sembast/sembast.dart';
 
-import '../../../../data/llm_chat_provider.dart';
+import '../../../chat/data/datasources/llm_chat_provider.dart';
 import '../datasources/chat_history_factory_io.dart'
     if (dart.library.js_interop) '../datasources/chat_history_factory_web.dart'
     as platform;

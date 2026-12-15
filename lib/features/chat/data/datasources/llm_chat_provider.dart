@@ -145,15 +145,7 @@ Future<LlmErrorKind?> testLlmConnection(LlmSettings settings) async {
   }
 }
 
-abstract interface class ChatSession implements Listenable {
-  List<LlmChatMessage> get history;
-
-  Stream<String> sendMessageStream(String prompt, {bool retry = false});
-
-  void dispose();
-}
-
-class OpenAiCompatibleProvider implements ChatSession {
+class OpenAiCompatibleProvider {
   OpenAiCompatibleProvider({
     required this._settings,
     required this._systemPrompt,
@@ -168,24 +160,9 @@ class OpenAiCompatibleProvider implements ChatSession {
 
   bool _active = true;
   final _updates = StreamController<void>.broadcast(sync: true);
-  final _legacyListeners = <VoidCallback, List<StreamSubscription<void>>>{};
 
   /// Synchronous provider updates; subscriptions are owned by consumers.
   Stream<void> get updates => _updates.stream;
-
-  @override
-  void addListener(VoidCallback listener) {
-    final subscription = updates.listen((_) => listener());
-    (_legacyListeners[listener] ??= []).add(subscription);
-  }
-
-  @override
-  void removeListener(VoidCallback listener) {
-    final subscriptions = _legacyListeners[listener];
-    if (subscriptions == null || subscriptions.isEmpty) return;
-    unawaited(subscriptions.removeLast().cancel());
-    if (subscriptions.isEmpty) _legacyListeners.remove(listener);
-  }
 
   void _notify() {
     if (_active && !_updates.isClosed) _updates.add(null);
@@ -194,12 +171,10 @@ class OpenAiCompatibleProvider implements ChatSession {
   Completer<void>? _abort;
   StreamController<String>? _controller;
 
-  @override
   List<LlmChatMessage> get history => List.unmodifiable(_history);
   TopicDraft? get proposedDraft => _tools?.proposedDraft;
   AnswerUpdate? get proposedAnswerUpdate => _tools?.proposedAnswerUpdate;
 
-  @override
   Stream<String> sendMessageStream(String prompt, {bool retry = false}) {
     assert(_controller == null, 'Concurrent streams are not supported');
     if (retry &&
@@ -395,7 +370,6 @@ class OpenAiCompatibleProvider implements ChatSession {
     yield 'Too many tool calls. Please narrow the request and try again.';
   }
 
-  @override
   void dispose() {
     _tools?.dispose();
     _active = false;
@@ -407,12 +381,6 @@ class OpenAiCompatibleProvider implements ChatSession {
     if (controller != null && !controller.isClosed) {
       unawaited(controller.close());
     }
-    for (final subscriptions in _legacyListeners.values) {
-      for (final subscription in subscriptions) {
-        unawaited(subscription.cancel());
-      }
-    }
-    _legacyListeners.clear();
     unawaited(_updates.close());
   }
 }

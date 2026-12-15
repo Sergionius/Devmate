@@ -2,17 +2,17 @@ import 'dart:async';
 
 import 'package:devmate/app/router.dart';
 import 'package:devmate/core/design_system/design_system.dart';
-import 'package:devmate/data/chat_history_repository.dart';
-import 'package:devmate/data/llm_chat_provider.dart';
-import 'package:devmate/data/llm_settings.dart';
+import 'package:devmate/features/ai_settings/data/repositories/llm_settings_repository.dart';
 import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
 import 'package:devmate/features/catalog/presentation/cubit/catalog_cubit.dart';
+import 'package:devmate/features/chat/data/datasources/llm_chat_provider.dart';
 import 'package:devmate/features/chat/data/repositories/chat_reply_parser_impl.dart';
 import 'package:devmate/features/chat/data/repositories/chat_session_factory_impl.dart';
+import 'package:devmate/features/chat/presentation/screens/chat_screen.dart';
 import 'package:devmate/features/chat_history/data/repositories/chat_history_access_impl.dart';
+import 'package:devmate/features/chat_history/data/repositories/chat_history_repository.dart';
 import 'package:devmate/features/training/presentation/cubit/training_cubit.dart';
 import 'package:devmate/l10n/app_localizations.dart';
-import 'package:devmate/ui/chat_screen.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
@@ -25,6 +25,7 @@ import 'package:url_launcher_platform_interface/url_launcher_platform_interface.
 
 import '../support/fake_progress_repository.dart';
 import '../support/memory_secure_storage.dart';
+import '../support/test_chat_session.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -117,8 +118,8 @@ void main() {
               systemPrompt: 'sys',
               intro: 'Intro',
               settingsRepository: repoWith(configuredStorage),
-              sessionFactory: ChatSessionFactoryImpl(
-                legacySessionFactory: (_, _) => _FakeSession('Reply'),
+              sessionFactory: TestSessionFactory(
+                (_, _) => _FakeSession('Reply'),
               ),
             ),
           ),
@@ -176,9 +177,8 @@ void main() {
               systemPrompt: 'sys',
               intro: 'Intro',
               settingsRepository: repoWith(configuredStorage),
-              sessionFactory: ChatSessionFactoryImpl(
-                legacySessionFactory: (_, _) =>
-                    creations++ == 0 ? active : _FakeSession('New'),
+              sessionFactory: TestSessionFactory(
+                (_, _) => creations++ == 0 ? active : _FakeSession('New'),
               ),
             ),
           ),
@@ -239,9 +239,7 @@ void main() {
             settingsRepository: repoWith(configuredStorage),
             initialQuestion: 'What is a widget?',
             initialInput: 'My draft answer',
-            sessionFactory: ChatSessionFactoryImpl(
-              legacySessionFactory: (_, _) => session,
-            ),
+            sessionFactory: TestSessionFactory((_, _) => session),
           ),
         ),
       );
@@ -299,9 +297,7 @@ void main() {
           systemPrompt: 'sys',
           intro: 'Intro',
           settingsRepository: repoWith(configuredStorage),
-          sessionFactory: ChatSessionFactoryImpl(
-            legacySessionFactory: (_, _) => session,
-          ),
+          sessionFactory: TestSessionFactory((_, _) => session),
         ),
       ),
     );
@@ -360,9 +356,7 @@ void main() {
               systemPrompt: 'sys',
               intro: 'Intro',
               settingsRepository: repoWith(configuredStorage),
-              sessionFactory: ChatSessionFactoryImpl(
-                legacySessionFactory: (_, _) => session,
-              ),
+              sessionFactory: TestSessionFactory((_, _) => session),
             ),
           ),
         );
@@ -468,9 +462,8 @@ void main() {
               systemPrompt: 'sys',
               intro: 'Intro',
               settingsRepository: repoWith(configuredStorage),
-              sessionFactory: ChatSessionFactoryImpl(
-                legacySessionFactory: (_, _) =>
-                    _FakeSession(reply, splitChunks: false),
+              sessionFactory: TestSessionFactory(
+                (_, _) => _FakeSession(reply, splitChunks: false),
               ),
             ),
           ),
@@ -515,9 +508,8 @@ void main() {
               systemPrompt: 'sys',
               intro: 'Intro',
               settingsRepository: repoWith(configuredStorage),
-              sessionFactory: ChatSessionFactoryImpl(
-                legacySessionFactory: (_, _) =>
-                    _FakeSession(reply, splitChunks: false),
+              sessionFactory: TestSessionFactory(
+                (_, _) => _FakeSession(reply, splitChunks: false),
               ),
             ),
           ),
@@ -615,9 +607,7 @@ void main() {
           systemPrompt: 'sys',
           intro: 'Intro',
           settingsRepository: repo,
-          sessionFactory: ChatSessionFactoryImpl(
-            legacySessionFactory: (_, _) => session,
-          ),
+          sessionFactory: TestSessionFactory((_, _) => session),
         ),
       ),
     );
@@ -650,9 +640,7 @@ void main() {
             systemPrompt: 'sys',
             intro: 'Intro',
             settingsRepository: repo,
-            sessionFactory: ChatSessionFactoryImpl(
-              legacySessionFactory: (_, _) => session,
-            ),
+            sessionFactory: TestSessionFactory((_, _) => session),
           ),
         ),
       );
@@ -692,9 +680,7 @@ void main() {
           systemPrompt: 'sys',
           intro: 'Intro',
           settingsRepository: repoWith(configuredStorage),
-          sessionFactory: ChatSessionFactoryImpl(
-            legacySessionFactory: (_, _) => session,
-          ),
+          sessionFactory: TestSessionFactory((_, _) => session),
         ),
       ),
     );
@@ -749,9 +735,7 @@ void main() {
           systemPrompt: 'sys',
           intro: 'Intro',
           settingsRepository: repoWith(configuredStorage),
-          sessionFactory: ChatSessionFactoryImpl(
-            legacySessionFactory: (_, _) => session,
-          ),
+          sessionFactory: TestSessionFactory((_, _) => session),
         ),
       ),
     );
@@ -786,9 +770,7 @@ void main() {
           systemPrompt: 'sys',
           intro: 'Intro',
           settingsRepository: repoWith(configuredStorage),
-          sessionFactory: ChatSessionFactoryImpl(
-            legacySessionFactory: (_, _) => session,
-          ),
+          sessionFactory: TestSessionFactory((_, _) => session),
         ),
       ),
     );
@@ -834,9 +816,7 @@ void main() {
             systemPrompt: 'sys',
             intro: 'Intro',
             settingsRepository: repoWith(configuredStorage),
-            sessionFactory: ChatSessionFactoryImpl(
-              legacySessionFactory: (_, _) => session,
-            ),
+            sessionFactory: TestSessionFactory((_, _) => session),
           ),
         ),
       );
@@ -878,9 +858,7 @@ void main() {
           systemPrompt: 'sys',
           intro: 'Intro',
           settingsRepository: repoWith(configuredStorage),
-          sessionFactory: ChatSessionFactoryImpl(
-            legacySessionFactory: (_, _) => session,
-          ),
+          sessionFactory: TestSessionFactory((_, _) => session),
         ),
       ),
     );
@@ -921,9 +899,7 @@ void main() {
             systemPrompt: 'sys',
             intro: 'Intro',
             settingsRepository: repoWith(configuredStorage),
-            sessionFactory: ChatSessionFactoryImpl(
-              legacySessionFactory: (_, _) => session,
-            ),
+            sessionFactory: TestSessionFactory((_, _) => session),
           ),
         ),
       );
@@ -967,9 +943,7 @@ void main() {
           systemPrompt: 'sys',
           intro: 'Intro',
           settingsRepository: repoWith(configuredStorage),
-          sessionFactory: ChatSessionFactoryImpl(
-            legacySessionFactory: (_, _) => session,
-          ),
+          sessionFactory: TestSessionFactory((_, _) => session),
         ),
       ),
     );
@@ -1018,9 +992,7 @@ void main() {
           systemPrompt: 'sys',
           intro: 'Intro',
           settingsRepository: repoWith(configuredStorage),
-          sessionFactory: ChatSessionFactoryImpl(
-            legacySessionFactory: (_, _) => session,
-          ),
+          sessionFactory: TestSessionFactory((_, _) => session),
         ),
       ),
     );
@@ -1091,7 +1063,7 @@ class _TestUrlLauncher extends UrlLauncherPlatform {
   }
 }
 
-class _ScrollSession extends ChangeNotifier implements ChatSession {
+class _ScrollSession extends ChangeNotifier implements TestLegacySession {
   final _history = <LlmChatMessage>[
     for (var i = 0; i < 28; i++) ...[
       LlmChatMessage(LlmRole.user, 'Archived question $i'),
@@ -1132,7 +1104,7 @@ class _ScrollSession extends ChangeNotifier implements ChatSession {
   }
 }
 
-class _FailingSession extends ChangeNotifier implements ChatSession {
+class _FailingSession extends ChangeNotifier implements TestLegacySession {
   final _history = <LlmChatMessage>[];
   var attempts = 0;
 
@@ -1162,7 +1134,7 @@ class _FailingSession extends ChangeNotifier implements ChatSession {
   }
 }
 
-class _SlowStartSession extends ChangeNotifier implements ChatSession {
+class _SlowStartSession extends ChangeNotifier implements TestLegacySession {
   final List<LlmChatMessage> _history = [];
   Completer<void>? _gate;
 
@@ -1204,7 +1176,7 @@ class _FailingChatHistoryRepository extends ChatHistoryRepository {
   }
 }
 
-class _FakeSession extends ChangeNotifier implements ChatSession {
+class _FakeSession extends ChangeNotifier implements TestLegacySession {
   _FakeSession(this._reply, {this.splitChunks = true});
 
   final String _reply;

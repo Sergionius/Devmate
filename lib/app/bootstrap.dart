@@ -3,12 +3,16 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/platform/app_environment.dart';
-import '../data/chat_history_repository.dart';
 import '../features/ai_settings/domain/repositories/ai_settings_repository.dart';
+import '../features/ai_settings/domain/repositories/connection_tester.dart';
+import '../features/backup/domain/repositories/backup_codec.dart';
 import '../features/catalog/data/datasources/question_catalog.dart';
 import '../features/catalog/data/datasources/user_topics_local_datasource.dart';
 import '../features/catalog/data/repositories/catalog_repository_impl.dart';
 import '../features/catalog/presentation/cubit/catalog_cubit.dart';
+import '../features/chat/domain/repositories/chat_reply_parser.dart';
+import '../features/chat/domain/repositories/chat_session_factory.dart';
+import '../features/chat_history/data/repositories/chat_history_repository.dart';
 import '../features/settings/domain/repositories/preferences_repository.dart';
 import '../features/settings/presentation/cubit/settings_cubit.dart';
 import '../features/settings/presentation/preferences_locale.dart';
@@ -31,7 +35,7 @@ import 'di/injection.dart';
 ///   settings, the catalog repository and its [CatalogCubit], the progress
 ///   repository and its [TrainingCubit], and chat history. Screens and
 ///   route builders must never dispose these shared instances.
-/// - Screen-scoped: ViewModels and text/scroll controllers created inside a
+/// - Screen-scoped: Cubits and text/scroll controllers created inside a
 ///   screen's state are owned by that state and disposed with it.
 ///
 /// The loading order is preserved from the previous `main()`: preferences
@@ -83,5 +87,9 @@ Future<DevmateApp> bootstrap() async {
     catalog: catalogCubit,
     settings: settings,
     chatHistory: ChatHistoryRepository(),
+    connectionTester: getIt<ConnectionTester>(),
+    backupCodec: getIt<BackupCodec>(),
+    replyParser: getIt<ChatReplyParser>(),
+    sessionFactory: getIt<ChatSessionFactory>(),
   );
 }

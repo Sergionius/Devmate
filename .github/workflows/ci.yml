@@ -25,6 +25,16 @@ jobs:
       - run: dart format --output=none --set-exit-if-changed lib test tools integration_test
       - run: flutter analyze
 
+      - name: Verify generated Dart code is fresh
+        run: |
+          dart run build_runner build
+          git diff --exit-code -- ':(glob)lib/**/*.freezed.dart' ':(glob)lib/**/*.g.dart' ':(glob)lib/**/injection.config.dart'
+          untracked=$(git ls-files --others --exclude-standard -- ':(glob)lib/**/*.freezed.dart' ':(glob)lib/**/*.g.dart' ':(glob)lib/**/injection.config.dart')
+          if [ -n "$untracked" ]; then
+            printf 'Untracked generated files:\n%s\n' "$untracked"
+            exit 1
+          fi
+
       - name: Verify generated catalog is fresh
         run: |
           python3 tools/generate_catalog.py

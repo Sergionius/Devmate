@@ -509,22 +509,22 @@ The legacy ViewModel remains only as a test-side baseline; remove it and the tem
 - Modify: `README.md` — current technical paths and code generation setup
 - Modify: `docs/adr/0001-state-management-without-frameworks.md`
 - Modify: `docs/adr/README.md`
-- Create: `docs/adr/0007-clean-architecture-and-cubit.md`
+- Create: `docs/adr/0007-feature-first-clean-architecture-and-cubit.md`
 - Modify: `.github/workflows/ci.yml`
 - Modify: affected tests and remaining imports in `lib/`, `test/`, and `integration_test/`
 
-- [ ] Remove temporary compatibility adapters, remaining legacy ViewModels, duplicate implementations, and obsolete imports.
-- [ ] Remove the old `lib/ui/`, `lib/data/`, `lib/domain/`, and `lib/platform/` directories after migrating all files still in use.
-- [ ] Verify that Domain classes, repositories, use cases, and Cubits do not directly access `get_it`.
-- [ ] Verify that Domain has no dependencies on Flutter, platform plugins, concrete storage implementations, or network clients.
-- [ ] Verify that screens do not construct concrete repository implementations.
-- [ ] Verify correct ownership and disposal of Cubit instances, subscriptions, network clients, and database connections.
-- [ ] Preserve existing test paths and names referenced by CI or update the corresponding commands alongside any changes.
-- [ ] Add CI verification for Freezed, json_serializable, and injectable code generation freshness, including detection of newly generated untracked files.
-- [ ] Preserve existing formatting, localization, catalog freshness, automated test, and Web scenario checks.
-- [ ] Update architectural documentation, the project structure description, feature development guidelines, and code generation commands.
-- [ ] Mark ADR-0001 as superseded by ADR-0007 without removing the historical decision.
-- [ ] Complete the final verification of all existing automated scenarios.
+- [x] Remove temporary compatibility adapters, remaining legacy ViewModels, duplicate implementations, and obsolete imports.
+- [x] Remove the old `lib/ui/`, `lib/data/`, `lib/domain/`, and `lib/platform/` directories after migrating all files still in use.
+- [x] Verify that Domain classes, repositories, use cases, and Cubits do not directly access `get_it`.
+- [x] Verify that Domain has no dependencies on Flutter, platform plugins, concrete storage implementations, or network clients.
+- [x] Verify that screens do not construct concrete repository implementations.
+- [x] Verify correct ownership and disposal of Cubit instances, subscriptions, network clients, and database connections.
+- [x] Preserve existing test paths and names referenced by CI or update the corresponding commands alongside any changes.
+- [x] Add CI verification for Freezed, json_serializable, and injectable code generation freshness, including detection of newly generated untracked files.
+- [x] Preserve existing formatting, localization, catalog freshness, automated test, and Web scenario checks.
+- [x] Update architectural documentation, the project structure description, feature development guidelines, and code generation commands.
+- [x] Mark ADR-0001 as superseded by ADR-0007 without removing the historical decision.
+- [x] Complete the final verification of all existing automated scenarios.
 
 ## Validation
 

@@ -1,4 +1,5 @@
-import 'package:devmate/data/llm_settings.dart';
+import 'package:devmate/features/ai_settings/data/repositories/llm_settings_repository.dart';
+import 'package:devmate/features/ai_settings/domain/entities/llm_settings.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/memory_secure_storage.dart';
