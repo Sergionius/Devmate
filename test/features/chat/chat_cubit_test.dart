@@ -244,8 +244,8 @@ void main() {
   test('answer edit is applied only after confirmation', () async {
     final catalog = CatalogRepositoryImpl(
       baseTopics: [
-        const InterviewTopic('t1', 'Topic', '', [
-          InterviewQuestion('q1', 'Old?', 'Old'),
+        InterviewTopic('t1', 'Topic', '', [
+          const InterviewQuestion('q1', 'Old?', 'Old'),
         ]),
       ],
     );

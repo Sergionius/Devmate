@@ -15,6 +15,6 @@ abstract class SearchState with _$SearchState {
   const factory SearchState({
     @Default('') String query,
     @Default(false) bool includeAnswers,
-    @Default(CatalogSearchResults([], [])) CatalogSearchResults results,
+    @Default(CatalogSearchResults.empty) CatalogSearchResults results,
   }) = _SearchState;
 }

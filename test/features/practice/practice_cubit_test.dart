@@ -9,9 +9,9 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../support/fake_progress_repository.dart';
 
 void main() {
-  const topic = InterviewTopic('t1', 'Topic', 'Description', [
-    InterviewQuestion('q1', 'First?', 'First answer.'),
-    InterviewQuestion('q2', 'Second?', 'Second answer.'),
+  final topic = InterviewTopic('t1', 'Topic', 'Description', [
+    const InterviewQuestion('q1', 'First?', 'First answer.'),
+    const InterviewQuestion('q2', 'Second?', 'Second answer.'),
   ]);
 
   PracticeCubit cubitOver(

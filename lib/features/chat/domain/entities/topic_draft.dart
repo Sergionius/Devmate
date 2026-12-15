@@ -1,5 +1,9 @@
 class TopicDraft {
-  const TopicDraft(this.title, this.description, this.questions);
+  TopicDraft(
+    this.title,
+    this.description,
+    Iterable<(String prompt, String answer)> questions,
+  ) : questions = List.unmodifiable(questions);
 
   final String? title;
   final String? description;

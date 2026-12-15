@@ -11,7 +11,7 @@ class BackupDocument {
     List<ChatArchiveSnapshot>? chats,
     this.exportedAt,
   }) : scores = Map.unmodifiable(scores),
-       preferences = preferences == null ? null : Map.unmodifiable(preferences),
+       preferences = preferences == null ? null : _freezeMap(preferences),
        ai = ai == null ? null : Map.unmodifiable(ai),
        chats = chats == null ? null : List.unmodifiable(chats);
 
@@ -28,3 +28,14 @@ class BackupDocument {
   int get scoreCount => scores.length;
   int? get chatCount => chats?.length;
 }
+
+Map<String, dynamic> _freezeMap(Map<String, dynamic> value) => Map.unmodifiable(
+  {for (final entry in value.entries) entry.key: _freezeValue(entry.value)},
+);
+
+Object? _freezeValue(Object? value) => switch (value) {
+  Map<String, dynamic> map => _freezeMap(map),
+  List<dynamic> list => List.unmodifiable(list.map(_freezeValue)),
+  Set<dynamic> set => Set.unmodifiable(set.map(_freezeValue)),
+  _ => value,
+};

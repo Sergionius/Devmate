@@ -5,17 +5,17 @@ import 'package:devmate/features/training/domain/entities/training_progress.dart
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  const empty = InterviewTopic('empty', 'Empty', '', []);
-  const first = InterviewTopic('first', 'First', '', [
-    InterviewQuestion('q1', 'One', 'Answer'),
-    InterviewQuestion('q2', 'Two', 'Answer'),
+  final empty = InterviewTopic('empty', 'Empty', '', []);
+  final first = InterviewTopic('first', 'First', '', [
+    const InterviewQuestion('q1', 'One', 'Answer'),
+    const InterviewQuestion('q2', 'Two', 'Answer'),
   ]);
-  const second = InterviewTopic('second', 'Second', '', [
-    InterviewQuestion('q3', 'Three', 'Answer'),
+  final second = InterviewTopic('second', 'Second', '', [
+    const InterviewQuestion('q3', 'Three', 'Answer'),
   ]);
 
   test('selects the first unanswered question in catalog order', () {
-    const progress = TrainingProgress(initialScores: {'q1': 10});
+    final progress = TrainingProgress(initialScores: {'q1': 10});
     final target = nextPracticeTarget([empty, first, second], progress)!;
     expect(target.topic.id, 'first');
     expect(target.index, 1);
@@ -23,7 +23,7 @@ void main() {
   });
 
   test('repeats the first nonempty topic once everything is answered', () {
-    const progress = TrainingProgress(
+    final progress = TrainingProgress(
       initialScores: {'q1': 10, 'q2': 5, 'q3': 10},
     );
     final target = nextPracticeTarget([empty, first, second], progress)!;

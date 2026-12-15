@@ -10,7 +10,9 @@ import '../../domain/entities/interview_topic.dart';
 /// is part of the storage contract and must not change; unknown or
 /// malformed entries are ignored, matching the historical decoder.
 CatalogOverrides catalogOverridesFromJson(Map<String, dynamic> json) {
-  final result = CatalogOverrides();
+  final questionEditsResult = <String, (String, String)>{};
+  final deletedQuestionIds = <String>{};
+  final topicEditsResult = <String, (String, String)>{};
   final questionEdits = json['questionEdits'];
   if (questionEdits is Map<String, dynamic>) {
     for (final entry in questionEdits.entries) {
@@ -18,7 +20,7 @@ CatalogOverrides catalogOverridesFromJson(Map<String, dynamic> json) {
       if (value is Map<String, dynamic> &&
           value['prompt'] is String &&
           value['answer'] is String) {
-        result.questionEdits[entry.key] = (
+        questionEditsResult[entry.key] = (
           value['prompt'] as String,
           value['answer'] as String,
         );
@@ -27,7 +29,7 @@ CatalogOverrides catalogOverridesFromJson(Map<String, dynamic> json) {
   }
   final deleted = json['deletedQuestionIds'];
   if (deleted is List) {
-    result.deletedQuestionIds.addAll([
+    deletedQuestionIds.addAll([
       for (final id in deleted)
         if (id is String) id,
     ]);
@@ -39,14 +41,18 @@ CatalogOverrides catalogOverridesFromJson(Map<String, dynamic> json) {
       if (value is Map<String, dynamic> &&
           value['title'] is String &&
           value['description'] is String) {
-        result.topicEdits[entry.key] = (
+        topicEditsResult[entry.key] = (
           value['title'] as String,
           value['description'] as String,
         );
       }
     }
   }
-  return result;
+  return CatalogOverrides(
+    questionEdits: questionEditsResult,
+    deletedQuestionIds: deletedQuestionIds,
+    topicEdits: topicEditsResult,
+  );
 }
 
 Map<String, dynamic> catalogOverridesToJson(CatalogOverrides overrides) => {

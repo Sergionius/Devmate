@@ -196,28 +196,33 @@ Neither direct imports nor indirect callbacks may be used to connect one feature
 **Files:**
 - Modify: `lib/features/catalog/domain/entities/interview_topic.dart`
 - Modify: `lib/features/catalog/domain/entities/catalog_overrides.dart`
-- Modify: `lib/features/catalog/domain/usecases/compose_catalog.dart`
+- Modify: `lib/features/catalog/data/models/catalog_payloads.dart`
 - Modify: `lib/features/catalog/data/repositories/catalog_repository_impl.dart`
+- Modify: `lib/features/catalog/data/datasources/question_catalog.dart` (generated)
+- Modify: `lib/features/catalog/presentation/cubit/catalog_cubit.dart`
 - Modify: `lib/features/training/domain/entities/training_progress.dart`
 - Modify: `lib/features/chat/domain/entities/topic_draft.dart`
-- Modify: `lib/features/chat/domain/entities/chat_message.dart`
-- Modify: `lib/features/chat_history/domain/entities/chat_archive.dart`
+- Modify: `lib/features/chat_history/presentation/cubit/chat_history_cubit.dart`
 - Modify: `lib/features/backup/domain/entities/backup_document.dart`
-- Modify: affected feature states and entity construction sites
-- Modify: `tools/generate_catalog.py` only if required by entity constructor changes
+- Modify: `lib/features/search/domain/usecases/search_catalog.dart`
+- Modify: `lib/features/search/presentation/cubit/search_state.dart` and generated state
+- Modify: `lib/features/vacancy/presentation/cubit/vacancy_cubit.dart`
+- Modify: `tools/generate_catalog.py`
+- Modify: affected existing test fixtures and topic constructors in `test/`
 - Modify: `test/features/catalog/catalog_cubit_test.dart`
-- Modify: `test/data/topic_catalog_test.dart`
+- Modify: `test/features/chat_history/chat_history_cubit_test.dart`
+- Modify: `test/ui/vacancy_view_model_test.dart`
 - Create: `test/core/immutable_snapshots_test.dart`
 
-- [ ] Audit collections exposed through Domain entities, repository snapshots, and Freezed states.
-- [ ] Prevent callers from mutating published lists, maps, sets, and nested collections.
-- [ ] Defensively copy externally supplied mutable collections at ownership boundaries.
-- [ ] Prevent mutation of an original input collection from changing an already published snapshot.
-- [ ] Preserve efficient immutable construction of the generated built-in question catalog and its existing const declarations where possible.
-- [ ] Preserve the current question and topic identity rules.
-- [ ] Ensure repository mutations replace snapshots rather than modifying previously emitted objects.
-- [ ] Verify that Freezed state comparisons cannot be invalidated by external collection mutation.
-- [ ] Verify that catalog composition, progress calculation, chat drafts, and backup snapshots remain behaviorally equivalent.
+- [x] Audit collections exposed through Domain entities, repository snapshots, and Freezed states.
+- [x] Prevent callers from mutating published lists, maps, sets, and nested collections in the migrated entity and state paths.
+- [x] Defensively copy externally supplied mutable collections at ownership boundaries.
+- [x] Prevent mutation of an original input collection from changing an already published snapshot.
+- [x] Preserve const question values and efficient immutable built-in catalog construction; use an immutable top-level list where defensive entity copies require non-const topic construction.
+- [x] Preserve the current question and topic identity rules and catalog content.
+- [x] Ensure repository mutations replace snapshots rather than modifying previously emitted objects.
+- [x] Verify that Freezed state comparisons cannot be invalidated through the migrated collection producers.
+- [x] Verify that catalog composition, progress calculation, search, chat drafts, and backup snapshots remain behaviorally equivalent.
 
 ### Task 4: Establish the shared typed failure policy and remove unsafe diagnostics
 

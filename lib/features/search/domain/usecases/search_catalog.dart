@@ -3,7 +3,6 @@ import '../../../catalog/domain/entities/interview_topic.dart';
 
 /// Pure catalog search: finds topics and questions matching every term of
 /// [query], case-insensitively, keeping the navigable question indexes.
-
 class QuestionSearchHit {
   const QuestionSearchHit(this.topic, this.question, this.index, this.inAnswer);
 
@@ -14,7 +13,17 @@ class QuestionSearchHit {
 }
 
 class CatalogSearchResults {
-  const CatalogSearchResults(this.topics, this.questions);
+  factory CatalogSearchResults(
+    Iterable<InterviewTopic> topics,
+    Iterable<QuestionSearchHit> questions,
+  ) => CatalogSearchResults._(
+    List.unmodifiable(topics),
+    List.unmodifiable(questions),
+  );
+
+  const CatalogSearchResults._(this.topics, this.questions);
+
+  static const empty = CatalogSearchResults._([], []);
 
   final List<InterviewTopic> topics;
   final List<QuestionSearchHit> questions;
@@ -27,7 +36,7 @@ CatalogSearchResults searchCatalog(
 }) {
   final terms = query.trim().toLowerCase().split(RegExp(r'\s+'));
   if (terms.length == 1 && terms.single.isEmpty) {
-    return const CatalogSearchResults([], []);
+    return CatalogSearchResults.empty;
   }
 
   bool matches(String value) {

@@ -17,7 +17,7 @@ import 'catalog_state.dart';
 /// state.
 class CatalogCubit extends Cubit<CatalogState> {
   CatalogCubit(this._repository)
-    : super(CatalogState(topics: List.of(_repository.topics))) {
+    : super(CatalogState(topics: List.unmodifiable(_repository.topics))) {
     _subscription = _repository.updates.listen((_) => _syncFromRepository());
   }
 
@@ -36,7 +36,7 @@ class CatalogCubit extends Cubit<CatalogState> {
   }
 
   void _syncFromRepository() =>
-      emit(CatalogState(topics: List.of(_repository.topics)));
+      emit(CatalogState(topics: List.unmodifiable(_repository.topics)));
 
   @override
   Future<void> close() async {

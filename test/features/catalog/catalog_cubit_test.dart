@@ -47,6 +47,8 @@ void main() {
       repository.topics.map((topic) => topic.id),
     );
     expect(cubit.state.topics, isNotEmpty);
+    expect(cubit.state.topics.clear, throwsUnsupportedError);
+    expect(repository.topics.clear, throwsUnsupportedError);
   });
 
   test('load() reads persisted user topics into the state', () async {

@@ -16,7 +16,7 @@ class ChatHistoryCubit extends Cubit<ChatHistoryState> {
     try {
       final chats = await _repository.list();
       if (!isClosed && version == _loadVersion) {
-        emit(state.copyWith(loading: false, chats: chats));
+        emit(state.copyWith(loading: false, chats: List.unmodifiable(chats)));
       }
     } catch (_) {
       if (!isClosed && version == _loadVersion) {

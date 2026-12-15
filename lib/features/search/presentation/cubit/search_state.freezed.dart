@@ -214,7 +214,7 @@ return $default(_that.query,_that.includeAnswers,_that.results);case _:
 
 
 class _SearchState implements SearchState {
-  const _SearchState({this.query = '', this.includeAnswers = false, this.results = const CatalogSearchResults([], [])});
+  const _SearchState({this.query = '', this.includeAnswers = false, this.results = CatalogSearchResults.empty});
   
 
 @override@JsonKey() final  String query;

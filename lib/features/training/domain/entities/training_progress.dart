@@ -8,18 +8,17 @@ import '../../../catalog/domain/entities/interview_topic.dart';
 /// catalog identifiers, so this map keys directly into the composed
 /// catalog.
 class TrainingProgress {
-  /// The stored map is never mutated by this class and every operation
-  /// returns new maps; the const constructor only accepts const defaults,
-  /// runtime snapshots are built from freshly computed maps.
-  const TrainingProgress({Map<String, int> initialScores = const {}})
-    : _scores = initialScores;
+  factory TrainingProgress({Map<String, int> initialScores = const {}}) =>
+      TrainingProgress._(Map.unmodifiable(initialScores));
 
-  static const TrainingProgress empty = TrainingProgress();
+  const TrainingProgress._(this._scores);
+
+  static const TrainingProgress empty = TrainingProgress._({});
 
   final Map<String, int> _scores;
 
-  /// Unmodifiable view of the scores.
-  Map<String, int> get scores => Map.unmodifiable(_scores);
+  /// Unmodifiable score snapshot.
+  Map<String, int> get scores => _scores;
 
   /// Total XP across all answered questions.
   int get points => _scores.values.fold(0, (sum, value) => sum + value);

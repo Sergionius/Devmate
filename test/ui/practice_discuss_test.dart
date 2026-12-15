@@ -10,8 +10,8 @@ import 'package:material_ui/material_ui.dart';
 import '../support/fake_progress_repository.dart';
 
 void main() {
-  const topic = InterviewTopic('t1', 'Topic', 'Description', [
-    InterviewQuestion('q1', 'Question?', 'Reference.'),
+  final topic = InterviewTopic('t1', 'Topic', 'Description', [
+    const InterviewQuestion('q1', 'Question?', 'Reference.'),
   ]);
 
   Future<GoRouter> pumpPractice(

@@ -624,7 +624,7 @@ void main() {
       baseTopics: [],
     );
     final session = _ProposalSession(
-      topic: const TopicDraft('Dart', null, [
+      topic: TopicDraft('Dart', null, [
         ('What is an isolate?', 'A separate memory heap.'),
       ]),
     );

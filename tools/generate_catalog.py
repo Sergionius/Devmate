@@ -56,7 +56,7 @@ def render_locale(data: dict, const_name: str) -> str:
                 raise SystemExit(f"Duplicate question id: {question['id']}")
             seen_question_ids.add(question["id"])
             questions.append(
-                "      InterviewQuestion(\n"
+                "      const InterviewQuestion(\n"
                 f"        {dart_string(question['id'])},\n"
                 f"        {dart_string(question['prompt'])},\n"
                 f"        {dart_string(question['answer'])},\n"
@@ -70,7 +70,7 @@ def render_locale(data: dict, const_name: str) -> str:
             "    [\n" + "\n".join(questions) + "\n    ],\n  ),"
         )
     body = "\n".join(blocks)
-    return f"const {const_name} = <InterviewTopic>[\n{body}\n];\n"
+    return f"final {const_name} = List<InterviewTopic>.unmodifiable([\n{body}\n]);\n"
 
 
 def main() -> None:
@@ -91,7 +91,7 @@ def main() -> None:
         + render_locale(data_by_locale["ru"], "questionCatalogRu")
         + "\n"
         + render_locale(data_by_locale["en"], "questionCatalogEn")
-        + "\nconst questionCatalog = questionCatalogRu;\n\n"
+        + "\nfinal questionCatalog = questionCatalogRu;\n\n"
         "List<InterviewTopic> questionCatalogFor(String languageCode) =>\n"
         "    languageCode == 'ru' ? questionCatalogRu : questionCatalogEn;\n\n"
         "InterviewTopic? topicById(String id) {\n"

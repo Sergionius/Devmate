@@ -34,8 +34,8 @@ void main() {
     }
     final catalog = CatalogRepositoryImpl(
       baseTopics: [
-        const InterviewTopic('tool-test-topic', 'Dart', '', [
-          InterviewQuestion(
+        InterviewTopic('tool-test-topic', 'Dart', '', [
+          const InterviewQuestion(
             'tool-test-question',
             'What is an isolate?',
             'It has a separate memory heap.',

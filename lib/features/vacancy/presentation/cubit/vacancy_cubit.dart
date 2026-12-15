@@ -107,14 +107,14 @@ class VacancyCubit extends Cubit<VacancyState> {
   void removeQuestion(int index) {
     if (state.phase != VacancyPhase.preview) return;
     final updated = [...state.questions]..removeAt(index);
-    emit(state.copyWith(questions: updated));
+    emit(state.copyWith(questions: List.unmodifiable(updated)));
   }
 
   void updateQuestion(int index, String prompt, String answer) {
     if (state.phase != VacancyPhase.preview) return;
     final updated = [...state.questions];
     updated[index] = (prompt.trim(), answer.trim());
-    emit(state.copyWith(questions: updated));
+    emit(state.copyWith(questions: List.unmodifiable(updated)));
   }
 
   Future<bool> save({

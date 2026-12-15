@@ -76,8 +76,8 @@ void main() {
     );
     catalog = CatalogRepositoryImpl(
       baseTopics: [
-        const InterviewTopic('existing', 'Flutter', 'UI', [
-          InterviewQuestion('q0', 'Old?', 'Old answer'),
+        InterviewTopic('existing', 'Flutter', 'UI', [
+          const InterviewQuestion('q0', 'Old?', 'Old answer'),
         ]),
       ],
     );

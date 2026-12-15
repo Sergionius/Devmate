@@ -53,6 +53,22 @@ void main() {
     await cubit.close();
   });
 
+  test('loaded chat summaries are copied into an immutable snapshot', () async {
+    final repo = _History();
+    final cubit = ChatHistoryCubit(repo);
+    final loading = cubit.load();
+    final chats = [
+      ChatSummary(id: 'chat', title: 'Saved', updatedAt: DateTime.utc(2025)),
+    ];
+    repo.pending.single.complete(chats);
+    await loading;
+
+    chats.clear();
+    expect(cubit.state.chats, hasLength(1));
+    expect(cubit.state.chats.clear, throwsUnsupportedError);
+    await cubit.close();
+  });
+
   test('only deletes a newly created conversation when it is empty', () async {
     final repo = _History();
     final cubit = ChatHistoryCubit(repo);

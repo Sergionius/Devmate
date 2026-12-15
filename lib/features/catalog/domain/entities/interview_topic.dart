@@ -1,12 +1,18 @@
+import 'dart:collection';
+
 import 'interview_question.dart';
 
 /// An interview topic: a titled group of [InterviewQuestion]s.
 ///
-/// Immutable value object shared by every layer; the composed catalog is a
-/// list of these entities where built-in topics, user topics, extra
-/// questions, and overrides are already merged.
+/// The question list is defensively copied and cannot be changed after
+/// construction, so published catalog snapshots remain stable.
 class InterviewTopic {
-  const InterviewTopic(this.id, this.title, this.description, this.questions);
+  InterviewTopic(
+    this.id,
+    this.title,
+    this.description,
+    Iterable<InterviewQuestion> questions,
+  ) : questions = UnmodifiableListView(List.of(questions));
 
   final String id;
   final String title;

@@ -65,8 +65,8 @@ void main() {
       });
       final catalog = CatalogRepositoryImpl(
         baseTopics: [
-          const InterviewTopic('topic', 'Dart', '', [
-            InterviewQuestion(
+          InterviewTopic('topic', 'Dart', '', [
+            const InterviewQuestion(
               'question',
               'What is an isolate?',
               'Separate memory.',

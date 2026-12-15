@@ -61,11 +61,13 @@ class CatalogRepositoryImpl implements CatalogRepository {
   void _notify() => _updates.add(null);
 
   @override
-  List<InterviewTopic> get topics => composeCatalog(
-    baseTopics: _baseTopics,
-    userTopics: _userList,
-    extraQuestions: _extraQuestions,
-    overrides: _overrides,
+  List<InterviewTopic> get topics => List.unmodifiable(
+    composeCatalog(
+      baseTopics: _baseTopics,
+      userTopics: _userList,
+      extraQuestions: _extraQuestions,
+      overrides: _overrides,
+    ),
   );
 
   @override
@@ -173,12 +175,17 @@ class CatalogRepositoryImpl implements CatalogRepository {
       (topic) => topic.questions.every((q) => q.id != questionId),
     );
     if (isBuiltin) {
-      final updated = _overrides.copy();
+      final questionEdits = {..._overrides.questionEdits};
       if (_matchesBuiltin(questionId, trimmedPrompt, trimmedAnswer)) {
-        updated.questionEdits.remove(questionId);
+        questionEdits.remove(questionId);
       } else {
-        updated.questionEdits[questionId] = (trimmedPrompt, trimmedAnswer);
+        questionEdits[questionId] = (trimmedPrompt, trimmedAnswer);
       }
+      final updated = CatalogOverrides(
+        questionEdits: questionEdits,
+        deletedQuestionIds: _overrides.deletedQuestionIds,
+        topicEdits: _overrides.topicEdits,
+      );
       await _persistOverrides(updated);
       _overrides = updated;
     } else {
@@ -221,8 +228,11 @@ class CatalogRepositoryImpl implements CatalogRepository {
       (topic) => topic.questions.every((q) => q.id != questionId),
     );
     if (isBuiltin) {
-      final updated = _overrides.copy();
-      updated.deletedQuestionIds.add(questionId);
+      final updated = CatalogOverrides(
+        questionEdits: _overrides.questionEdits,
+        deletedQuestionIds: {..._overrides.deletedQuestionIds, questionId},
+        topicEdits: _overrides.topicEdits,
+      );
       await _persistOverrides(updated);
       _overrides = updated;
     } else {
@@ -265,8 +275,14 @@ class CatalogRepositoryImpl implements CatalogRepository {
       await _persistUserTopics(updated);
       _userList = updated;
     } else {
-      final updated = _overrides.copy();
-      updated.topicEdits[topicId] = (title.trim(), description.trim());
+      final updated = CatalogOverrides(
+        questionEdits: _overrides.questionEdits,
+        deletedQuestionIds: _overrides.deletedQuestionIds,
+        topicEdits: {
+          ..._overrides.topicEdits,
+          topicId: (title.trim(), description.trim()),
+        },
+      );
       await _persistOverrides(updated);
       _overrides = updated;
     }

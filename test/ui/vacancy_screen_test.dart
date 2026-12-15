@@ -77,9 +77,9 @@ void main() {
           replyParser: const ChatReplyParserImpl(),
           catalog: CatalogCubit(
             CatalogRepositoryImpl(
-              baseTopics: const [
+              baseTopics: [
                 InterviewTopic('existing', 'Flutter', 'UI', [
-                  InterviewQuestion(
+                  const InterviewQuestion(
                     'q',
                     'What is a widget?',
                     'An immutable description.',

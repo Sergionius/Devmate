@@ -14,8 +14,8 @@ import '../support/fake_progress_repository.dart';
 void main() {
   final catalog = CatalogRepositoryImpl(
     baseTopics: [
-      const InterviewTopic('t1', 'Dart', 'Language', [
-        InterviewQuestion(
+      InterviewTopic('t1', 'Dart', 'Language', [
+        const InterviewQuestion(
           'q1',
           'What is an isolate?',
           'A separate Dart memory heap.',
