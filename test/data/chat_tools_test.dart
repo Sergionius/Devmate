@@ -100,6 +100,17 @@ void main() {
     },
   );
 
+  test('progress tool is omitted when progress is unavailable', () async {
+    final tools = ChatTools(catalog: catalog);
+    addTearDown(tools.dispose);
+    expect(
+      tools.definitions.map((tool) => tool.function.name),
+      isNot(contains('get_progress')),
+    );
+    final result = jsonDecode(await tools.execute('get_progress', '{}'));
+    expect(result['error'], isNotNull);
+  });
+
   test('completion tool is scoped to the current practice question', () async {
     final progress = FakeProgressRepository();
     await progress.load();

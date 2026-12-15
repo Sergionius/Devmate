@@ -9,10 +9,14 @@ import 'package:devmate/features/catalog/data/repositories/catalog_repository_im
 import 'package:devmate/features/catalog/domain/entities/interview_question.dart';
 import 'package:devmate/features/catalog/domain/entities/interview_topic.dart';
 import 'package:devmate/features/chat/data/repositories/chat_reply_parser_impl.dart';
+import 'package:devmate/features/chat/domain/entities/chat_context.dart';
 import 'package:devmate/features/chat/domain/entities/topic_draft.dart';
 import 'package:devmate/features/chat/domain/repositories/chat_reply_parser.dart';
 import 'package:devmate/features/chat/domain/repositories/chat_session.dart';
 import 'package:devmate/features/chat/domain/repositories/chat_session_factory.dart';
+import 'package:devmate/features/chat/domain/usecases/apply_chat_draft.dart';
+import 'package:devmate/features/chat/domain/usecases/initialize_chat_session.dart';
+import 'package:devmate/features/chat/domain/usecases/send_chat_message.dart';
 import 'package:devmate/features/chat/presentation/cubit/chat_cubit.dart';
 import 'package:devmate/features/chat/presentation/cubit/chat_state.dart';
 import 'package:devmate/features/chat_history/domain/entities/chat_message.dart';
@@ -64,6 +68,7 @@ class _Session implements ChatSessionPort {
       text: text,
     );
     _events.add(ChatSessionUpdated(_messages));
+    _events.add(const ChatSessionCompleted());
     _response.add(text);
   }
 
@@ -120,8 +125,7 @@ Future<ChatCubit> _makeCubit(
   _Session session, {
   _History? history,
   CatalogRepositoryImpl? catalog,
-  String? appendToTopic,
-  String? editQuestionId,
+  ChatContext? context,
   ChatReplyParser? parser,
 }) async {
   final settings = LlmSettingsRepository(storage: MemorySecureStorage());
@@ -132,16 +136,25 @@ Future<ChatCubit> _makeCubit(
       apiKey: 'key',
     ),
   );
+  final sessionFactory = _Factory(session);
+  final chatContext =
+      context ??
+      (history == null
+          ? const NewTopicCreationContext()
+          : const FreeConversationContext(chatId: 'chat'));
   final cubit = ChatCubit(
-    settingsRepository: settings,
-    sessionFactory: _Factory(session),
-    replyParser: parser ?? _Parser(),
+    context: chatContext,
+    systemPrompt: '',
     catalog: catalog,
-    catalogEditor: catalog,
-    appendToTopic: appendToTopic,
-    editQuestionId: editQuestionId,
-    historyRepository: history,
-    chatId: history == null ? null : 'chat',
+    replyParser: parser ?? _Parser(),
+    initializeSession: InitializeChatSession(
+      settingsRepository: settings,
+      sessionFactory: sessionFactory,
+      catalog: catalog,
+      historyRepository: history,
+    ),
+    sendMessage: SendChatMessage(historyRepository: history),
+    applyChatDraft: ApplyChatDraft(catalog),
   );
   await cubit.loadSettings();
   return cubit;
@@ -228,10 +241,19 @@ void main() {
 
   test('unconfigured settings never create a session', () async {
     final session = _Session();
+    final settings = LlmSettingsRepository(storage: MemorySecureStorage());
+    final factory = _Factory(session);
     final cubit = ChatCubit(
-      settingsRepository: LlmSettingsRepository(storage: MemorySecureStorage()),
-      sessionFactory: _Factory(session),
+      context: const FreeConversationContext(),
+      systemPrompt: '',
+      catalog: null,
       replyParser: _Parser(),
+      initializeSession: InitializeChatSession(
+        settingsRepository: settings,
+        sessionFactory: factory,
+      ),
+      sendMessage: const SendChatMessage(),
+      applyChatDraft: const ApplyChatDraft(null),
     );
     await cubit.loadSettings();
     expect(cubit.state.phase, ChatPhase.ready);
@@ -277,7 +299,7 @@ void main() {
     final cubit = await _makeCubit(
       session,
       catalog: catalog,
-      editQuestionId: 'q1',
+      context: const QuestionEditingContext(questionId: 'q1'),
       parser: const ChatReplyParserImpl(),
     );
     final sending = cubit.send('update');

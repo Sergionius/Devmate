@@ -21,8 +21,8 @@ class ChatSessionFactoryImpl implements ChatSessionFactory {
         catalog: request.catalog,
         progress: request.progress,
         searchConfiguration: request.searchConfiguration,
-        allowedEditQuestionId: request.editQuestionId,
-        allowedCompleteQuestionId: request.completeQuestionId,
+        allowedEditQuestionId: request.context.editableQuestionId,
+        allowedCompleteQuestionId: request.context.completableQuestionId,
         answerRecorder: request.answerRecorder,
       ),
     );

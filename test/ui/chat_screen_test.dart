@@ -10,6 +10,7 @@ import 'package:devmate/features/catalog/presentation/cubit/catalog_cubit.dart';
 import 'package:devmate/features/chat/data/datasources/llm_chat_provider.dart';
 import 'package:devmate/features/chat/data/repositories/chat_reply_parser_impl.dart';
 import 'package:devmate/features/chat/data/repositories/chat_session_factory_impl.dart';
+import 'package:devmate/features/chat/domain/entities/chat_context.dart';
 import 'package:devmate/features/chat/presentation/screens/chat_screen.dart';
 import 'package:devmate/features/chat_history/data/repositories/chat_history_repository.dart';
 import 'package:devmate/features/chat_history/domain/entities/chat_message.dart';
@@ -595,7 +596,7 @@ void main() {
           settingsRepository: repoWith(configuredStorage),
           historyRepository: history,
           sessionFactory: const ChatSessionFactoryImpl(),
-          chatId: 'chat',
+          chatContext: const FreeConversationContext(chatId: 'chat'),
         ),
       ),
     );

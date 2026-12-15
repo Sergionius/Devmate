@@ -14,6 +14,10 @@ import 'package:devmate/features/chat/data/datasources/topic_draft_parser.dart';
 import 'package:devmate/features/chat/data/mappers/chat_message_mapper.dart';
 import 'package:devmate/features/chat/data/repositories/chat_reply_parser_impl.dart';
 import 'package:devmate/features/chat/data/repositories/chat_session_factory_impl.dart';
+import 'package:devmate/features/chat/domain/entities/chat_context.dart';
+import 'package:devmate/features/chat/domain/usecases/apply_chat_draft.dart';
+import 'package:devmate/features/chat/domain/usecases/initialize_chat_session.dart';
+import 'package:devmate/features/chat/domain/usecases/send_chat_message.dart';
 import 'package:devmate/features/chat/presentation/cubit/chat_cubit.dart';
 import 'package:devmate/features/chat/presentation/cubit/chat_state.dart';
 import 'package:devmate/features/chat_history/data/repositories/chat_history_repository.dart';
@@ -148,26 +152,43 @@ class _ProposalSession extends OpenAiCompatibleProvider {
 ChatCubit _newCubit({
   required AiSettingsRepository settingsRepository,
   CatalogRepositoryImpl? catalog,
+  ChatContext? context,
   String? appendToTopic,
   String? editQuestionId,
   ChatHistoryAccess? historyRepository,
   String? chatId,
   Object Function(LlmSettings, String)? sessionFactory,
-}) => ChatCubit(
-  settingsRepository: settingsRepository,
-  catalog: catalog,
-  catalogEditor: catalog,
-  appendToTopic: appendToTopic,
-  editQuestionId: editQuestionId,
-  historyRepository: historyRepository,
-  chatId: chatId,
-  sessionFactory: historyRepository == null && sessionFactory != null
+}) {
+  final factory = historyRepository == null && sessionFactory != null
       ? TestSessionFactory(sessionFactory)
-      : const ChatSessionFactoryImpl(),
-  replyParser: const ChatReplyParserImpl(),
-);
+      : const ChatSessionFactoryImpl();
+  final chatContext =
+      context ??
+      switch ((appendToTopic, editQuestionId, chatId)) {
+        (final topicId?, _, _) => TopicExtensionContext(topicId: topicId),
+        (_, final questionId?, _) => QuestionEditingContext(
+          questionId: questionId,
+        ),
+        (_, _, final id?) => FreeConversationContext(chatId: id),
+        _ => const NewTopicCreationContext(),
+      };
+  return ChatCubit(
+    context: chatContext,
+    systemPrompt: '',
+    catalog: catalog,
+    replyParser: const ChatReplyParserImpl(),
+    initializeSession: InitializeChatSession(
+      settingsRepository: settingsRepository,
+      sessionFactory: factory,
+      catalog: catalog,
+      historyRepository: historyRepository,
+    ),
+    sendMessage: SendChatMessage(historyRepository: historyRepository),
+    applyChatDraft: ApplyChatDraft(catalog),
+  );
+}
 
-ChatCubit _viewModel({
+ChatCubit _chatCubit({
   required LlmSettingsRepository settingsRepository,
   CatalogRepositoryImpl? catalog,
   String? appendToTopic,
@@ -331,7 +352,7 @@ void main() {
     );
     await model.loadSettings();
 
-    expect(model.messages.map((message) => message.text), [
+    expect(model.state.messages.map((message) => message.text), [
       'Saved prompt',
       'Saved answer',
     ]);
@@ -343,8 +364,8 @@ void main() {
       chatId: 'unknown',
     );
     await missing.loadSettings();
-    expect(missing.settingsPhase, ChatPhase.error);
-    expect(missing.historyLoadFailed, isTrue);
+    expect(missing.state.phase, ChatPhase.error);
+    expect(missing.state.historyLoadFailed, isTrue);
     unawaited(missing.close());
   });
 
@@ -404,8 +425,8 @@ void main() {
       expect(interrupted.last.errorKind, LlmErrorKind.interrupted);
 
       await restored.retry().timeout(const Duration(seconds: 3));
-      expect(restored.messages, hasLength(2));
-      expect(restored.messages.first.text, 'Question');
+      expect(restored.state.messages, hasLength(2));
+      expect(restored.state.messages.first.text, 'Question');
       unawaited(restored.close());
     },
   );
@@ -439,8 +460,8 @@ void main() {
 
     final received = Completer<void>();
     model.stream.listen((_) {
-      if (model.messages.isNotEmpty &&
-          model.messages.last.text.startsWith('Partial') &&
+      if (model.state.messages.isNotEmpty &&
+          model.state.messages.last.text.startsWith('Partial') &&
           !received.isCompleted) {
         received.complete();
       }
@@ -454,7 +475,7 @@ void main() {
     await received.future.timeout(
       const Duration(seconds: 3),
       onTimeout: () => throw StateError(
-        'Reply chunk was not observed: ${model.messages.map((m) => '${m.role}: ${m.text} (${m.errorKind})').toList()}',
+        'Reply chunk was not observed: ${model.state.messages.map((m) => '${m.role}: ${m.text} (${m.errorKind})').toList()}',
       ),
     );
     unawaited(model.close());
@@ -497,7 +518,7 @@ void main() {
 
       final sending = model.send('First');
       await history.started.future.timeout(const Duration(seconds: 3));
-      expect(model.streaming, isTrue);
+      expect(model.state.streaming, isTrue);
       await model.send('Second');
       expect(history.writes, 2);
       history.release.complete();
@@ -576,44 +597,44 @@ void main() {
 
     await model.send('Still editable', onAccepted: () => accepted = true);
     expect(accepted, isFalse);
-    expect(model.messages, isEmpty);
-    expect(model.streaming, isFalse);
-    expect(model.persistenceError, isTrue);
+    expect(model.state.messages, isEmpty);
+    expect(model.state.streaming, isFalse);
+    expect(model.state.persistenceError, isTrue);
   });
 
   test('send consumes the stream to the end and fills the history', () async {
     final repo = await _configuredRepo();
     final session = _FakeSession(['Hello|, world']);
-    final viewModel = _viewModel(settingsRepository: repo, session: session);
+    final viewModel = _chatCubit(settingsRepository: repo, session: session);
 
     await viewModel.loadSettings();
-    expect(viewModel.settingsPhase, ChatPhase.ready);
+    expect(viewModel.state.phase, ChatPhase.ready);
 
     expect(viewModel.sessionReady, isTrue);
 
     await viewModel.send('  question  ');
-    expect(viewModel.messages, hasLength(2));
-    expect(viewModel.messages.first.text, 'question');
-    expect(viewModel.messages.last.text, 'Hello, world');
-    expect(viewModel.streaming, isFalse);
+    expect(viewModel.state.messages, hasLength(2));
+    expect(viewModel.state.messages.first.text, 'question');
+    expect(viewModel.state.messages.last.text, 'Hello, world');
+    expect(viewModel.state.streaming, isFalse);
   });
 
   test('send ignores reentrant calls while a stream is in flight', () async {
     final repo = await _configuredRepo();
     final controller = StreamController<String>();
     final session = _FakeSession([controller.stream]);
-    final viewModel = _viewModel(settingsRepository: repo, session: session);
+    final viewModel = _chatCubit(settingsRepository: repo, session: session);
     await viewModel.loadSettings();
 
     final sending = viewModel.send('first');
-    expect(viewModel.streaming, isTrue);
+    expect(viewModel.state.streaming, isTrue);
 
     await viewModel.send('second');
     expect(session.history, hasLength(2));
 
     await controller.close();
     await sending;
-    expect(viewModel.streaming, isFalse);
+    expect(viewModel.state.streaming, isFalse);
   });
 
   test(
@@ -621,12 +642,12 @@ void main() {
     () async {
       final repo = await _configuredRepo();
       final session = _FakeSession([Exception('network')]);
-      final viewModel = _viewModel(settingsRepository: repo, session: session);
+      final viewModel = _chatCubit(settingsRepository: repo, session: session);
       await viewModel.loadSettings();
 
       await viewModel.send('question');
-      expect(viewModel.messages, hasLength(2));
-      expect(viewModel.streaming, isFalse);
+      expect(viewModel.state.messages, hasLength(2));
+      expect(viewModel.state.streaming, isFalse);
     },
   );
 
@@ -650,7 +671,7 @@ void main() {
     await model.loadSettings();
 
     await model.send('Add a question');
-    expect(model.draft?.title, 'Dart');
+    expect(model.state.draft?.title, 'Dart');
     expect(catalog.topics, isEmpty);
     expect(repo.savedTopics, isEmpty);
     expect(await model.applyDraft(), ChatSaveOutcome.contentAdded);
@@ -665,7 +686,7 @@ void main() {
     final topics = _MemoryTopicsRepository();
     final catalog = CatalogRepositoryImpl(userTopicsRepository: topics);
     final session = _FakeSession(['Here is a topic: $_draftJson']);
-    final viewModel = _viewModel(
+    final viewModel = _chatCubit(
       settingsRepository: repo,
       catalog: catalog,
       session: session,
@@ -673,12 +694,12 @@ void main() {
     await viewModel.loadSettings();
 
     await viewModel.send('make a topic');
-    expect(viewModel.draft?.title, 'Docker');
-    expect(viewModel.draft?.questions, hasLength(1));
+    expect(viewModel.state.draft?.title, 'Docker');
+    expect(viewModel.state.draft?.questions, hasLength(1));
 
     final outcome = await viewModel.applyDraft();
     expect(outcome, ChatSaveOutcome.contentAdded);
-    expect(viewModel.draft, isNull);
+    expect(viewModel.state.draft, isNull);
     expect(topics.savedTopics, hasLength(1));
   });
 
@@ -686,7 +707,7 @@ void main() {
     final repo = await _configuredRepo();
     final catalog = CatalogRepositoryImpl();
     final session = _FakeSession([_draftJson, 'Clarify: do you mean images?']);
-    final viewModel = _viewModel(
+    final viewModel = _chatCubit(
       settingsRepository: repo,
       catalog: catalog,
       session: session,
@@ -694,10 +715,10 @@ void main() {
     await viewModel.loadSettings();
 
     await viewModel.send('make a topic');
-    expect(viewModel.draft, isNotNull);
+    expect(viewModel.state.draft, isNotNull);
 
     await viewModel.send('clarify');
-    expect(viewModel.draft, isNull);
+    expect(viewModel.state.draft, isNull);
   });
 
   test('append mode adds questions to the existing topic', () async {
@@ -708,7 +729,7 @@ void main() {
     const questionsJson =
         '{"questions":[{"prompt":"What is a pod?","answer":"A group of containers"}]}';
     final session = _FakeSession([questionsJson]);
-    final viewModel = _viewModel(
+    final viewModel = _chatCubit(
       settingsRepository: repo,
       catalog: catalog,
       appendToTopic: topicId,
@@ -717,7 +738,7 @@ void main() {
     await viewModel.loadSettings();
 
     await viewModel.send('add a question');
-    expect(viewModel.draft?.questions, hasLength(1));
+    expect(viewModel.state.draft?.questions, hasLength(1));
     expect(viewModel.appendTopicTitle, catalog.topics.first.title);
 
     final outcome = await viewModel.applyDraft();
@@ -742,7 +763,7 @@ void main() {
     await model.loadSettings();
 
     await model.send('Improve the answer');
-    expect(model.answerUpdate?.answer, 'Updated answer');
+    expect(model.state.answerUpdate?.answer, 'Updated answer');
     expect(catalog.topics.first.questions.first.answer, question.answer);
     expect(await model.replaceAnswer(), ChatSaveOutcome.answerReplaced);
     expect(catalog.topics.first.questions.first.answer, 'Updated answer');
@@ -757,7 +778,7 @@ void main() {
         '{"action":"update_answer","prompt":"Refined question",'
         '"answer":"A new answer"}';
     final session = _FakeSession([reply]);
-    final viewModel = _viewModel(
+    final viewModel = _chatCubit(
       settingsRepository: repo,
       catalog: catalog,
       editQuestionId: question.id,
@@ -766,12 +787,12 @@ void main() {
     await viewModel.loadSettings();
 
     await viewModel.send('rewrite the answer');
-    expect(viewModel.answerUpdate?.prompt, 'Refined question');
-    expect(viewModel.draft, isNull);
+    expect(viewModel.state.answerUpdate?.prompt, 'Refined question');
+    expect(viewModel.state.draft, isNull);
 
     final outcome = await viewModel.replaceAnswer();
     expect(outcome, ChatSaveOutcome.answerReplaced);
-    expect(viewModel.answerUpdate, isNull);
+    expect(viewModel.state.answerUpdate, isNull);
     expect(topics.savedOverrides, hasLength(1));
     final updated = catalog
         .topicById(catalog.topics.first.id)!
@@ -783,7 +804,7 @@ void main() {
   test('applyDraft without a draft and replaceAnswer without an update return null', () async {
     final repo = await _configuredRepo();
     final session = _FakeSession(['Just text']);
-    final viewModel = _viewModel(
+    final viewModel = _chatCubit(
       settingsRepository: repo,
       catalog: CatalogRepositoryImpl(),
       session: session,
@@ -799,11 +820,11 @@ void main() {
   test('unconfigured settings: no session is created', () async {
     final repo = _settingsRepo();
     final session = _FakeSession(['reply']);
-    final viewModel = _viewModel(settingsRepository: repo, session: session);
+    final viewModel = _chatCubit(settingsRepository: repo, session: session);
     await viewModel.loadSettings();
 
-    expect(viewModel.settingsPhase, ChatPhase.ready);
-    expect(viewModel.configured, isFalse);
+    expect(viewModel.state.phase, ChatPhase.ready);
+    expect(viewModel.state.configured, isFalse);
 
     expect(viewModel.sessionReady, isFalse);
     await viewModel.send('question');
@@ -824,7 +845,7 @@ void main() {
       await viewModel.loadSettings();
 
       await viewModel.send('question');
-      expect(viewModel.messages, hasLength(2));
+      expect(viewModel.state.messages, hasLength(2));
 
       await repo.save(
         const LlmSettings(
@@ -835,7 +856,7 @@ void main() {
       );
       await viewModel.reloadSettings();
 
-      expect(viewModel.messages, isEmpty);
+      expect(viewModel.state.messages, isEmpty);
 
       expect(viewModel.sessionReady, isTrue);
       expect((await repo.load()).valueOrNull!.model, 'new-model');
@@ -856,15 +877,15 @@ void main() {
     final sending = viewModel.send('question');
     await viewModel.reloadSettings();
 
-    expect(viewModel.streaming, isTrue);
-    expect(viewModel.messages, hasLength(2));
+    expect(viewModel.state.streaming, isTrue);
+    expect(viewModel.state.messages, hasLength(2));
 
     await controller.close();
     await sending;
 
-    expect(viewModel.messages, isEmpty);
+    expect(viewModel.state.messages, isEmpty);
     expect(viewModel.sessionReady, isTrue);
-    expect(viewModel.streaming, isFalse);
+    expect(viewModel.state.streaming, isFalse);
     await viewModel.close();
   });
 
@@ -874,7 +895,7 @@ void main() {
       final repo = await _configuredRepo();
       final controller = StreamController<String>();
       final session = _FakeSession([controller.stream]);
-      final viewModel = _viewModel(settingsRepository: repo, session: session);
+      final viewModel = _chatCubit(settingsRepository: repo, session: session);
       await viewModel.loadSettings();
 
       final sending = viewModel.send('question');
@@ -891,14 +912,14 @@ void main() {
     'unexpected settings errors are not disguised as storage failures',
     () async {
       final repo = LlmSettingsRepository(storage: _UnexpectedStorage());
-      final viewModel = _viewModel(
+      final viewModel = _chatCubit(
         settingsRepository: repo,
         session: _FakeSession(['reply']),
       );
       addTearDown(viewModel.close);
 
       await expectLater(viewModel.loadSettings(), throwsA(isA<StateError>()));
-      expect(viewModel.settingsPhase, ChatPhase.error);
+      expect(viewModel.state.phase, ChatPhase.error);
       expect(viewModel.state.failure, isNull);
     },
   );
@@ -906,10 +927,10 @@ void main() {
   test('a settings read failure yields the error phase', () async {
     final repo = LlmSettingsRepository(storage: _ThrowingStorage());
     final session = _FakeSession(['reply']);
-    final viewModel = _viewModel(settingsRepository: repo, session: session);
+    final viewModel = _chatCubit(settingsRepository: repo, session: session);
 
     await viewModel.loadSettings();
-    expect(viewModel.settingsPhase, ChatPhase.error);
+    expect(viewModel.state.phase, ChatPhase.error);
     expect(viewModel.state.failure, isA<StorageFailure>());
     expect(
       viewModel.state.failure.toString(),

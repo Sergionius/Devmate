@@ -32,6 +32,13 @@ abstract class ExternalModule {
   CatalogReader catalogReader(CatalogRepository repository) => repository;
 
   @lazySingleton
+  ProgressReader progressReader(ProgressRepository repository) => repository;
+
+  @lazySingleton
+  QuestionAnswerRecorder answerRecorder(ProgressRepository repository) =>
+      repository;
+
+  @lazySingleton
   CatalogEditor catalogEditor(CatalogRepository repository) => repository;
 
   @lazySingleton

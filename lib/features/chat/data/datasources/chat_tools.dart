@@ -85,12 +85,13 @@ class ChatTools {
         },
         ['topic_id'],
       ),
-      _tool(
-        'get_progress',
-        'Read local training scores and identify topics to review.',
-        {},
-        [],
-      ),
+      if (_progress != null)
+        _tool(
+          'get_progress',
+          'Read local training scores and identify topics to review.',
+          {},
+          [],
+        ),
       _tool(
         'propose_questions',
         'Propose interview questions for user review; never saves them.',

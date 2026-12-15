@@ -7,6 +7,7 @@ import '../../../ai_settings/domain/entities/search_configuration.dart';
 import '../../../ai_settings/domain/repositories/ai_settings_repository.dart';
 import '../../../catalog/domain/repositories/catalog_editor.dart';
 import '../../../catalog/domain/repositories/catalog_reader.dart';
+import '../../../chat/domain/entities/chat_context.dart';
 import '../../../chat/domain/entities/topic_draft.dart';
 import '../../../chat/domain/repositories/chat_session.dart';
 import '../../../chat/domain/repositories/chat_session_factory.dart';
@@ -88,6 +89,7 @@ class VacancyCubit extends Cubit<VacancyState> {
         ChatSessionRequest(
           settings: config,
           systemPrompt: instruction,
+          context: const NewTopicCreationContext(),
           searchConfiguration: search,
         ),
       );

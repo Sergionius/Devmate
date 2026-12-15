@@ -563,22 +563,22 @@ Neither direct imports nor indirect callbacks may be used to connect one feature
 - Modify: `test/data/llm_chat_provider_cancel_test.dart`
 - Modify: `test/data/llm_tool_loop_test.dart`
 
-- [ ] Replace combinations of optional chat constructor parameters with an explicit sealed chat-context model.
-- [ ] Represent free conversation, topic discussion, question discussion, new-topic creation, topic extension, and question editing as distinct supported contexts.
-- [ ] Preserve the existing capabilities and restrictions of each context.
-- [ ] Keep localized system prompts and user-facing text outside Domain.
-- [ ] Extract settings resolution, optional history loading, and session initialization from `ChatCubit`.
-- [ ] Extract pending-message persistence, message sending, retry, final persistence, and interruption handling into a cohesive Domain operation.
-- [ ] Extract catalog draft application and answer replacement into a dedicated operation using narrow catalog contracts.
-- [ ] Keep `ChatCubit` responsible for Presentation state transitions, user intents, and the lifetime of its active session.
-- [ ] Preserve live streaming updates without converting token streams into buffered responses.
-- [ ] Use typed operation failures and typed session events without wrapping individual streamed tokens unnecessarily.
-- [ ] Preserve the distinction between history read failure, missing conversation, invalid configuration, interrupted generation, provider failure, and persistence failure.
-- [ ] Preserve deferred settings reload during generation and prevent stale asynchronous completions from replacing newer sessions.
-- [ ] Preserve draft previews, tool proposals, answer replacement, and cancellation.
-- [ ] Remove obsolete ViewModel terminology and redundant state-forwarding getters where screens can consume immutable state directly.
-- [ ] Update Vacancy generation to the revised session contracts without granting it unrelated chat capabilities.
-- [ ] Verify cancellation and disposal close subscriptions, active sessions, and provider resources exactly once.
+- [x] Replace combinations of optional chat constructor parameters with an explicit sealed chat-context model.
+- [x] Represent free conversation, topic discussion, question discussion, new-topic creation, topic extension, and question editing as distinct supported contexts.
+- [x] Preserve the existing capabilities and restrictions of each context.
+- [x] Keep localized system prompts and user-facing text outside Domain.
+- [x] Extract settings resolution, optional history loading, and session initialization from `ChatCubit`.
+- [x] Extract pending-message persistence, message sending, retry, final persistence, and interruption handling into a cohesive Domain operation.
+- [x] Extract catalog draft application and answer replacement into a dedicated operation using narrow catalog contracts.
+- [x] Keep `ChatCubit` responsible for Presentation state transitions, user intents, and the lifetime of its active session.
+- [x] Preserve live streaming updates without converting token streams into buffered responses.
+- [x] Use typed operation failures and typed session events without wrapping individual streamed tokens unnecessarily.
+- [x] Preserve the distinction between history read failure, missing conversation, invalid configuration, interrupted generation, provider failure, and persistence failure.
+- [x] Preserve deferred settings reload during generation and prevent stale asynchronous completions from replacing newer sessions.
+- [x] Preserve draft previews, tool proposals, answer replacement, and cancellation.
+- [x] Remove obsolete ViewModel terminology and redundant state-forwarding getters where screens can consume immutable state directly.
+- [x] Update Vacancy generation to the revised session contracts without granting it unrelated chat capabilities.
+- [x] Verify cancellation and disposal close subscriptions, active sessions, and provider resources exactly once.
 
 ### Task 13: Migrate catalog editing to a dedicated route-scoped Cubit
 

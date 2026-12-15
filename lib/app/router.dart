@@ -20,6 +20,7 @@ import '../features/catalog/presentation/screens/topic_screen.dart';
 import '../features/chat/data/repositories/chat_reply_parser_impl.dart';
 import '../features/chat/data/repositories/chat_session_factory_impl.dart';
 import '../features/chat/data/repositories/connection_tester_impl.dart';
+import '../features/chat/domain/entities/chat_context.dart';
 import '../features/chat/domain/repositories/chat_reply_parser.dart';
 import '../features/chat/domain/repositories/chat_session_factory.dart';
 import '../features/chat/presentation/screens/chat_screen.dart';
@@ -203,11 +204,13 @@ GoRouter createRouter(
               sessionFactory: sessionFactory,
               replyParser: replyParser,
               title: context.l10n.freeChatTitle,
+              chatContext: FreeConversationContext(
+                chatId: state.pathParameters['chatId'],
+              ),
               systemPrompt: context.l10n.freeSystemPrompt,
               intro: context.l10n.freeChatIntro,
               settingsRepository: llmSettings,
               historyRepository: chatHistory!,
-              chatId: state.pathParameters['chatId'],
               catalog: catalog.repository,
               catalogEditor: catalog.repository,
               progress: sharedProgress,
@@ -231,6 +234,7 @@ GoRouter createRouter(
             sessionFactory: sessionFactory,
             replyParser: replyParser,
             title: context.l10n.appendChatTitle(topic.title),
+            chatContext: TopicExtensionContext(topicId: topic.id),
             systemPrompt: context.l10n.appendSystemPrompt(
               topic.title,
               topic.questions.map((q) => '- ${q.prompt}').join('\n'),
@@ -240,7 +244,6 @@ GoRouter createRouter(
             catalog: catalog.repository,
             catalogEditor: catalog.repository,
             progress: sharedProgress,
-            appendToTopic: topic.id,
             suggestions: [
               context.l10n.appendSuggestionBasics(topic.title),
               context.l10n.appendSuggestionPractice(topic.title),
@@ -255,6 +258,7 @@ GoRouter createRouter(
           sessionFactory: sessionFactory,
           replyParser: replyParser,
           title: context.l10n.createChatTitle,
+          chatContext: const NewTopicCreationContext(),
           systemPrompt: context.l10n.createSystemPrompt,
           intro: context.l10n.createChatIntro,
           settingsRepository: llmSettings,
@@ -279,6 +283,7 @@ GoRouter createRouter(
             sessionFactory: sessionFactory,
             replyParser: replyParser,
             title: context.l10n.topicChatTitle(topic.title),
+            chatContext: const TopicDiscussionContext(),
             systemPrompt: context.l10n.topicSystemPrompt(
               topic.title,
               topic.description,
@@ -312,6 +317,7 @@ GoRouter createRouter(
             sessionFactory: sessionFactory,
             replyParser: replyParser,
             title: context.l10n.questionChatTitle(index + 1),
+            chatContext: QuestionDiscussionContext(questionId: question.id),
             systemPrompt:
                 context.l10n.questionSystemPrompt(
                   question.prompt,
@@ -327,8 +333,6 @@ GoRouter createRouter(
             catalog: catalog.repository,
             catalogEditor: catalog.repository,
             progress: sharedProgress,
-            editQuestionId: question.id,
-            completeQuestionId: question.id,
             answerRecorder: sharedProgress,
           );
         },
@@ -378,6 +382,7 @@ GoRouter createRouter(
                 sessionFactory: sessionFactory,
                 replyParser: replyParser,
                 title: context.l10n.appendChatTitle(topic.title),
+                chatContext: QuestionEditingContext(questionId: question.id),
                 systemPrompt: context.l10n.questionSystemPrompt(
                   question.prompt,
                   question.answer,
@@ -387,7 +392,6 @@ GoRouter createRouter(
                 catalog: catalog.repository,
                 catalogEditor: catalog.repository,
                 progress: sharedProgress,
-                editQuestionId: question.id,
                 suggestions: [context.l10n.appendSuggestionEdgeCases],
               );
             },

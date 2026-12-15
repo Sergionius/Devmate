@@ -94,6 +94,12 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i58.UserTopicsDataSource>(
       () => _i58.LocalUserTopicsDataSource(),
     );
+    gh.lazySingleton<_i135.ProgressReader>(
+      () => externalModule.progressReader(gh<_i135.ProgressRepository>()),
+    );
+    gh.lazySingleton<_i135.QuestionAnswerRecorder>(
+      () => externalModule.answerRecorder(gh<_i135.ProgressRepository>()),
+    );
     gh.lazySingleton<_i304.AiSettingsRepository>(
       () =>
           _i74.LlmSettingsRepository(storage: gh<_i558.FlutterSecureStorage>()),
