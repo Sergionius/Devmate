@@ -9,6 +9,9 @@ import '../features/ai_settings/domain/repositories/ai_settings_repository.dart'
 import '../features/catalog/presentation/cubit/catalog_cubit.dart';
 import '../features/catalog/presentation/screens/edit_topic_screen.dart';
 import '../features/catalog/presentation/screens/topic_screen.dart';
+import '../features/chat/data/repositories/chat_reply_parser_impl.dart';
+import '../features/chat/data/repositories/chat_session_factory_impl.dart';
+import '../features/chat/presentation/screens/chat_screen.dart';
 import '../features/chat_history/data/repositories/chat_history_access_impl.dart';
 import '../features/chat_history/presentation/screens/chat_history_screen.dart';
 import '../features/home/presentation/screens/home_screen.dart';
@@ -22,7 +25,6 @@ import '../features/settings/presentation/screens/settings_screen.dart';
 import '../features/training/presentation/cubit/training_cubit.dart';
 import '../l10n/l10n.dart';
 import '../ui/ai_settings_screen.dart';
-import '../ui/chat_screen.dart';
 import '../ui/data_settings_screen.dart';
 import '../ui/vacancy_screen.dart';
 
@@ -155,6 +157,8 @@ GoRouter createRouter(
           _route(
             path: ':chatId',
             builder: (context, state) => ChatScreen(
+              sessionFactory: const ChatSessionFactoryImpl(),
+              replyParser: const ChatReplyParserImpl(),
               title: context.l10n.freeChatTitle,
               systemPrompt: context.l10n.freeSystemPrompt,
               intro: context.l10n.freeChatIntro,
@@ -180,6 +184,8 @@ GoRouter createRouter(
           );
           if (topic == null) return const NotFoundScreen();
           return ChatScreen(
+            sessionFactory: const ChatSessionFactoryImpl(),
+            replyParser: const ChatReplyParserImpl(),
             title: context.l10n.appendChatTitle(topic.title),
             systemPrompt: context.l10n.appendSystemPrompt(
               topic.title,
@@ -201,6 +207,8 @@ GoRouter createRouter(
       _route(
         path: '/chat/create',
         builder: (context, state) => ChatScreen(
+          sessionFactory: const ChatSessionFactoryImpl(),
+          replyParser: const ChatReplyParserImpl(),
           title: context.l10n.createChatTitle,
           systemPrompt: context.l10n.createSystemPrompt,
           intro: context.l10n.createChatIntro,
@@ -222,6 +230,8 @@ GoRouter createRouter(
           );
           if (topic == null) return const NotFoundScreen();
           return ChatScreen(
+            sessionFactory: const ChatSessionFactoryImpl(),
+            replyParser: const ChatReplyParserImpl(),
             title: context.l10n.topicChatTitle(topic.title),
             systemPrompt: context.l10n.topicSystemPrompt(
               topic.title,
@@ -252,6 +262,8 @@ GoRouter createRouter(
           if (question == null) return const NotFoundScreen();
           final draft = (state.extra is String) ? state.extra as String : '';
           return ChatScreen(
+            sessionFactory: const ChatSessionFactoryImpl(),
+            replyParser: const ChatReplyParserImpl(),
             title: context.l10n.questionChatTitle(index + 1),
             systemPrompt:
                 context.l10n.questionSystemPrompt(
@@ -314,6 +326,8 @@ GoRouter createRouter(
                 return const NotFoundScreen();
               }
               return ChatScreen(
+                sessionFactory: const ChatSessionFactoryImpl(),
+                replyParser: const ChatReplyParserImpl(),
                 title: context.l10n.appendChatTitle(topic.title),
                 systemPrompt: context.l10n.questionSystemPrompt(
                   question.prompt,

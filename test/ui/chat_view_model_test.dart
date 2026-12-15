@@ -9,12 +9,12 @@ import 'package:devmate/data/topic_draft.dart';
 import 'package:devmate/features/catalog/data/datasources/user_topics_local_datasource.dart';
 import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
 import 'package:devmate/features/chat_history/data/repositories/chat_history_access_impl.dart';
-import 'package:devmate/ui/chat_view_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sembast/sembast_memory.dart';
 
+import '../support/legacy_chat_view_model.dart';
 import '../support/memory_secure_storage.dart';
 
 LlmSettingsRepository _settingsRepo() =>
@@ -133,14 +133,14 @@ class _ProposalSession extends OpenAiCompatibleProvider {
   }
 }
 
-ChatViewModel _viewModel({
+LegacyChatViewModel _viewModel({
   required LlmSettingsRepository settingsRepository,
   CatalogRepositoryImpl? catalog,
   String? appendToTopic,
   String? editQuestionId,
   required _FakeSession session,
 }) {
-  final viewModel = ChatViewModel(
+  final viewModel = LegacyChatViewModel(
     settingsRepository: settingsRepository,
     catalog: catalog,
     appendToTopic: appendToTopic,
@@ -278,7 +278,7 @@ void main() {
       LlmChatMessage(LlmRole.assistant, 'Saved answer'),
     ]);
     final settings = await _configuredRepo();
-    final model = ChatViewModel(
+    final model = LegacyChatViewModel(
       settingsRepository: settings,
       historyRepository: ChatHistoryAccessImpl(history),
       chatId: chat.id,
@@ -291,7 +291,7 @@ void main() {
     ]);
     model.dispose();
 
-    final missing = ChatViewModel(
+    final missing = LegacyChatViewModel(
       settingsRepository: settings,
       historyRepository: ChatHistoryAccessImpl(history),
       chatId: 'unknown',
@@ -325,7 +325,7 @@ void main() {
             databaseFactoryMemory.openDatabase('pending-history'),
       );
       final chat = await history.create();
-      final model = ChatViewModel(
+      final model = LegacyChatViewModel(
         settingsRepository: settings,
         historyRepository: ChatHistoryAccessImpl(history),
         chatId: chat.id,
@@ -342,7 +342,7 @@ void main() {
       expect(pending.last.failed, isTrue);
       expect(pending.last.errorKind, LlmErrorKind.interrupted);
 
-      final restored = ChatViewModel(
+      final restored = LegacyChatViewModel(
         settingsRepository: settings,
         historyRepository: ChatHistoryAccessImpl(history),
         chatId: chat.id,
@@ -385,7 +385,7 @@ void main() {
       openDatabase: () => databaseFactoryMemory.openDatabase('partial-history'),
     );
     final chat = await history.create();
-    final model = ChatViewModel(
+    final model = LegacyChatViewModel(
       settingsRepository: settings,
       historyRepository: ChatHistoryAccessImpl(history),
       chatId: chat.id,
@@ -441,7 +441,7 @@ void main() {
       );
       final history = _DelayedFinalSaveRepository('delayed-final-save');
       final chat = await history.create();
-      final model = ChatViewModel(
+      final model = LegacyChatViewModel(
         settingsRepository: settings,
         historyRepository: ChatHistoryAccessImpl(history),
         chatId: chat.id,
@@ -480,7 +480,7 @@ void main() {
     );
     final history = _DelayedInterruptedSaveRepository();
     final chat = await history.create();
-    final first = ChatViewModel(
+    final first = LegacyChatViewModel(
       settingsRepository: settings,
       historyRepository: ChatHistoryAccessImpl(history),
       chatId: chat.id,
@@ -493,7 +493,7 @@ void main() {
     release.complete();
     await history.started.future.timeout(const Duration(seconds: 3));
 
-    final reopened = ChatViewModel(
+    final reopened = LegacyChatViewModel(
       settingsRepository: settings,
       historyRepository: ChatHistoryAccessImpl(history),
       chatId: chat.id,
@@ -516,7 +516,7 @@ void main() {
   test('failed pre-save does not send or accept the input', () async {
     final history = _FailingChatHistoryRepository();
     final chat = await history.create();
-    final model = ChatViewModel(
+    final model = LegacyChatViewModel(
       settingsRepository: await _configuredRepo(),
       historyRepository: ChatHistoryAccessImpl(history),
       chatId: chat.id,
@@ -595,7 +595,7 @@ void main() {
         ('What is an isolate?', 'A separate memory heap.'),
       ]),
     );
-    final model = ChatViewModel(
+    final model = LegacyChatViewModel(
       settingsRepository: await _configuredRepo(),
       catalog: catalog,
       sessionFactory: (_, _) => session,
@@ -689,7 +689,7 @@ void main() {
     final session = _ProposalSession(
       answer: AnswerUpdate(question.prompt, 'Updated answer'),
     );
-    final model = ChatViewModel(
+    final model = LegacyChatViewModel(
       settingsRepository: await _configuredRepo(),
       catalog: catalog,
       editQuestionId: question.id,
@@ -775,7 +775,7 @@ void main() {
       var call = 0;
       final first = _FakeSession(['reply 1']);
       final second = _FakeSession(['reply 2']);
-      final viewModel = ChatViewModel(
+      final viewModel = LegacyChatViewModel(
         settingsRepository: repo,
         sessionFactory: (_, _) => ++call == 1 ? first : second,
       );

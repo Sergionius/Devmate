@@ -1,0 +1,284 @@
+import 'dart:async';
+
+import 'package:devmate/data/llm_settings.dart';
+import 'package:devmate/features/ai_settings/domain/entities/llm_error_kind.dart';
+import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
+import 'package:devmate/features/catalog/domain/entities/interview_question.dart';
+import 'package:devmate/features/catalog/domain/entities/interview_topic.dart';
+import 'package:devmate/features/chat/data/repositories/chat_reply_parser_impl.dart';
+import 'package:devmate/features/chat/domain/entities/chat_message.dart';
+import 'package:devmate/features/chat/domain/entities/topic_draft.dart';
+import 'package:devmate/features/chat/domain/repositories/chat_reply_parser.dart';
+import 'package:devmate/features/chat/domain/repositories/chat_session.dart';
+import 'package:devmate/features/chat/domain/repositories/chat_session_factory.dart';
+import 'package:devmate/features/chat/presentation/cubit/chat_cubit.dart';
+import 'package:devmate/features/chat/presentation/cubit/chat_state.dart';
+import 'package:devmate/features/chat_history/domain/entities/chat_summary.dart';
+import 'package:devmate/features/chat_history/domain/repositories/chat_history_access.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/memory_secure_storage.dart';
+
+class _Parser implements ChatReplyParser {
+  @override
+  AnswerUpdate? parseAnswer(String text) => null;
+  @override
+  TopicDraft? parseTopic(String text) => null;
+}
+
+class _Session implements ChatSessionPort {
+  final _events = StreamController<ChatSessionEvent>.broadcast(sync: true);
+  final _response = StreamController<String>();
+  final List<ChatMessage> _messages = [];
+  bool disposed = false;
+  bool? retryRequested;
+
+  @override
+  Stream<ChatSessionEvent> get events => _events.stream;
+  @override
+  List<ChatMessage> get messages => List.unmodifiable(_messages);
+  @override
+  TopicDraft? get proposedDraft => null;
+  @override
+  AnswerUpdate? get proposedAnswerUpdate => null;
+
+  @override
+  Stream<String> send(String prompt, {bool retry = false}) {
+    retryRequested = retry;
+    if (retry) {
+      _messages.removeLast();
+    } else {
+      _messages.add(ChatMessage(role: ChatMessageRole.user, text: prompt));
+    }
+    _messages.add(const ChatMessage(role: ChatMessageRole.assistant, text: ''));
+    _events.add(ChatSessionUpdated(_messages));
+    return _response.stream;
+  }
+
+  void update(String text) {
+    _messages[_messages.length - 1] = ChatMessage(
+      role: ChatMessageRole.assistant,
+      text: text,
+    );
+    _events.add(ChatSessionUpdated(_messages));
+    _response.add(text);
+  }
+
+  @override
+  void dispose() {
+    disposed = true;
+    unawaited(_response.close());
+    unawaited(_events.close());
+  }
+}
+
+class _Factory implements ChatSessionFactory {
+  _Factory(this.session);
+  final _Session session;
+  @override
+  ChatSessionPort create(ChatSessionRequest request) => session;
+}
+
+class _History implements ChatHistoryAccess {
+  final saves = <List<ChatMessage>>[];
+  List<ChatMessage>? interrupted;
+  bool failSave = false;
+  @override
+  Future<ChatSummary?> get(String id) async =>
+      ChatSummary(id: id, title: '', updatedAt: DateTime.utc(2025));
+  @override
+  Future<List<ChatMessage>> loadMessages(String id) async => [];
+  @override
+  Future<void> saveMessages(String id, List<ChatMessage> messages) async {
+    if (failSave) throw StateError('failed');
+    saves.add(List.of(messages));
+  }
+
+  @override
+  Future<bool> saveInterruptedIfPending(
+    String id,
+    List<ChatMessage> messages,
+  ) async {
+    interrupted = List.of(messages);
+    return true;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+Future<ChatCubit> _makeCubit(
+  _Session session, {
+  _History? history,
+  CatalogRepositoryImpl? catalog,
+  String? appendToTopic,
+  String? editQuestionId,
+  ChatReplyParser? parser,
+}) async {
+  final settings = LlmSettingsRepository(storage: MemorySecureStorage());
+  await settings.save(
+    const LlmSettings(
+      baseUrl: 'https://example.test',
+      model: 'model',
+      apiKey: 'key',
+    ),
+  );
+  final cubit = ChatCubit(
+    settingsRepository: settings,
+    sessionFactory: _Factory(session),
+    replyParser: parser ?? _Parser(),
+    catalog: catalog,
+    appendToTopic: appendToTopic,
+    editQuestionId: editQuestionId,
+    historyRepository: history,
+    chatId: history == null ? null : 'chat',
+  );
+  await cubit.loadSettings();
+  return cubit;
+}
+
+void main() {
+  test(
+    'streams immutable snapshots and persists pending and final turns',
+    () async {
+      final session = _Session();
+      final history = _History();
+      final cubit = await _makeCubit(session, history: history);
+      expect(cubit.state.phase, ChatPhase.ready);
+      final sending = cubit.send('question');
+      await Future<void>.delayed(Duration.zero);
+      expect(history.saves.single.last.errorKind, LlmErrorKind.interrupted);
+      session.update('response');
+      await Future<void>.delayed(Duration.zero);
+      expect(cubit.state.messages.last.text, 'response');
+      await session._response.close();
+      await sending;
+      expect(history.saves.last.last.text, 'response');
+      expect(cubit.state.streaming, isFalse);
+      await cubit.close();
+    },
+  );
+
+  test(
+    'retry replaces a failed reply without saving a duplicate pending turn',
+    () async {
+      final session = _Session()
+        .._messages.addAll(const [
+          ChatMessage(role: ChatMessageRole.user, text: 'question'),
+          ChatMessage(
+            role: ChatMessageRole.assistant,
+            text: '',
+            failed: true,
+            errorKind: LlmErrorKind.connection,
+          ),
+        ]);
+      final history = _History();
+      final cubit = await _makeCubit(session, history: history);
+      expect(cubit.retryPrompt, 'question');
+      final retry = cubit.retry();
+      await Future<void>.delayed(Duration.zero);
+      expect(session.retryRequested, isTrue);
+      expect(history.saves, isEmpty);
+      session.update('fixed');
+      await session._response.close();
+      await retry;
+      expect(history.saves.single.last.text, 'fixed');
+      expect(cubit.state.messages, hasLength(2));
+      await cubit.close();
+    },
+  );
+
+  test('failed pending history save prevents sending', () async {
+    final session = _Session();
+    final cubit = await _makeCubit(
+      session,
+      history: _History()..failSave = true,
+    );
+    await cubit.send('question');
+    expect(cubit.state.persistenceError, isTrue);
+    expect(cubit.state.streaming, isFalse);
+    expect(session.messages, isEmpty);
+    await cubit.close();
+  });
+
+  test('unconfigured settings never create a session', () async {
+    final session = _Session();
+    final cubit = ChatCubit(
+      settingsRepository: LlmSettingsRepository(storage: MemorySecureStorage()),
+      sessionFactory: _Factory(session),
+      replyParser: _Parser(),
+    );
+    await cubit.loadSettings();
+    expect(cubit.state.phase, ChatPhase.ready);
+    expect(cubit.state.configured, isFalse);
+    expect(cubit.sessionReady, isFalse);
+    await cubit.send('question');
+    expect(session.messages, isEmpty);
+    await cubit.close();
+  });
+
+  test('topic proposal is saved only after confirmation', () async {
+    final catalog = CatalogRepositoryImpl(baseTopics: []);
+    final session = _Session();
+    final cubit = await _makeCubit(
+      session,
+      catalog: catalog,
+      parser: const ChatReplyParserImpl(),
+    );
+    final sending = cubit.send('create topic');
+    await Future<void>.delayed(Duration.zero);
+    session.update(
+      '{"title":"Dart","questions":[{"prompt":"Q?","answer":"A"}]}',
+    );
+    await session._response.close();
+    await sending;
+    expect(catalog.topics, isEmpty);
+    expect(cubit.state.draft?.title, 'Dart');
+    expect(await cubit.applyDraft(), ChatSaveOutcome.contentAdded);
+    expect(catalog.topics.single.title, 'Dart');
+    expect(cubit.state.draft, isNull);
+    await cubit.close();
+  });
+
+  test('answer edit is applied only after confirmation', () async {
+    final catalog = CatalogRepositoryImpl(
+      baseTopics: [
+        const InterviewTopic('t1', 'Topic', '', [
+          InterviewQuestion('q1', 'Old?', 'Old'),
+        ]),
+      ],
+    );
+    final session = _Session();
+    final cubit = await _makeCubit(
+      session,
+      catalog: catalog,
+      editQuestionId: 'q1',
+      parser: const ChatReplyParserImpl(),
+    );
+    final sending = cubit.send('update');
+    await Future<void>.delayed(Duration.zero);
+    session.update('{"action":"update_answer","prompt":"New?","answer":"New"}');
+    await session._response.close();
+    await sending;
+    expect(catalog.topicById('t1')!.questions.single.answer, 'Old');
+    expect(cubit.state.answerUpdate?.answer, 'New');
+    expect(await cubit.replaceAnswer(), ChatSaveOutcome.answerReplaced);
+    expect(catalog.topicById('t1')!.questions.single.answer, 'New');
+    await cubit.close();
+  });
+
+  test('closing during a reply persists an interrupted snapshot', () async {
+    final session = _Session();
+    final history = _History();
+    final cubit = await _makeCubit(session, history: history);
+    final sending = cubit.send('question');
+    await Future<void>.delayed(Duration.zero);
+    session.update('partial');
+    await Future<void>.delayed(Duration.zero);
+    await cubit.close();
+    await sending;
+    expect(session.disposed, isTrue);
+    expect(history.interrupted?.last.failed, isTrue);
+    expect(history.interrupted?.last.errorKind, LlmErrorKind.interrupted);
+  });
+}

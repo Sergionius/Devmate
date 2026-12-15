@@ -7,6 +7,8 @@ import 'package:devmate/data/llm_chat_provider.dart';
 import 'package:devmate/data/llm_settings.dart';
 import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
 import 'package:devmate/features/catalog/presentation/cubit/catalog_cubit.dart';
+import 'package:devmate/features/chat/data/repositories/chat_reply_parser_impl.dart';
+import 'package:devmate/features/chat/data/repositories/chat_session_factory_impl.dart';
 import 'package:devmate/features/chat_history/data/repositories/chat_history_access_impl.dart';
 import 'package:devmate/features/training/presentation/cubit/training_cubit.dart';
 import 'package:devmate/l10n/app_localizations.dart';
@@ -110,11 +112,14 @@ void main() {
           GoRoute(
             path: '/chat',
             builder: (context, _) => ChatScreen(
+              replyParser: const ChatReplyParserImpl(),
               title: 'AI',
               systemPrompt: 'sys',
               intro: 'Intro',
               settingsRepository: repoWith(configuredStorage),
-              sessionFactory: (_, _) => _FakeSession('Reply'),
+              sessionFactory: ChatSessionFactoryImpl(
+                legacySessionFactory: (_, _) => _FakeSession('Reply'),
+              ),
             ),
           ),
           GoRoute(
@@ -166,12 +171,15 @@ void main() {
           GoRoute(
             path: '/chat',
             builder: (context, _) => ChatScreen(
+              replyParser: const ChatReplyParserImpl(),
               title: 'AI',
               systemPrompt: 'sys',
               intro: 'Intro',
               settingsRepository: repoWith(configuredStorage),
-              sessionFactory: (_, _) =>
-                  creations++ == 0 ? active : _FakeSession('New'),
+              sessionFactory: ChatSessionFactoryImpl(
+                legacySessionFactory: (_, _) =>
+                    creations++ == 0 ? active : _FakeSession('New'),
+              ),
             ),
           ),
           GoRoute(
@@ -224,13 +232,16 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: ChatScreen(
+            replyParser: const ChatReplyParserImpl(),
             title: 'Question 1',
             systemPrompt: 'sys',
             intro: 'Intro',
             settingsRepository: repoWith(configuredStorage),
             initialQuestion: 'What is a widget?',
             initialInput: 'My draft answer',
-            sessionFactory: (_, _) => session,
+            sessionFactory: ChatSessionFactoryImpl(
+              legacySessionFactory: (_, _) => session,
+            ),
           ),
         ),
       );
@@ -258,10 +269,12 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: ChatScreen(
+          replyParser: const ChatReplyParserImpl(),
           title: 'AI',
           systemPrompt: 'sys',
           intro: 'Intro',
           settingsRepository: repo,
+          sessionFactory: const ChatSessionFactoryImpl(),
         ),
       ),
     );
@@ -281,11 +294,14 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: ChatScreen(
+          replyParser: const ChatReplyParserImpl(),
           title: 'AI',
           systemPrompt: 'sys',
           intro: 'Intro',
           settingsRepository: repoWith(configuredStorage),
-          sessionFactory: (_, _) => session,
+          sessionFactory: ChatSessionFactoryImpl(
+            legacySessionFactory: (_, _) => session,
+          ),
         ),
       ),
     );
@@ -339,11 +355,14 @@ void main() {
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             home: ChatScreen(
+              replyParser: const ChatReplyParserImpl(),
               title: 'AI',
               systemPrompt: 'sys',
               intro: 'Intro',
               settingsRepository: repoWith(configuredStorage),
-              sessionFactory: (_, _) => session,
+              sessionFactory: ChatSessionFactoryImpl(
+                legacySessionFactory: (_, _) => session,
+              ),
             ),
           ),
         );
@@ -402,10 +421,12 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: ChatScreen(
+          replyParser: const ChatReplyParserImpl(),
           title: 'AI',
           systemPrompt: 'sys',
           intro: 'Intro',
           settingsRepository: repoWith(configuredStorage),
+          sessionFactory: const ChatSessionFactoryImpl(),
         ),
       ),
     );
@@ -442,11 +463,15 @@ void main() {
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             home: ChatScreen(
+              replyParser: const ChatReplyParserImpl(),
               title: 'AI',
               systemPrompt: 'sys',
               intro: 'Intro',
               settingsRepository: repoWith(configuredStorage),
-              sessionFactory: (_, _) => _FakeSession(reply, splitChunks: false),
+              sessionFactory: ChatSessionFactoryImpl(
+                legacySessionFactory: (_, _) =>
+                    _FakeSession(reply, splitChunks: false),
+              ),
             ),
           ),
         );
@@ -485,11 +510,15 @@ void main() {
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             home: ChatScreen(
+              replyParser: const ChatReplyParserImpl(),
               title: 'AI',
               systemPrompt: 'sys',
               intro: 'Intro',
               settingsRepository: repoWith(configuredStorage),
-              sessionFactory: (_, _) => _FakeSession(reply, splitChunks: false),
+              sessionFactory: ChatSessionFactoryImpl(
+                legacySessionFactory: (_, _) =>
+                    _FakeSession(reply, splitChunks: false),
+              ),
             ),
           ),
         );
@@ -535,11 +564,13 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: ChatScreen(
+          replyParser: const ChatReplyParserImpl(),
           title: 'AI',
           systemPrompt: 'sys',
           intro: 'Intro',
           settingsRepository: repoWith(configuredStorage),
           historyRepository: ChatHistoryAccessImpl(history),
+          sessionFactory: const ChatSessionFactoryImpl(),
           chatId: 'chat',
         ),
       ),
@@ -579,11 +610,14 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: ChatScreen(
+          replyParser: const ChatReplyParserImpl(),
           title: 'AI',
           systemPrompt: 'sys',
           intro: 'Intro',
           settingsRepository: repo,
-          sessionFactory: (_, _) => session,
+          sessionFactory: ChatSessionFactoryImpl(
+            legacySessionFactory: (_, _) => session,
+          ),
         ),
       ),
     );
@@ -611,11 +645,14 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: ChatScreen(
+            replyParser: const ChatReplyParserImpl(),
             title: 'AI',
             systemPrompt: 'sys',
             intro: 'Intro',
             settingsRepository: repo,
-            sessionFactory: (_, _) => session,
+            sessionFactory: ChatSessionFactoryImpl(
+              legacySessionFactory: (_, _) => session,
+            ),
           ),
         ),
       );
@@ -650,11 +687,14 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: ChatScreen(
+          replyParser: const ChatReplyParserImpl(),
           title: 'AI',
           systemPrompt: 'sys',
           intro: 'Intro',
           settingsRepository: repoWith(configuredStorage),
-          sessionFactory: (_, _) => session,
+          sessionFactory: ChatSessionFactoryImpl(
+            legacySessionFactory: (_, _) => session,
+          ),
         ),
       ),
     );
@@ -704,11 +744,14 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: ChatScreen(
+          replyParser: const ChatReplyParserImpl(),
           title: 'AI',
           systemPrompt: 'sys',
           intro: 'Intro',
           settingsRepository: repoWith(configuredStorage),
-          sessionFactory: (_, _) => session,
+          sessionFactory: ChatSessionFactoryImpl(
+            legacySessionFactory: (_, _) => session,
+          ),
         ),
       ),
     );
@@ -738,11 +781,14 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: ChatScreen(
+          replyParser: const ChatReplyParserImpl(),
           title: 'AI',
           systemPrompt: 'sys',
           intro: 'Intro',
           settingsRepository: repoWith(configuredStorage),
-          sessionFactory: (_, _) => session,
+          sessionFactory: ChatSessionFactoryImpl(
+            legacySessionFactory: (_, _) => session,
+          ),
         ),
       ),
     );
@@ -783,11 +829,14 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: ChatScreen(
+            replyParser: const ChatReplyParserImpl(),
             title: 'AI',
             systemPrompt: 'sys',
             intro: 'Intro',
             settingsRepository: repoWith(configuredStorage),
-            sessionFactory: (_, _) => session,
+            sessionFactory: ChatSessionFactoryImpl(
+              legacySessionFactory: (_, _) => session,
+            ),
           ),
         ),
       );
@@ -824,11 +873,14 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: ChatScreen(
+          replyParser: const ChatReplyParserImpl(),
           title: 'AI',
           systemPrompt: 'sys',
           intro: 'Intro',
           settingsRepository: repoWith(configuredStorage),
-          sessionFactory: (_, _) => session,
+          sessionFactory: ChatSessionFactoryImpl(
+            legacySessionFactory: (_, _) => session,
+          ),
         ),
       ),
     );
@@ -864,11 +916,14 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: ChatScreen(
+            replyParser: const ChatReplyParserImpl(),
             title: 'AI',
             systemPrompt: 'sys',
             intro: 'Intro',
             settingsRepository: repoWith(configuredStorage),
-            sessionFactory: (_, _) => session,
+            sessionFactory: ChatSessionFactoryImpl(
+              legacySessionFactory: (_, _) => session,
+            ),
           ),
         ),
       );
@@ -907,11 +962,14 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: ChatScreen(
+          replyParser: const ChatReplyParserImpl(),
           title: 'AI',
           systemPrompt: 'sys',
           intro: 'Intro',
           settingsRepository: repoWith(configuredStorage),
-          sessionFactory: (_, _) => session,
+          sessionFactory: ChatSessionFactoryImpl(
+            legacySessionFactory: (_, _) => session,
+          ),
         ),
       ),
     );
@@ -955,11 +1013,14 @@ void main() {
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: ChatScreen(
+          replyParser: const ChatReplyParserImpl(),
           title: 'AI',
           systemPrompt: 'sys',
           intro: 'Intro',
           settingsRepository: repoWith(configuredStorage),
-          sessionFactory: (_, _) => session,
+          sessionFactory: ChatSessionFactoryImpl(
+            legacySessionFactory: (_, _) => session,
+          ),
         ),
       ),
     );

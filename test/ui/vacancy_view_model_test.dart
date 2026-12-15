@@ -5,6 +5,8 @@ import 'package:devmate/data/llm_settings.dart';
 import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
 import 'package:devmate/features/catalog/domain/entities/interview_question.dart';
 import 'package:devmate/features/catalog/domain/entities/interview_topic.dart';
+import 'package:devmate/features/chat/data/repositories/chat_reply_parser_impl.dart';
+import 'package:devmate/features/chat/data/repositories/chat_session_factory_impl.dart';
 import 'package:devmate/ui/vacancy_view_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -73,11 +75,14 @@ void main() {
     final model = VacancyViewModel(
       settings: settings,
       catalog: catalog,
-      sessionFactory: (_, _) => _ReplySession(
-        '{"title":"Job prep","description":"Role",'
-        '"questions":[{"prompt":"Original?","answer":"Reference."},'
-        '{"prompt":"Remove?","answer":"Unused."}]}',
+      sessionFactory: ChatSessionFactoryImpl(
+        legacySessionFactory: (_, _) => _ReplySession(
+          '{"title":"Job prep","description":"Role",'
+          '"questions":[{"prompt":"Original?","answer":"Reference."},'
+          '{"prompt":"Remove?","answer":"Unused."}]}',
+        ),
       ),
+      replyParser: const ChatReplyParserImpl(),
     );
     addTearDown(model.dispose);
     await model.generate('job description', 'instruction');
@@ -101,7 +106,10 @@ void main() {
       final model = VacancyViewModel(
         settings: settings,
         catalog: catalog,
-        sessionFactory: (_, _) => session,
+        sessionFactory: ChatSessionFactoryImpl(
+          legacySessionFactory: (_, _) => session,
+        ),
+        replyParser: const ChatReplyParserImpl(),
       );
       addTearDown(model.dispose);
       final generation = model.generate('job', 'instruction');
@@ -123,7 +131,10 @@ void main() {
       final model = VacancyViewModel(
         settings: settings,
         catalog: catalog,
-        sessionFactory: (_, _) => _ReplySession(reply),
+        sessionFactory: ChatSessionFactoryImpl(
+          legacySessionFactory: (_, _) => _ReplySession(reply),
+        ),
+        replyParser: const ChatReplyParserImpl(),
       );
       addTearDown(model.dispose);
       await model.generate('job', 'instruction');

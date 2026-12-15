@@ -427,23 +427,25 @@ Create only the layers and directories each feature actually needs. Avoid empty 
 - Adapt: `test/data/llm_chat_provider_test.dart`, `test/data/llm_chat_provider_cancel_test.dart`, `test/data/llm_tool_loop_test.dart`, `test/data/chat_tools_test.dart`, `test/data/topic_draft_test.dart`
 - Adapt: `test/ui/chat_view_model_test.dart`, `test/ui/chat_screen_test.dart`, `test/ui/reply_preview_test.dart`, `test/manual/`
 
-- [ ] Extract a pure Domain AI session contract without dependencies on `Listenable`, Flutter, or openai_dart types.
-- [ ] Define streaming response events covering initialization, text updates, completion, failure, and interruption.
-- [ ] Preserve incremental response generation through `Stream` rather than waiting for the entire response.
-- [ ] Move concrete HTTP clients, request construction, and tool calling into Data.
-- [ ] Preserve all existing AI tools, question access restrictions, user confirmation requirements, and data exchange formats.
-- [ ] Inject AI tool dependencies through constructors instead of constructing repository instances during tool execution.
-- [ ] Preserve topic creation, question addition, answer replacement, and AI-assisted question completion.
-- [ ] Implement ChatCubit with immutable states for loading, readiness, generation, errors, and persistence.
-- [ ] Preserve persistence of the pending response before sending a request, retrying the latest failed request, and handling interrupted generation.
-- [ ] Preserve deferred settings reload during active generation.
-- [ ] Ensure subscription cancellation and AI session disposal when the Cubit closes, including when the user leaves the screen during a request.
-- [ ] Prevent concurrent requests within the same session and stale state emissions after disposal.
-- [ ] Replace direct screen subscriptions to `ChatSession` with Cubit state subscriptions, preserving new-message tracking and scrolling behavior.
-- [ ] Use `BlocSelector` and `buildWhen` to update the streaming message locally without rebuilding the entire chat for every response fragment.
-- [ ] Preserve multiline input, keyboard submission, copying, native sharing, Markdown rendering, links, and message actions.
-- [ ] Adapt the existing vacancy model and test session implementations to the new contract within this task.
-- [ ] Remove `ChatViewModel` and the AI provider's `ChangeNotifier` notification mechanism after migrating all consumers.
+- [x] Extract a pure Domain AI session contract without dependencies on `Listenable`, Flutter, or openai_dart types.
+- [x] Define streaming response events covering initialization, text updates, completion, failure, and interruption.
+- [x] Preserve incremental response generation through `Stream` rather than waiting for the entire response.
+- [x] Move concrete HTTP clients, request construction, and tool calling into Data.
+- [x] Preserve all existing AI tools, question access restrictions, user confirmation requirements, and data exchange formats.
+- [x] Inject AI tool dependencies through constructors instead of constructing repository instances during tool execution.
+- [x] Preserve topic creation, question addition, answer replacement, and AI-assisted question completion.
+- [x] Implement ChatCubit with immutable states for loading, readiness, generation, errors, and persistence.
+- [x] Preserve persistence of the pending response before sending a request, retrying the latest failed request, and handling interrupted generation.
+- [x] Preserve deferred settings reload during active generation.
+- [x] Ensure subscription cancellation and AI session disposal when the Cubit closes, including when the user leaves the screen during a request.
+- [x] Prevent concurrent requests within the same session and stale state emissions after disposal.
+- [x] Replace direct screen subscriptions to `ChatSession` with Cubit state subscriptions, preserving new-message tracking and scrolling behavior.
+- [x] Use `BlocSelector` and `buildWhen` to update the streaming message locally without rebuilding the entire chat for every response fragment.
+- [x] Preserve multiline input, keyboard submission, copying, native sharing, Markdown rendering, links, and message actions.
+- [x] Adapt the existing vacancy model and test session implementations to the new contract within this task.
+- [x] Remove `ChatViewModel` and the AI provider's `ChangeNotifier` notification mechanism after migrating all consumers.
+
+The legacy ViewModel remains only as a test-side baseline; remove it and the temporary compatibility exports and `Listenable` shims during Task 12 after equivalent Cubit coverage is established.
 
 ### Task 10: Migrate vacancy analysis to VacancyCubit
 

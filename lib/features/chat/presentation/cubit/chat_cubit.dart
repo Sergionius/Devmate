@@ -1,0 +1,343 @@
+import 'dart:async';
+
+import 'package:bloc/bloc.dart';
+
+import '../../../ai_settings/domain/entities/llm_error_kind.dart';
+import '../../../ai_settings/domain/entities/llm_settings.dart';
+import '../../../ai_settings/domain/repositories/ai_settings_repository.dart';
+import '../../../catalog/domain/repositories/catalog_repository.dart';
+import '../../../chat_history/domain/repositories/chat_history_access.dart';
+import '../../../training/domain/repositories/progress_repository.dart';
+import '../../domain/entities/chat_message.dart';
+import '../../domain/entities/topic_draft.dart';
+import '../../domain/repositories/chat_reply_parser.dart';
+import '../../domain/repositories/chat_session.dart';
+import '../../domain/repositories/chat_session_factory.dart';
+import 'chat_state.dart';
+
+class ChatCubit extends Cubit<ChatState> {
+  ChatCubit({
+    required this.settingsRepository,
+    required this.sessionFactory,
+    required this.replyParser,
+    this.systemPrompt = '',
+    this.catalog,
+    this.appendToTopic,
+    this.editQuestionId,
+    this.completeQuestion,
+    this.progress,
+    this.historyRepository,
+    this.chatId,
+  }) : super(const ChatState());
+
+  final AiSettingsRepository settingsRepository;
+  final ChatSessionFactory sessionFactory;
+  final ChatReplyParser replyParser;
+  final String systemPrompt;
+  final CatalogRepository? catalog;
+  final String? appendToTopic;
+  final String? editQuestionId;
+  final Future<bool> Function()? completeQuestion;
+  final ProgressRepository? progress;
+  final ChatHistoryAccess? historyRepository;
+  final String? chatId;
+
+  String _exaKey = '';
+  String _braveKey = '';
+  String _tavilyKey = '';
+  String _searchProvider = 'exa';
+  List<ChatMessage> _savedMessages = const [];
+  ChatSessionPort? _session;
+  StreamSubscription<ChatSessionEvent>? _sessionEvents;
+  bool _replyInFlight = false;
+  bool _streamInterrupted = false;
+  bool _reloadPending = false;
+  bool _disposed = false;
+
+  ChatPhase get settingsPhase => state.phase;
+  bool get configured => state.configured;
+  bool get sessionReady => _session != null;
+  bool get historyLoadFailed => state.historyLoadFailed;
+  String? get settingsError => state.settingsError;
+  bool get persistenceError => state.persistenceError;
+  bool get streaming => state.streaming;
+  bool get draftSaving => state.draftSaving;
+  TopicDraft? get draft => state.draft;
+  AnswerUpdate? get answerUpdate => state.answerUpdate;
+  List<ChatMessage> get messages => state.messages;
+
+  String? get appendTopicTitle =>
+      appendToTopic == null ? null : catalog?.topicById(appendToTopic!)?.title;
+
+  String? get retryPrompt {
+    final history = state.messages;
+    if (state.streaming ||
+        history.length < 2 ||
+        history.last.role != ChatMessageRole.assistant ||
+        !history.last.failed ||
+        history[history.length - 2].role != ChatMessageRole.user) {
+      return null;
+    }
+    return history[history.length - 2].text;
+  }
+
+  void _emit(ChatState next) {
+    if (!_disposed && !isClosed) emit(next);
+  }
+
+  Future<void> loadSettings() async {
+    _emit(state.copyWith(phase: ChatPhase.loading));
+    var historyFailed = false;
+    try {
+      final settings = await settingsRepository.load();
+      final exa = await settingsRepository.loadExaKey();
+      final brave = await settingsRepository.loadBraveKey();
+      final tavily = await settingsRepository.loadTavilyKey();
+      final provider = await settingsRepository.loadSearchProvider();
+      if (historyRepository != null && chatId != null) {
+        historyFailed = true;
+        if (await historyRepository!.get(chatId!) == null) {
+          throw StateError('Conversation not found');
+        }
+        _savedMessages = await historyRepository!.loadMessages(chatId!);
+        historyFailed = false;
+      }
+      if (_disposed) return;
+      _exaKey = exa;
+      _braveKey = brave;
+      _tavilyKey = tavily;
+      _searchProvider = provider;
+      if (settings.isConfigured) _attachSession(settings);
+      _emit(
+        state.copyWith(
+          phase: ChatPhase.ready,
+          configured: settings.isConfigured,
+          historyLoadFailed: false,
+          settingsError: null,
+          messages: _session?.messages ?? const [],
+        ),
+      );
+    } catch (error) {
+      _emit(
+        state.copyWith(
+          phase: ChatPhase.error,
+          historyLoadFailed: historyFailed,
+          settingsError: error.toString(),
+        ),
+      );
+    }
+  }
+
+  void _attachSession(LlmSettings settings) {
+    if (_session != null) return;
+    final session = sessionFactory.create(
+      ChatSessionRequest(
+        settings: settings,
+        systemPrompt: systemPrompt,
+        initialMessages: _savedMessages,
+        catalog: catalog,
+        progress: progress,
+        exaKey: _exaKey,
+        braveKey: _braveKey,
+        tavilyKey: _tavilyKey,
+        searchProvider: _searchProvider,
+        editQuestionId: editQuestionId,
+        completeQuestion: completeQuestion,
+      ),
+    );
+    _session = session;
+    _sessionEvents = session.events.listen((event) {
+      if (event is ChatSessionUpdated) {
+        _emit(state.copyWith(messages: event.messages));
+      }
+    });
+  }
+
+  void _detachSession() {
+    unawaited(_sessionEvents?.cancel());
+    _sessionEvents = null;
+    _session?.dispose();
+    _session = null;
+  }
+
+  Future<void> reloadSettings() async {
+    if (state.streaming) {
+      _reloadPending = true;
+      return;
+    }
+    _detachSession();
+    _emit(state.copyWith(draft: null, answerUpdate: null));
+    await loadSettings();
+  }
+
+  Future<void> retry() async {
+    final prompt = retryPrompt;
+    if (prompt != null) await send(prompt, retry: true);
+  }
+
+  Future<void> send(
+    String text, {
+    bool retry = false,
+    void Function()? onAccepted,
+  }) async {
+    text = text.trim();
+    final session = _session;
+    if (text.isEmpty || state.streaming || session == null || _disposed) return;
+    _emit(state.copyWith(streaming: true, persistenceError: false));
+    if (!retry && historyRepository != null && chatId != null) {
+      final pending = <ChatMessage>[
+        ...session.messages,
+        ChatMessage(role: ChatMessageRole.user, text: text),
+        const ChatMessage(
+          role: ChatMessageRole.assistant,
+          text: '',
+          failed: true,
+          errorKind: LlmErrorKind.interrupted,
+        ),
+      ];
+      try {
+        await historyRepository!.saveMessages(chatId!, pending);
+        _savedMessages = pending;
+      } catch (_) {
+        _emit(state.copyWith(streaming: false, persistenceError: true));
+        return;
+      }
+    }
+    if (_disposed) return;
+    onAccepted?.call();
+    _replyInFlight = true;
+    try {
+      await for (final _ in session.send(text, retry: retry)) {}
+    } catch (_) {
+      // The session reports its own failure state through its message snapshot.
+    } finally {
+      _replyInFlight = false;
+      if (!_disposed) _parseReplyActions(session);
+    }
+
+    if (historyRepository != null && chatId != null) {
+      var messages = session.messages;
+      if (_streamInterrupted &&
+          messages.isNotEmpty &&
+          messages.last.role == ChatMessageRole.assistant &&
+          !messages.last.failed) {
+        final last = messages.last;
+        messages = [
+          ...messages.take(messages.length - 1),
+          ChatMessage(
+            role: last.role,
+            text: last.text,
+            failed: true,
+            errorKind: LlmErrorKind.interrupted,
+            errorDetail: last.errorDetail,
+          ),
+        ];
+      }
+      try {
+        var saved = true;
+        if (_streamInterrupted) {
+          saved = await historyRepository!.saveInterruptedIfPending(
+            chatId!,
+            messages,
+          );
+        } else {
+          await historyRepository!.saveMessages(chatId!, messages);
+        }
+        if (saved) {
+          _savedMessages = messages;
+          _emit(state.copyWith(persistenceError: false));
+        }
+      } catch (_) {
+        _emit(state.copyWith(persistenceError: true));
+      }
+    }
+    _emit(state.copyWith(streaming: false));
+    if (_reloadPending && !_disposed) {
+      _reloadPending = false;
+      await reloadSettings();
+    }
+  }
+
+  void _parseReplyActions(ChatSessionPort session) {
+    if (catalog == null ||
+        session.messages.isEmpty ||
+        session.messages.last.failed) {
+      return;
+    }
+    final reply = session.messages.last.text;
+    if (editQuestionId != null) {
+      final update =
+          session.proposedAnswerUpdate ?? replyParser.parseAnswer(reply);
+      if (update != null) {
+        _emit(state.copyWith(answerUpdate: update, draft: null));
+      }
+      return;
+    }
+    final draft = session.proposedDraft ?? replyParser.parseTopic(reply);
+    if (draft == null) {
+      _emit(state.copyWith(draft: null));
+    } else if (appendToTopic != null || draft.title != null) {
+      _emit(
+        state.copyWith(
+          draft: TopicDraft(
+            draft.title,
+            draft.description,
+            List.unmodifiable(draft.questions),
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<ChatSaveOutcome?> applyDraft() async {
+    final draft = state.draft;
+    if (draft == null || state.draftSaving) return null;
+    _emit(state.copyWith(draftSaving: true));
+    try {
+      if (appendToTopic != null) {
+        await catalog!.addQuestionsToTopic(appendToTopic!, draft.questions);
+      } else {
+        await catalog!.addUserTopic(
+          draft.title!,
+          draft.description ?? '',
+          draft.questions,
+        );
+      }
+      _emit(state.copyWith(draft: null));
+      return ChatSaveOutcome.contentAdded;
+    } catch (_) {
+      return ChatSaveOutcome.saveFailed;
+    } finally {
+      _emit(state.copyWith(draftSaving: false));
+    }
+  }
+
+  Future<ChatSaveOutcome?> replaceAnswer() async {
+    final update = state.answerUpdate;
+    if (update == null || editQuestionId == null || state.draftSaving) {
+      return null;
+    }
+    _emit(state.copyWith(draftSaving: true));
+    try {
+      await catalog!.updateQuestion(
+        editQuestionId!,
+        update.prompt,
+        update.answer,
+      );
+      _emit(state.copyWith(answerUpdate: null));
+      return ChatSaveOutcome.answerReplaced;
+    } catch (_) {
+      return ChatSaveOutcome.saveFailed;
+    } finally {
+      _emit(state.copyWith(draftSaving: false));
+    }
+  }
+
+  @override
+  Future<void> close() {
+    _streamInterrupted = _replyInFlight;
+    _disposed = true;
+    _detachSession();
+    return super.close();
+  }
+}

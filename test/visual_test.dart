@@ -4,6 +4,8 @@ import 'package:devmate/features/catalog/data/datasources/question_catalog.dart'
 import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
 import 'package:devmate/features/catalog/presentation/cubit/catalog_cubit.dart';
 import 'package:devmate/features/catalog/presentation/screens/topic_screen.dart';
+import 'package:devmate/features/chat/data/repositories/chat_reply_parser_impl.dart';
+import 'package:devmate/features/chat/data/repositories/chat_session_factory_impl.dart';
 import 'package:devmate/features/home/presentation/screens/home_screen.dart';
 import 'package:devmate/features/practice/presentation/screens/practice_screen.dart';
 import 'package:devmate/features/training/presentation/cubit/training_cubit.dart';
@@ -136,6 +138,8 @@ void main() {
     await pumpCompactAtLargerText(
       tester,
       ChatScreen(
+        sessionFactory: const ChatSessionFactoryImpl(),
+        replyParser: const ChatReplyParserImpl(),
         title: 'AI',
         systemPrompt: 'sys',
         intro: 'Intro',

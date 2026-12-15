@@ -11,6 +11,8 @@ import '../features/ai_settings/domain/entities/llm_settings.dart';
 import '../features/ai_settings/domain/repositories/ai_settings_repository.dart';
 import '../features/catalog/presentation/cubit/catalog_cubit.dart';
 import '../features/catalog/presentation/cubit/catalog_state.dart';
+import '../features/chat/data/repositories/chat_reply_parser_impl.dart';
+import '../features/chat/data/repositories/chat_session_factory_impl.dart';
 import '../l10n/l10n.dart';
 import 'vacancy_view_model.dart';
 
@@ -39,7 +41,10 @@ class _VacancyScreenState extends State<VacancyScreen> {
   late final VacancyViewModel _model = VacancyViewModel(
     settings: widget.settings,
     catalog: widget.catalog.repository,
-    sessionFactory: widget.sessionFactory,
+    sessionFactory: ChatSessionFactoryImpl(
+      legacySessionFactory: widget.sessionFactory,
+    ),
+    replyParser: const ChatReplyParserImpl(),
   );
   String _topicId = '';
 

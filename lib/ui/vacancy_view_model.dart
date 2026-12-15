@@ -1,10 +1,11 @@
 import 'package:flutter/foundation.dart';
 
-import '../data/llm_chat_provider.dart';
-import '../data/topic_draft.dart';
-import '../features/ai_settings/domain/entities/llm_settings.dart';
 import '../features/ai_settings/domain/repositories/ai_settings_repository.dart';
 import '../features/catalog/domain/repositories/catalog_repository.dart';
+import '../features/chat/domain/entities/topic_draft.dart';
+import '../features/chat/domain/repositories/chat_reply_parser.dart';
+import '../features/chat/domain/repositories/chat_session.dart';
+import '../features/chat/domain/repositories/chat_session_factory.dart';
 
 enum VacancyPhase { idle, generating, preview, saving }
 
@@ -14,24 +15,21 @@ class VacancyViewModel extends ChangeNotifier {
   VacancyViewModel({
     required this.settings,
     required this.catalog,
-    ChatSession Function(LlmSettings settings, String prompt)? sessionFactory,
-  }) : _sessionFactory =
-           sessionFactory ??
-           ((settings, prompt) => OpenAiCompatibleProvider(
-             settings: settings,
-             systemPrompt: prompt,
-           ));
+    required this._sessionFactory,
+    required this._replyParser,
+  });
 
   final AiSettingsRepository settings;
   final CatalogRepository catalog;
-  final ChatSession Function(LlmSettings, String) _sessionFactory;
+  final ChatSessionFactory _sessionFactory;
+  final ChatReplyParser _replyParser;
   VacancyPhase phase = VacancyPhase.idle;
   TopicDraft? draft;
   List<(String prompt, String answer)> questions = [];
   VacancyFailure? error;
   bool _disposed = false;
   int _generation = 0;
-  ChatSession? _activeSession;
+  ChatSessionPort? _activeSession;
 
   void cancelGeneration() {
     _generation++;
@@ -62,20 +60,22 @@ class VacancyViewModel extends ChangeNotifier {
     draft = null;
     questions = [];
     _notify();
-    ChatSession? session;
+    ChatSessionPort? session;
     try {
       final config = await settings.load();
       if (!config.isConfigured) throw VacancyFailure.notConfigured;
       if (_disposed || generation != _generation) return;
-      session = _sessionFactory(config, instruction);
+      session = _sessionFactory.create(
+        ChatSessionRequest(settings: config, systemPrompt: instruction),
+      );
       _activeSession = session;
-      await for (final _ in session.sendMessageStream(text.trim())) {}
+      await for (final _ in session.send(text.trim())) {}
       if (_disposed || generation != _generation) return;
-      final messages = session.history;
+      final messages = session.messages;
       if (messages.isEmpty || messages.last.failed) {
         throw VacancyFailure.generation;
       }
-      final parsed = parseTopicDraft(messages.last.text);
+      final parsed = _replyParser.parseTopic(messages.last.text);
       if (parsed == null) throw VacancyFailure.invalidReply;
       draft = parsed;
       questions = [...parsed.questions];

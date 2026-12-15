@@ -1,21 +1,21 @@
+import 'package:devmate/data/chat_tools.dart';
+import 'package:devmate/data/llm_chat_provider.dart';
+import 'package:devmate/data/topic_draft.dart';
+import 'package:devmate/features/ai_settings/domain/entities/llm_settings.dart';
+import 'package:devmate/features/ai_settings/domain/repositories/ai_settings_repository.dart';
+import 'package:devmate/features/catalog/domain/repositories/catalog_repository.dart';
+import 'package:devmate/features/chat/presentation/chat_message_mapping.dart';
+import 'package:devmate/features/chat_history/domain/repositories/chat_history_access.dart';
+import 'package:devmate/features/training/domain/repositories/progress_repository.dart';
 import 'package:flutter/foundation.dart';
-
-import '../data/chat_tools.dart';
-import '../data/llm_chat_provider.dart';
-import '../data/topic_draft.dart';
-import '../features/ai_settings/domain/entities/llm_settings.dart';
-import '../features/ai_settings/domain/repositories/ai_settings_repository.dart';
-import '../features/catalog/domain/repositories/catalog_repository.dart';
-import '../features/chat/presentation/chat_message_mapping.dart';
-import '../features/chat_history/domain/repositories/chat_history_access.dart';
-import '../features/training/domain/repositories/progress_repository.dart';
 
 enum ChatSaveOutcome { contentAdded, answerReplaced, saveFailed }
 
 enum ChatSettingsPhase { loading, ready, error }
 
-class ChatViewModel extends ChangeNotifier {
-  ChatViewModel({
+/// Temporary reference implementation for migration parity tests.
+class LegacyChatViewModel extends ChangeNotifier {
+  LegacyChatViewModel({
     required this.settingsRepository,
     this.systemPrompt = '',
     this.catalog,
