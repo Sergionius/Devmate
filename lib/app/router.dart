@@ -4,7 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/design_system/design_system.dart';
 import '../data/chat_history_repository.dart';
-import '../data/llm_settings.dart';
+import '../features/ai_settings/data/repositories/connection_tester_impl.dart';
+import '../features/ai_settings/domain/repositories/ai_settings_repository.dart';
 import '../features/catalog/presentation/cubit/catalog_cubit.dart';
 import '../features/catalog/presentation/screens/edit_topic_screen.dart';
 import '../features/catalog/presentation/screens/topic_screen.dart';
@@ -79,7 +80,7 @@ GoRoute _route({
 
 GoRouter createRouter(
   TrainingCubit training,
-  LlmSettingsRepository llmSettings,
+  AiSettingsRepository llmSettings,
   CatalogCubit catalog, {
   SettingsCubit? settings,
   ChatHistoryRepository? chatHistory,
@@ -128,8 +129,10 @@ GoRouter createRouter(
         routes: [
           _route(
             path: 'ai',
-            builder: (context, state) =>
-                AiSettingsScreen(settingsRepository: llmSettings),
+            builder: (context, state) => AiSettingsScreen(
+              settingsRepository: llmSettings,
+              connectionTester: const ConnectionTesterImpl(),
+            ),
           ),
           _route(
             path: 'data',

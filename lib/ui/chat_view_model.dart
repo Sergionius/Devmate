@@ -3,8 +3,9 @@ import 'package:flutter/foundation.dart';
 import '../data/chat_history_repository.dart';
 import '../data/chat_tools.dart';
 import '../data/llm_chat_provider.dart';
-import '../data/llm_settings.dart';
 import '../data/topic_draft.dart';
+import '../features/ai_settings/domain/entities/llm_settings.dart';
+import '../features/ai_settings/domain/repositories/ai_settings_repository.dart';
 import '../features/catalog/domain/repositories/catalog_repository.dart';
 import '../features/training/domain/repositories/progress_repository.dart';
 
@@ -34,7 +35,7 @@ class ChatViewModel extends ChangeNotifier {
              systemPrompt: prompt,
            ));
 
-  final LlmSettingsRepository settingsRepository;
+  final AiSettingsRepository settingsRepository;
   final String systemPrompt;
 
   final CatalogRepository? catalog;

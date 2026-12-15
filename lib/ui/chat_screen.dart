@@ -16,8 +16,9 @@ import '../core/design_system/design_system.dart';
 import '../core/widgets/platform_ui.dart';
 import '../data/chat_history_repository.dart';
 import '../data/llm_chat_provider.dart';
-import '../data/llm_settings.dart';
 import '../data/topic_draft.dart';
+import '../features/ai_settings/domain/entities/llm_settings.dart';
+import '../features/ai_settings/domain/repositories/ai_settings_repository.dart';
 import '../features/catalog/domain/repositories/catalog_repository.dart';
 import '../features/training/domain/repositories/progress_repository.dart';
 import '../l10n/l10n.dart';
@@ -46,7 +47,7 @@ class ChatScreen extends StatefulWidget {
 
   final String title;
   final String systemPrompt;
-  final LlmSettingsRepository settingsRepository;
+  final AiSettingsRepository settingsRepository;
 
   final CatalogRepository? catalog;
 

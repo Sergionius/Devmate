@@ -10,8 +10,8 @@ import '../core/widgets/platform_ui.dart';
 import '../core/widgets/settings_scaffold.dart';
 import '../data/chat_history_repository.dart';
 import '../data/data_transfer.dart';
-import '../data/llm_settings.dart';
 import '../data/transfer_defaults.dart';
+import '../features/ai_settings/domain/repositories/ai_settings_repository.dart';
 import '../features/catalog/domain/repositories/catalog_repository.dart';
 import '../features/settings/domain/repositories/preferences_repository.dart';
 import '../features/training/presentation/cubit/training_cubit.dart';
@@ -211,7 +211,7 @@ class DataSettingsScreen extends StatefulWidget {
     this.shareJsonFile = defaultShareJsonFile,
   });
 
-  final LlmSettingsRepository settingsRepository;
+  final AiSettingsRepository settingsRepository;
   final CatalogRepository catalog;
   final TrainingCubit training;
   final PreferencesRepository? appPreferences;

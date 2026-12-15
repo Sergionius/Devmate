@@ -9,6 +9,7 @@ import 'package:devmate/data/chat_history_repository.dart';
 import 'package:devmate/data/data_transfer.dart';
 import 'package:devmate/data/llm_chat_provider.dart';
 import 'package:devmate/data/llm_settings.dart';
+import 'package:devmate/features/ai_settings/data/repositories/connection_tester_impl.dart';
 import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
 import 'package:devmate/features/catalog/domain/entities/interview_topic.dart';
 import 'package:devmate/features/catalog/presentation/cubit/catalog_cubit.dart';
@@ -161,7 +162,10 @@ void main() {
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: AiSettingsScreen(settingsRepository: repo),
+        home: AiSettingsScreen(
+          settingsRepository: repo,
+          connectionTester: const ConnectionTesterImpl(),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -194,7 +198,10 @@ void main() {
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: AiSettingsScreen(settingsRepository: repo),
+        home: AiSettingsScreen(
+          settingsRepository: repo,
+          connectionTester: const ConnectionTesterImpl(),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -231,7 +238,10 @@ void main() {
             locale: const Locale('en'),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
-            home: AiSettingsScreen(settingsRepository: repo),
+            home: AiSettingsScreen(
+              settingsRepository: repo,
+              connectionTester: const ConnectionTesterImpl(),
+            ),
           ),
         );
         await tester.pumpAndSettle();
@@ -279,7 +289,10 @@ void main() {
           locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: AiSettingsScreen(settingsRepository: repo),
+          home: AiSettingsScreen(
+            settingsRepository: repo,
+            connectionTester: const ConnectionTesterImpl(),
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -427,7 +440,10 @@ void main() {
           locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: AiSettingsScreen(settingsRepository: repo),
+          home: AiSettingsScreen(
+            settingsRepository: repo,
+            connectionTester: const ConnectionTesterImpl(),
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -467,7 +483,10 @@ void main() {
           locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: AiSettingsScreen(settingsRepository: repo),
+          home: AiSettingsScreen(
+            settingsRepository: repo,
+            connectionTester: const ConnectionTesterImpl(),
+          ),
         ),
       );
       await tester.pumpAndSettle();

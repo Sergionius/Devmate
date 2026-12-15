@@ -369,16 +369,16 @@ Create only the layers and directories each feature actually needs. Avoid empty 
 - Modify: `lib/app/di/`, `lib/app/router.dart`, and AI settings consumers
 - Adapt: `test/data/llm_settings_test.dart`, `test/data/build_defaults_test.dart`, `test/support/memory_secure_storage.dart`, `test/ui/settings_screen_test.dart`
 
-- [ ] Separate provider configuration, domain settings, secure storage, and compile-time defaults.
-- [ ] Preserve all existing AI providers, search providers, presets, endpoints, and custom configurations.
-- [ ] Preserve existing flutter_secure_storage keys and macOS Keychain options.
-- [ ] Preserve configuration through `--dart-define-from-file=config/local.json` and the precedence of saved settings, including explicitly cleared keys.
-- [ ] Move loading, provider selection, persistence, and connectivity checks into AiSettingsCubit and Domain contracts.
-- [ ] Preserve independent results for LLM and search API connectivity checks.
-- [ ] Prevent API keys from appearing in automatically generated `toString` output, diagnostics, BlocObserver logs, and serialized states.
-- [ ] Preserve the distinction between configuration, network, CORS, and provider-specific errors.
-- [ ] Update existing settings consumers, including chat, vacancy analysis, and backups.
-- [ ] Verify configuration precedence using dummy credentials without contacting paid services.
+- [x] Separate provider configuration, domain settings, secure storage, and compile-time defaults.
+- [x] Preserve all existing AI providers, search providers, presets, endpoints, and custom configurations.
+- [x] Preserve existing flutter_secure_storage keys and macOS Keychain options.
+- [x] Preserve configuration through `--dart-define-from-file=config/local.json` and the precedence of saved settings, including explicitly cleared keys.
+- [x] Move loading, provider selection, persistence, and connectivity checks into AiSettingsCubit and Domain contracts.
+- [x] Preserve independent results for LLM and search API connectivity checks.
+- [x] Prevent API keys from appearing in automatically generated `toString` output, diagnostics, BlocObserver logs, and serialized states.
+- [x] Preserve the distinction between configuration, network, CORS, and provider-specific errors.
+- [x] Update existing settings consumers, including chat, vacancy analysis, and backups.
+- [x] Verify configuration precedence using dummy credentials without contacting paid services.
 
 ### Task 8: Migrate chat history to Clean Architecture
 

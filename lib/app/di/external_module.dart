@@ -1,6 +1,8 @@
 import 'package:get_it/get_it.dart';
 
 import '../../core/platform/app_environment.dart';
+import '../../features/ai_settings/data/repositories/llm_settings_repository.dart';
+import '../../features/ai_settings/domain/repositories/ai_settings_repository.dart';
 
 /// Registers dependencies that injectable cannot generate:
 ///
@@ -23,4 +25,5 @@ void registerExternalDependencies(GetIt getIt, {String? environment}) {
   // DevmateApp attaches it to the router, and the entry point calls `ready()`
   // after the first frame. It is never recreated or disposed by screens.
   getIt.registerSingleton<AppEnvironment>(createAppEnvironment());
+  getIt.registerLazySingleton<AiSettingsRepository>(LlmSettingsRepository.new);
 }

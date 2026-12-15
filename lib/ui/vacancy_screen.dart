@@ -7,7 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import '../core/design_system/design_system.dart';
 import '../core/widgets/platform_ui.dart';
 import '../data/llm_chat_provider.dart';
-import '../data/llm_settings.dart';
+import '../features/ai_settings/domain/entities/llm_settings.dart';
+import '../features/ai_settings/domain/repositories/ai_settings_repository.dart';
 import '../features/catalog/presentation/cubit/catalog_cubit.dart';
 import '../features/catalog/presentation/cubit/catalog_state.dart';
 import '../l10n/l10n.dart';
@@ -23,7 +24,7 @@ class VacancyScreen extends StatefulWidget {
   });
 
   final CatalogCubit catalog;
-  final LlmSettingsRepository settings;
+  final AiSettingsRepository settings;
   final bool aiDisabled;
   final ChatSession Function(LlmSettings, String)? sessionFactory;
 

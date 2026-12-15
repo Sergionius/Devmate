@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/platform/app_environment.dart';
 import '../data/chat_history_repository.dart';
-import '../data/llm_settings.dart';
+import '../features/ai_settings/domain/repositories/ai_settings_repository.dart';
 import '../features/catalog/data/datasources/question_catalog.dart';
 import '../features/catalog/data/datasources/user_topics_local_datasource.dart';
 import '../features/catalog/data/repositories/catalog_repository_impl.dart';
@@ -42,7 +42,7 @@ Future<DevmateApp> bootstrap() async {
   await configureDependencies();
   final environment = getIt<AppEnvironment>();
 
-  final llmSettings = LlmSettingsRepository();
+  final llmSettings = getIt<AiSettingsRepository>();
   final preferences = getIt<PreferencesRepository>();
   final settings = SettingsCubit(preferences);
   await settings.load();

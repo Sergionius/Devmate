@@ -3,9 +3,12 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:openai_dart/openai_dart.dart' as oai;
 
+import '../features/ai_settings/domain/entities/llm_error_kind.dart';
 import 'chat_tools.dart';
 import 'llm_settings.dart';
 import 'topic_draft.dart';
+
+export '../features/ai_settings/domain/entities/llm_error_kind.dart';
 
 class LlmConnectionException implements Exception {
   LlmConnectionException(this.message);
@@ -50,18 +53,6 @@ List<oai.ChatMessage> _requestMessages(
           : oai.ChatMessage.assistant(content: message.text),
   oai.ChatMessage.user(prompt),
 ];
-
-enum LlmErrorKind {
-  keyRejected,
-  notFound,
-  rateLimited,
-  noBalance,
-  webConnection,
-  connection,
-  emptyTestResponse,
-  emptyReply,
-  interrupted,
-}
 
 const List<String> _quotaMarkers = [
   'insufficient balance',

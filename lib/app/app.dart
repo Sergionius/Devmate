@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/design_system/design_system.dart';
 import '../core/platform/app_environment.dart';
 import '../data/chat_history_repository.dart';
-import '../data/llm_settings.dart';
+import '../features/ai_settings/domain/repositories/ai_settings_repository.dart';
 import '../features/catalog/presentation/cubit/catalog_cubit.dart';
 import '../features/settings/presentation/cubit/settings_cubit.dart';
 import '../features/settings/presentation/cubit/settings_state.dart';
@@ -29,7 +29,7 @@ class DevmateApp extends StatelessWidget {
   DevmateApp({
     super.key,
     required TrainingCubit training,
-    required LlmSettingsRepository llmSettings,
+    required AiSettingsRepository llmSettings,
     required CatalogCubit catalog,
     SettingsCubit? settings,
     this.locale,

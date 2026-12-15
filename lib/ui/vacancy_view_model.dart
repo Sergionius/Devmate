@@ -1,8 +1,9 @@
 import 'package:flutter/foundation.dart';
 
 import '../data/llm_chat_provider.dart';
-import '../data/llm_settings.dart';
 import '../data/topic_draft.dart';
+import '../features/ai_settings/domain/entities/llm_settings.dart';
+import '../features/ai_settings/domain/repositories/ai_settings_repository.dart';
 import '../features/catalog/domain/repositories/catalog_repository.dart';
 
 enum VacancyPhase { idle, generating, preview, saving }
@@ -21,7 +22,7 @@ class VacancyViewModel extends ChangeNotifier {
              systemPrompt: prompt,
            ));
 
-  final LlmSettingsRepository settings;
+  final AiSettingsRepository settings;
   final CatalogRepository catalog;
   final ChatSession Function(LlmSettings, String) _sessionFactory;
   VacancyPhase phase = VacancyPhase.idle;
