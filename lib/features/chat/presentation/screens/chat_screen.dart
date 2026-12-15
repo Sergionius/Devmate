@@ -14,6 +14,8 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/design_system/design_system.dart';
+import '../../../../core/errors/app_failure.dart';
+import '../../../../core/errors/failure_localization.dart';
 import '../../../../core/widgets/platform_ui.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../ai_settings/domain/entities/llm_error_kind.dart';
@@ -227,11 +229,11 @@ class _ChatScreenState extends State<ChatScreen> {
           previous.streaming != current.streaming ||
           previous.messages.length != current.messages.length ||
           previous.historyLoadFailed != current.historyLoadFailed ||
-          previous.settingsError != current.settingsError ||
+          previous.failure != current.failure ||
           previous.draft != current.draft ||
           previous.answerUpdate != current.answerUpdate ||
           previous.draftSaving != current.draftSaving,
-      builder: (context, _) => switch (_viewModel.settingsPhase) {
+      builder: (context, state) => switch (_viewModel.settingsPhase) {
         ChatPhase.loading => const Center(
           child: DevmateSpinner(size: 28, strokeWidth: 2.5),
         ),
@@ -241,9 +243,7 @@ class _ChatScreenState extends State<ChatScreen> {
             child: Text(
               _viewModel.historyLoadFailed
                   ? context.l10n.chatHistoryReadError
-                  : context.l10n.chatSettingsReadError(
-                      '${_viewModel.settingsError}',
-                    ),
+                  : _settingsFailureMessage(context, state.failure),
               textAlign: TextAlign.center,
             ),
           ),
@@ -252,6 +252,14 @@ class _ChatScreenState extends State<ChatScreen> {
       },
     ),
   );
+
+  String _settingsFailureMessage(BuildContext context, AppFailure? failure) {
+    if (failure == null) return context.l10n.failureStorageUnavailable;
+    if (failure.code == AppFailureCode.storageRead) {
+      return context.l10n.chatSettingsReadError;
+    }
+    return context.l10n.failureMessage(failure);
+  }
 
   Widget _buildChat() {
     if (!_viewModel.configured) return _buildNotConfigured();
@@ -764,15 +772,11 @@ class _Bubble extends StatelessWidget {
     final errorText = errorKind == null
         ? null
         : context.llmErrorText(errorKind);
-    final detail = message.errorDetail?.trim();
-    final detailSuffix = detail == null || detail.isEmpty
-        ? ''
-        : '\n\n${context.l10n.llmProviderDetail(detail)}';
     final text = errorText == null
         ? message.text
         : message.text.isEmpty
-        ? '$errorText$detailSuffix'
-        : '${message.text}\n\n$errorText$detailSuffix';
+        ? errorText
+        : '${message.text}\n\n$errorText';
     if (text.isEmpty && streaming) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 8, horizontal: 4),

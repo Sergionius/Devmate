@@ -1205,7 +1205,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Include general chat history'), findsOneWidget);
       await tester.tap(find.text('Export everything').last);
-      await tester.pumpAndSettle();
+      await pumpUntil(tester, () => shared.isNotEmpty);
 
       expect(shared, hasLength(1));
       final parts = shared.single.split('|');
@@ -1452,7 +1452,7 @@ void main() {
       expect(model.state.progress.points, 10);
     });
 
-    testWidgets('a broken catalog inside a valid backup shows details', (
+    testWidgets('a broken catalog inside a valid backup shows a safe error', (
       tester,
     ) async {
       final broken = jsonEncode({
@@ -1470,7 +1470,7 @@ void main() {
       await tester.tap(find.text('Import backup'));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('Invalid topic'), findsOneWidget);
+      expect(find.text('Not a Devmate backup file'), findsOneWidget);
       // Nothing changed: built-ins plus the user topic from setUp remain.
       expect(catalog.topics.length, 11);
       expect(catalog.topics.where((topic) => topic.title == 'Git'), isEmpty);

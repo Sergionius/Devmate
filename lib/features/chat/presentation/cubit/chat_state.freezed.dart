@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$ChatState {
 
- ChatPhase get phase; bool get configured; bool get historyLoadFailed; bool get persistenceError; bool get streaming; bool get draftSaving; List<ChatMessage> get messages; String? get settingsError; TopicDraft? get draft; AnswerUpdate? get answerUpdate;
+ ChatPhase get phase; bool get configured; bool get historyLoadFailed; bool get persistenceError; bool get streaming; bool get draftSaving; List<ChatMessage> get messages; AppFailure? get failure; TopicDraft? get draft; AnswerUpdate? get answerUpdate;
 /// Create a copy of ChatState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -27,14 +27,14 @@ $ChatStateCopyWith<ChatState> get copyWith => _$ChatStateCopyWithImpl<ChatState>
 @override
 bool operator ==(Object other) {
   final _this = this as ChatState;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ChatState&&(identical(other.phase, _this.phase) || other.phase == _this.phase)&&(identical(other.configured, _this.configured) || other.configured == _this.configured)&&(identical(other.historyLoadFailed, _this.historyLoadFailed) || other.historyLoadFailed == _this.historyLoadFailed)&&(identical(other.persistenceError, _this.persistenceError) || other.persistenceError == _this.persistenceError)&&(identical(other.streaming, _this.streaming) || other.streaming == _this.streaming)&&(identical(other.draftSaving, _this.draftSaving) || other.draftSaving == _this.draftSaving)&&const DeepCollectionEquality().equals(other.messages, _this.messages)&&(identical(other.settingsError, _this.settingsError) || other.settingsError == _this.settingsError)&&(identical(other.draft, _this.draft) || other.draft == _this.draft)&&(identical(other.answerUpdate, _this.answerUpdate) || other.answerUpdate == _this.answerUpdate));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ChatState&&(identical(other.phase, _this.phase) || other.phase == _this.phase)&&(identical(other.configured, _this.configured) || other.configured == _this.configured)&&(identical(other.historyLoadFailed, _this.historyLoadFailed) || other.historyLoadFailed == _this.historyLoadFailed)&&(identical(other.persistenceError, _this.persistenceError) || other.persistenceError == _this.persistenceError)&&(identical(other.streaming, _this.streaming) || other.streaming == _this.streaming)&&(identical(other.draftSaving, _this.draftSaving) || other.draftSaving == _this.draftSaving)&&const DeepCollectionEquality().equals(other.messages, _this.messages)&&(identical(other.failure, _this.failure) || other.failure == _this.failure)&&(identical(other.draft, _this.draft) || other.draft == _this.draft)&&(identical(other.answerUpdate, _this.answerUpdate) || other.answerUpdate == _this.answerUpdate));
 }
 
 
 @override
 int get hashCode {
   final _this = this as ChatState;
-  return Object.hash(runtimeType,_this.phase,_this.configured,_this.historyLoadFailed,_this.persistenceError,_this.streaming,_this.draftSaving,const DeepCollectionEquality().hash(_this.messages),_this.settingsError,_this.draft,_this.answerUpdate);
+  return Object.hash(runtimeType,_this.phase,_this.configured,_this.historyLoadFailed,_this.persistenceError,_this.streaming,_this.draftSaving,const DeepCollectionEquality().hash(_this.messages),_this.failure,_this.draft,_this.answerUpdate);
 }
 
 
@@ -46,7 +46,7 @@ abstract mixin class $ChatStateCopyWith<$Res>  {
   factory $ChatStateCopyWith(ChatState value, $Res Function(ChatState) _then) = _$ChatStateCopyWithImpl;
 @useResult
 $Res call({
- ChatPhase phase, bool configured, bool historyLoadFailed, bool persistenceError, bool streaming, bool draftSaving, List<ChatMessage> messages, String? settingsError, TopicDraft? draft, AnswerUpdate? answerUpdate
+ ChatPhase phase, bool configured, bool historyLoadFailed, bool persistenceError, bool streaming, bool draftSaving, List<ChatMessage> messages, AppFailure? failure, TopicDraft? draft, AnswerUpdate? answerUpdate
 });
 
 
@@ -63,7 +63,7 @@ class _$ChatStateCopyWithImpl<$Res>
 
 /// Create a copy of ChatState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? phase = null,Object? configured = null,Object? historyLoadFailed = null,Object? persistenceError = null,Object? streaming = null,Object? draftSaving = null,Object? messages = null,Object? settingsError = freezed,Object? draft = freezed,Object? answerUpdate = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? phase = null,Object? configured = null,Object? historyLoadFailed = null,Object? persistenceError = null,Object? streaming = null,Object? draftSaving = null,Object? messages = null,Object? failure = freezed,Object? draft = freezed,Object? answerUpdate = freezed,}) {
   return _then(ChatState(
 phase: null == phase ? _self.phase : phase // ignore: cast_nullable_to_non_nullable
 as ChatPhase,configured: null == configured ? _self.configured : configured // ignore: cast_nullable_to_non_nullable
@@ -72,8 +72,8 @@ as bool,persistenceError: null == persistenceError ? _self.persistenceError : pe
 as bool,streaming: null == streaming ? _self.streaming : streaming // ignore: cast_nullable_to_non_nullable
 as bool,draftSaving: null == draftSaving ? _self.draftSaving : draftSaving // ignore: cast_nullable_to_non_nullable
 as bool,messages: null == messages ? _self.messages : messages // ignore: cast_nullable_to_non_nullable
-as List<ChatMessage>,settingsError: freezed == settingsError ? _self.settingsError : settingsError // ignore: cast_nullable_to_non_nullable
-as String?,draft: freezed == draft ? _self.draft : draft // ignore: cast_nullable_to_non_nullable
+as List<ChatMessage>,failure: freezed == failure ? _self.failure : failure // ignore: cast_nullable_to_non_nullable
+as AppFailure?,draft: freezed == draft ? _self.draft : draft // ignore: cast_nullable_to_non_nullable
 as TopicDraft?,answerUpdate: freezed == answerUpdate ? _self.answerUpdate : answerUpdate // ignore: cast_nullable_to_non_nullable
 as AnswerUpdate?,
   ));
@@ -160,10 +160,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( ChatPhase phase,  bool configured,  bool historyLoadFailed,  bool persistenceError,  bool streaming,  bool draftSaving,  List<ChatMessage> messages,  String? settingsError,  TopicDraft? draft,  AnswerUpdate? answerUpdate)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( ChatPhase phase,  bool configured,  bool historyLoadFailed,  bool persistenceError,  bool streaming,  bool draftSaving,  List<ChatMessage> messages,  AppFailure? failure,  TopicDraft? draft,  AnswerUpdate? answerUpdate)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ChatState() when $default != null:
-return $default(_that.phase,_that.configured,_that.historyLoadFailed,_that.persistenceError,_that.streaming,_that.draftSaving,_that.messages,_that.settingsError,_that.draft,_that.answerUpdate);case _:
+return $default(_that.phase,_that.configured,_that.historyLoadFailed,_that.persistenceError,_that.streaming,_that.draftSaving,_that.messages,_that.failure,_that.draft,_that.answerUpdate);case _:
   return orElse();
 
 }
@@ -181,10 +181,10 @@ return $default(_that.phase,_that.configured,_that.historyLoadFailed,_that.persi
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( ChatPhase phase,  bool configured,  bool historyLoadFailed,  bool persistenceError,  bool streaming,  bool draftSaving,  List<ChatMessage> messages,  String? settingsError,  TopicDraft? draft,  AnswerUpdate? answerUpdate)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( ChatPhase phase,  bool configured,  bool historyLoadFailed,  bool persistenceError,  bool streaming,  bool draftSaving,  List<ChatMessage> messages,  AppFailure? failure,  TopicDraft? draft,  AnswerUpdate? answerUpdate)  $default,) {final _that = this;
 switch (_that) {
 case _ChatState():
-return $default(_that.phase,_that.configured,_that.historyLoadFailed,_that.persistenceError,_that.streaming,_that.draftSaving,_that.messages,_that.settingsError,_that.draft,_that.answerUpdate);case _:
+return $default(_that.phase,_that.configured,_that.historyLoadFailed,_that.persistenceError,_that.streaming,_that.draftSaving,_that.messages,_that.failure,_that.draft,_that.answerUpdate);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -201,10 +201,10 @@ return $default(_that.phase,_that.configured,_that.historyLoadFailed,_that.persi
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( ChatPhase phase,  bool configured,  bool historyLoadFailed,  bool persistenceError,  bool streaming,  bool draftSaving,  List<ChatMessage> messages,  String? settingsError,  TopicDraft? draft,  AnswerUpdate? answerUpdate)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( ChatPhase phase,  bool configured,  bool historyLoadFailed,  bool persistenceError,  bool streaming,  bool draftSaving,  List<ChatMessage> messages,  AppFailure? failure,  TopicDraft? draft,  AnswerUpdate? answerUpdate)?  $default,) {final _that = this;
 switch (_that) {
 case _ChatState() when $default != null:
-return $default(_that.phase,_that.configured,_that.historyLoadFailed,_that.persistenceError,_that.streaming,_that.draftSaving,_that.messages,_that.settingsError,_that.draft,_that.answerUpdate);case _:
+return $default(_that.phase,_that.configured,_that.historyLoadFailed,_that.persistenceError,_that.streaming,_that.draftSaving,_that.messages,_that.failure,_that.draft,_that.answerUpdate);case _:
   return null;
 
 }
@@ -216,7 +216,7 @@ return $default(_that.phase,_that.configured,_that.historyLoadFailed,_that.persi
 
 
 class _ChatState implements ChatState {
-  const _ChatState({this.phase = ChatPhase.loading, this.configured = false, this.historyLoadFailed = false, this.persistenceError = false, this.streaming = false, this.draftSaving = false,  List<ChatMessage> messages = const <ChatMessage>[], this.settingsError, this.draft, this.answerUpdate}): _messages = messages;
+  const _ChatState({this.phase = ChatPhase.loading, this.configured = false, this.historyLoadFailed = false, this.persistenceError = false, this.streaming = false, this.draftSaving = false,  List<ChatMessage> messages = const <ChatMessage>[], this.failure, this.draft, this.answerUpdate}): _messages = messages;
   
 
 @override@JsonKey() final  ChatPhase phase;
@@ -232,7 +232,7 @@ class _ChatState implements ChatState {
   return EqualUnmodifiableListView(_messages);
 }
 
-@override final  String? settingsError;
+@override final  AppFailure? failure;
 @override final  TopicDraft? draft;
 @override final  AnswerUpdate? answerUpdate;
 
@@ -246,13 +246,13 @@ _$ChatStateCopyWith<_ChatState> get copyWith => __$ChatStateCopyWithImpl<_ChatSt
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ChatState&&(identical(other.phase, phase) || other.phase == phase)&&(identical(other.configured, configured) || other.configured == configured)&&(identical(other.historyLoadFailed, historyLoadFailed) || other.historyLoadFailed == historyLoadFailed)&&(identical(other.persistenceError, persistenceError) || other.persistenceError == persistenceError)&&(identical(other.streaming, streaming) || other.streaming == streaming)&&(identical(other.draftSaving, draftSaving) || other.draftSaving == draftSaving)&&const DeepCollectionEquality().equals(other.messages, _messages)&&(identical(other.settingsError, settingsError) || other.settingsError == settingsError)&&(identical(other.draft, draft) || other.draft == draft)&&(identical(other.answerUpdate, answerUpdate) || other.answerUpdate == answerUpdate));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ChatState&&(identical(other.phase, phase) || other.phase == phase)&&(identical(other.configured, configured) || other.configured == configured)&&(identical(other.historyLoadFailed, historyLoadFailed) || other.historyLoadFailed == historyLoadFailed)&&(identical(other.persistenceError, persistenceError) || other.persistenceError == persistenceError)&&(identical(other.streaming, streaming) || other.streaming == streaming)&&(identical(other.draftSaving, draftSaving) || other.draftSaving == draftSaving)&&const DeepCollectionEquality().equals(other.messages, _messages)&&(identical(other.failure, failure) || other.failure == failure)&&(identical(other.draft, draft) || other.draft == draft)&&(identical(other.answerUpdate, answerUpdate) || other.answerUpdate == answerUpdate));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,phase,configured,historyLoadFailed,persistenceError,streaming,draftSaving,const DeepCollectionEquality().hash(_messages),settingsError,draft,answerUpdate);
+    return Object.hash(runtimeType,phase,configured,historyLoadFailed,persistenceError,streaming,draftSaving,const DeepCollectionEquality().hash(_messages),failure,draft,answerUpdate);
 }
 
 
@@ -264,7 +264,7 @@ abstract mixin class _$ChatStateCopyWith<$Res> implements $ChatStateCopyWith<$Re
   factory _$ChatStateCopyWith(_ChatState value, $Res Function(_ChatState) _then) = __$ChatStateCopyWithImpl;
 @override @useResult
 $Res call({
- ChatPhase phase, bool configured, bool historyLoadFailed, bool persistenceError, bool streaming, bool draftSaving, List<ChatMessage> messages, String? settingsError, TopicDraft? draft, AnswerUpdate? answerUpdate
+ ChatPhase phase, bool configured, bool historyLoadFailed, bool persistenceError, bool streaming, bool draftSaving, List<ChatMessage> messages, AppFailure? failure, TopicDraft? draft, AnswerUpdate? answerUpdate
 });
 
 
@@ -281,7 +281,7 @@ class __$ChatStateCopyWithImpl<$Res>
 
 /// Create a copy of ChatState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? phase = null,Object? configured = null,Object? historyLoadFailed = null,Object? persistenceError = null,Object? streaming = null,Object? draftSaving = null,Object? messages = null,Object? settingsError = freezed,Object? draft = freezed,Object? answerUpdate = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? phase = null,Object? configured = null,Object? historyLoadFailed = null,Object? persistenceError = null,Object? streaming = null,Object? draftSaving = null,Object? messages = null,Object? failure = freezed,Object? draft = freezed,Object? answerUpdate = freezed,}) {
   return _then(_ChatState(
 phase: null == phase ? _self.phase : phase // ignore: cast_nullable_to_non_nullable
 as ChatPhase,configured: null == configured ? _self.configured : configured // ignore: cast_nullable_to_non_nullable
@@ -290,8 +290,8 @@ as bool,persistenceError: null == persistenceError ? _self.persistenceError : pe
 as bool,streaming: null == streaming ? _self.streaming : streaming // ignore: cast_nullable_to_non_nullable
 as bool,draftSaving: null == draftSaving ? _self.draftSaving : draftSaving // ignore: cast_nullable_to_non_nullable
 as bool,messages: null == messages ? _self._messages : messages // ignore: cast_nullable_to_non_nullable
-as List<ChatMessage>,settingsError: freezed == settingsError ? _self.settingsError : settingsError // ignore: cast_nullable_to_non_nullable
-as String?,draft: freezed == draft ? _self.draft : draft // ignore: cast_nullable_to_non_nullable
+as List<ChatMessage>,failure: freezed == failure ? _self.failure : failure // ignore: cast_nullable_to_non_nullable
+as AppFailure?,draft: freezed == draft ? _self.draft : draft // ignore: cast_nullable_to_non_nullable
 as TopicDraft?,answerUpdate: freezed == answerUpdate ? _self.answerUpdate : answerUpdate // ignore: cast_nullable_to_non_nullable
 as AnswerUpdate?,
   ));

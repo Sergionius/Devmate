@@ -1193,8 +1193,8 @@ abstract class AppLocalizations {
   /// No description provided for @chatSettingsReadError.
   ///
   /// In ru, this message translates to:
-  /// **'Не удалось прочитать настройки: {error}'**
-  String chatSettingsReadError(String error);
+  /// **'Не удалось загрузить настройки чата. Проверьте настройки и попробуйте снова.'**
+  String get chatSettingsReadError;
 
   /// No description provided for @llmKeyRejected.
   ///
@@ -1669,6 +1669,72 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Веб-поиск ({provider}): HTTP {status}'**
   String searchTestHttpError(String provider, String status);
+
+  /// No description provided for @failureStorageRead.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось прочитать сохранённые данные.'**
+  String get failureStorageRead;
+
+  /// No description provided for @failureStorageWrite.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось сохранить изменения.'**
+  String get failureStorageWrite;
+
+  /// No description provided for @failureStorageUnavailable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сохранённые данные временно недоступны.'**
+  String get failureStorageUnavailable;
+
+  /// No description provided for @failureInvalidInput.
+  ///
+  /// In ru, this message translates to:
+  /// **'Введённые данные некорректны.'**
+  String get failureInvalidInput;
+
+  /// No description provided for @failureNetworkRequest.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось выполнить сетевой запрос.'**
+  String get failureNetworkRequest;
+
+  /// No description provided for @failureNetworkTimeout.
+  ///
+  /// In ru, this message translates to:
+  /// **'Время ожидания ответа истекло.'**
+  String get failureNetworkTimeout;
+
+  /// No description provided for @failureNetworkResponse.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сервис вернул некорректный ответ.'**
+  String get failureNetworkResponse;
+
+  /// No description provided for @failureNetworkUnavailable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нет подключения к сети.'**
+  String get failureNetworkUnavailable;
+
+  /// No description provided for @failureConfigurationMissing.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не заданы обязательные настройки.'**
+  String get failureConfigurationMissing;
+
+  /// No description provided for @failureConfigurationInvalid.
+  ///
+  /// In ru, this message translates to:
+  /// **'Текущие настройки некорректны.'**
+  String get failureConfigurationInvalid;
+
+  /// No description provided for @failureCancelled.
+  ///
+  /// In ru, this message translates to:
+  /// **'Операция отменена.'**
+  String get failureCancelled;
 }
 
 class _AppLocalizationsDelegate

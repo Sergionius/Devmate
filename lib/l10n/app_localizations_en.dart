@@ -611,9 +611,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatInputHint => 'Ask anything…';
 
   @override
-  String chatSettingsReadError(String error) {
-    return 'Failed to read settings: $error';
-  }
+  String get chatSettingsReadError =>
+      'Could not load chat settings. Check your settings and try again.';
 
   @override
   String get llmKeyRejected =>
@@ -911,4 +910,39 @@ class AppLocalizationsEn extends AppLocalizations {
   String searchTestHttpError(String provider, String status) {
     return 'Web search ($provider): HTTP $status';
   }
+
+  @override
+  String get failureStorageRead => 'Could not read saved data.';
+
+  @override
+  String get failureStorageWrite => 'Could not save your changes.';
+
+  @override
+  String get failureStorageUnavailable =>
+      'Saved data is temporarily unavailable.';
+
+  @override
+  String get failureInvalidInput => 'The provided information is invalid.';
+
+  @override
+  String get failureNetworkRequest => 'The network request failed.';
+
+  @override
+  String get failureNetworkTimeout => 'The request timed out.';
+
+  @override
+  String get failureNetworkResponse =>
+      'The service returned an invalid response.';
+
+  @override
+  String get failureNetworkUnavailable => 'No network connection is available.';
+
+  @override
+  String get failureConfigurationMissing => 'Required settings are missing.';
+
+  @override
+  String get failureConfigurationInvalid => 'The current settings are invalid.';
+
+  @override
+  String get failureCancelled => 'The operation was cancelled.';
 }

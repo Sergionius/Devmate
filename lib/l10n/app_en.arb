@@ -216,14 +216,7 @@
   "topicChatIntro": "I'll prep you for the interview: explaining, guiding, and checking as we go.",
   "questionChatIntro": "Write your answer or ask a question about it.",
   "chatInputHint": "Ask anything…",
-  "chatSettingsReadError": "Failed to read settings: {error}",
-  "@chatSettingsReadError": {
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
+  "chatSettingsReadError": "Could not load chat settings. Check your settings and try again.",
   "llmKeyRejected": "Key rejected (401). Check the API key in settings.",
   "llmNotFound": "Address or model not found (404). Check the base URL and model name.",
   "llmRateLimited": "Too many requests (429). Wait or check your quota.",
@@ -408,5 +401,16 @@
       "provider": {"type": "String"},
       "status": {"type": "String"}
     }
-  }
+  },
+  "failureStorageRead": "Could not read saved data.",
+  "failureStorageWrite": "Could not save your changes.",
+  "failureStorageUnavailable": "Saved data is temporarily unavailable.",
+  "failureInvalidInput": "The provided information is invalid.",
+  "failureNetworkRequest": "The network request failed.",
+  "failureNetworkTimeout": "The request timed out.",
+  "failureNetworkResponse": "The service returned an invalid response.",
+  "failureNetworkUnavailable": "No network connection is available.",
+  "failureConfigurationMissing": "Required settings are missing.",
+  "failureConfigurationInvalid": "The current settings are invalid.",
+  "failureCancelled": "The operation was cancelled."
 }

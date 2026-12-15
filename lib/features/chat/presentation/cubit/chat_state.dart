@@ -1,5 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import '../../../../core/errors/app_failure.dart';
+
 import '../../domain/entities/chat_message.dart';
 import '../../domain/entities/topic_draft.dart';
 
@@ -20,7 +22,7 @@ abstract class ChatState with _$ChatState {
     @Default(false) bool streaming,
     @Default(false) bool draftSaving,
     @Default(<ChatMessage>[]) List<ChatMessage> messages,
-    String? settingsError,
+    AppFailure? failure,
     TopicDraft? draft,
     AnswerUpdate? answerUpdate,
   }) = _ChatState;

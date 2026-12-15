@@ -38,6 +38,35 @@ void main() {
   LlmSettingsRepository repoWith(FlutterSecureStorage storage) =>
       LlmSettingsRepository(storage: storage);
 
+  testWidgets('settings read failures are localized and hide raw diagnostics', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: ChatScreen(
+          replyParser: const ChatReplyParserImpl(),
+          title: 'AI',
+          systemPrompt: 'sys',
+          intro: 'Intro',
+          settingsRepository: repoWith(_ThrowingSettingsStorage()),
+          sessionFactory: const ChatSessionFactoryImpl(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        'Could not load chat settings. Check your settings and try again.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('sensitive-sentinel'), findsNothing);
+  });
+
   testWidgets('chat CTA opens the AI settings section and reloads on return', (
     tester,
   ) async {
@@ -1160,6 +1189,22 @@ class _SlowStartSession extends ChangeNotifier implements TestLegacySession {
     notifyListeners();
     yield 'answer';
   }
+}
+
+class _ThrowingSettingsStorage extends MemorySecureStorage {
+  @override
+  Future<String?> read({
+    required String key,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async => throw PlatformException(
+    code: 'storage-read-failed',
+    message: 'sensitive-sentinel',
+  );
 }
 
 class _FailingChatHistoryRepository extends ChatHistoryRepository {

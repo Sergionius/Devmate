@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:devmate/core/errors/app_failure.dart';
 import 'package:devmate/features/ai_settings/data/repositories/llm_settings_repository.dart';
 import 'package:devmate/features/ai_settings/domain/entities/llm_settings.dart';
 import 'package:devmate/features/ai_settings/domain/repositories/ai_settings_repository.dart';
@@ -17,6 +18,7 @@ import 'package:devmate/features/chat_history/data/repositories/chat_history_acc
 import 'package:devmate/features/chat_history/data/repositories/chat_history_repository.dart';
 import 'package:devmate/features/chat_history/domain/repositories/chat_history_access.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sembast/sembast_memory.dart';
@@ -874,6 +876,22 @@ void main() {
     },
   );
 
+  test(
+    'unexpected settings errors are not disguised as storage failures',
+    () async {
+      final repo = LlmSettingsRepository(storage: _UnexpectedStorage());
+      final viewModel = _viewModel(
+        settingsRepository: repo,
+        session: _FakeSession(['reply']),
+      );
+      addTearDown(viewModel.close);
+
+      await expectLater(viewModel.loadSettings(), throwsA(isA<StateError>()));
+      expect(viewModel.settingsPhase, ChatPhase.error);
+      expect(viewModel.state.failure, isNull);
+    },
+  );
+
   test('a settings read failure yields the error phase', () async {
     final repo = LlmSettingsRepository(storage: _ThrowingStorage());
     final session = _FakeSession(['reply']);
@@ -881,10 +899,27 @@ void main() {
 
     await viewModel.loadSettings();
     expect(viewModel.settingsPhase, ChatPhase.error);
-    expect(viewModel.settingsError, isNotNull);
+    expect(viewModel.state.failure, isA<StorageFailure>());
+    expect(
+      viewModel.state.failure.toString(),
+      isNot(contains('secret-sentinel')),
+    );
 
     expect(viewModel.sessionReady, isFalse);
   });
+}
+
+class _UnexpectedStorage extends MemorySecureStorage {
+  @override
+  Future<String?> read({
+    required String key,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async => throw StateError('unexpected bug');
 }
 
 class _ThrowingStorage extends MemorySecureStorage {
@@ -897,5 +932,8 @@ class _ThrowingStorage extends MemorySecureStorage {
     WebOptions? webOptions,
     AppleOptions? mOptions,
     WindowsOptions? wOptions,
-  }) async => throw Exception('storage locked');
+  }) async => throw PlatformException(
+    code: 'storage-read-failed',
+    message: 'storage locked secret-sentinel',
+  );
 }

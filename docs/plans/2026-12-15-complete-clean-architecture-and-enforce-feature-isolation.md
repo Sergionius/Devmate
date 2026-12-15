@@ -241,18 +241,18 @@ Neither direct imports nor indirect callbacks may be used to connect one feature
 - Modify: `test/features/chat/chat_cubit_test.dart`
 - Modify: `test/ui/chat_screen_test.dart`
 
-- [ ] Retain the existing sealed `Result<T>` contract instead of introducing a competing result framework.
-- [ ] Define a consistent policy for expected storage, network, validation, configuration, cancellation, and partial-operation failures.
-- [ ] Extend the existing failure hierarchy only where the current codes cannot express a required business distinction.
-- [ ] Keep Flutter-dependent failure localization outside the pure failure and result definitions.
-- [ ] Define how feature-specific error details map to safe shared failures without losing required UI distinctions.
-- [ ] Preserve typed AI error categories and existing retry decisions.
-- [ ] Remove raw `error.toString()` values from Chat state and user-facing settings errors.
-- [ ] Remove direct rendering of internal exception messages from import and backup screens.
-- [ ] Prevent API keys, request headers, raw provider responses, storage exceptions, and sensitive diagnostics from entering user-visible failures.
-- [ ] Preserve unexpected programming errors as unexpected errors rather than silently classifying every exception as an expected failure.
-- [ ] Add or update English and Russian localization strings through standard Flutter localization.
-- [ ] Verify safe error rendering using simulated exceptions containing sensitive sentinel values.
+- [x] Retain the existing sealed `Result<T>` contract instead of introducing a competing result framework.
+- [x] Define a consistent policy for expected storage, network, validation, configuration, cancellation, and partial-operation failures.
+- [x] Extend the existing failure hierarchy only where the current codes cannot express a required business distinction.
+- [x] Keep Flutter-dependent failure localization outside the pure failure and result definitions.
+- [x] Define how feature-specific error details map to safe shared failures without losing required UI distinctions.
+- [x] Preserve typed AI error categories and existing retry decisions.
+- [x] Remove raw `error.toString()` values from Chat state and user-facing settings errors.
+- [x] Remove direct rendering of internal exception messages from import and backup screens.
+- [x] Prevent API keys, request headers, raw provider responses, storage exceptions, and sensitive diagnostics from entering user-visible failures.
+- [x] Preserve unexpected programming errors as unexpected errors rather than silently classifying every exception as an expected failure.
+- [x] Add or update English and Russian localization strings through standard Flutter localization.
+- [x] Verify safe error rendering using simulated exceptions containing sensitive sentinel values.
 
 ### Task 5: Complete the dependency injection foundation
 

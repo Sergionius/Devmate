@@ -618,9 +618,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get chatInputHint => 'Спросите что угодно…';
 
   @override
-  String chatSettingsReadError(String error) {
-    return 'Не удалось прочитать настройки: $error';
-  }
+  String get chatSettingsReadError =>
+      'Не удалось загрузить настройки чата. Проверьте настройки и попробуйте снова.';
 
   @override
   String get llmKeyRejected =>
@@ -921,4 +920,38 @@ class AppLocalizationsRu extends AppLocalizations {
   String searchTestHttpError(String provider, String status) {
     return 'Веб-поиск ($provider): HTTP $status';
   }
+
+  @override
+  String get failureStorageRead => 'Не удалось прочитать сохранённые данные.';
+
+  @override
+  String get failureStorageWrite => 'Не удалось сохранить изменения.';
+
+  @override
+  String get failureStorageUnavailable =>
+      'Сохранённые данные временно недоступны.';
+
+  @override
+  String get failureInvalidInput => 'Введённые данные некорректны.';
+
+  @override
+  String get failureNetworkRequest => 'Не удалось выполнить сетевой запрос.';
+
+  @override
+  String get failureNetworkTimeout => 'Время ожидания ответа истекло.';
+
+  @override
+  String get failureNetworkResponse => 'Сервис вернул некорректный ответ.';
+
+  @override
+  String get failureNetworkUnavailable => 'Нет подключения к сети.';
+
+  @override
+  String get failureConfigurationMissing => 'Не заданы обязательные настройки.';
+
+  @override
+  String get failureConfigurationInvalid => 'Текущие настройки некорректны.';
+
+  @override
+  String get failureCancelled => 'Операция отменена.';
 }

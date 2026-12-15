@@ -1,6 +1,9 @@
 import 'dart:async';
 
 import 'package:bloc/bloc.dart';
+import 'package:flutter/services.dart';
+
+import '../../../../core/errors/app_failure.dart';
 
 import '../../../ai_settings/domain/entities/llm_error_kind.dart';
 import '../../../ai_settings/domain/entities/llm_settings.dart';
@@ -58,7 +61,6 @@ class ChatCubit extends Cubit<ChatState> {
   bool get configured => state.configured;
   bool get sessionReady => _session != null;
   bool get historyLoadFailed => state.historyLoadFailed;
-  String? get settingsError => state.settingsError;
   bool get persistenceError => state.persistenceError;
   bool get streaming => state.streaming;
   bool get draftSaving => state.draftSaving;
@@ -114,18 +116,33 @@ class ChatCubit extends Cubit<ChatState> {
           phase: ChatPhase.ready,
           configured: settings.isConfigured,
           historyLoadFailed: false,
-          settingsError: null,
+          failure: null,
           messages: _session?.messages ?? const [],
         ),
       );
-    } catch (error) {
+    } catch (error, stackTrace) {
+      if (historyFailed) {
+        _emit(state.copyWith(phase: ChatPhase.error, historyLoadFailed: true));
+        return;
+      }
+      if (error is PlatformException || error is MissingPluginException) {
+        _emit(
+          state.copyWith(
+            phase: ChatPhase.error,
+            historyLoadFailed: false,
+            failure: const StorageFailure.read(),
+          ),
+        );
+        return;
+      }
       _emit(
         state.copyWith(
           phase: ChatPhase.error,
-          historyLoadFailed: historyFailed,
-          settingsError: error.toString(),
+          historyLoadFailed: false,
+          failure: null,
         ),
       );
+      Error.throwWithStackTrace(error, stackTrace);
     }
   }
 

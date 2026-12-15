@@ -217,14 +217,7 @@
   "topicChatIntro": "Готовлю вас к собеседованию: объясняю, навожу и проверяю.",
   "questionChatIntro": "Напишите свой ответ или задайте вопрос по нему.",
   "chatInputHint": "Спросите что угодно…",
-  "chatSettingsReadError": "Не удалось прочитать настройки: {error}",
-  "@chatSettingsReadError": {
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
+  "chatSettingsReadError": "Не удалось загрузить настройки чата. Проверьте настройки и попробуйте снова.",
   "llmKeyRejected": "Ключ отклонён (401). Проверьте API-ключ в настройках.",
   "llmNotFound": "Адрес или модель не найдены (404). Проверьте base URL и название модели.",
   "llmRateLimited": "Слишком много запросов (429). Подождите или проверьте квоту.",
@@ -409,5 +402,16 @@
       "provider": {"type": "String"},
       "status": {"type": "String"}
     }
-  }
+  },
+  "failureStorageRead": "Не удалось прочитать сохранённые данные.",
+  "failureStorageWrite": "Не удалось сохранить изменения.",
+  "failureStorageUnavailable": "Сохранённые данные временно недоступны.",
+  "failureInvalidInput": "Введённые данные некорректны.",
+  "failureNetworkRequest": "Не удалось выполнить сетевой запрос.",
+  "failureNetworkTimeout": "Время ожидания ответа истекло.",
+  "failureNetworkResponse": "Сервис вернул некорректный ответ.",
+  "failureNetworkUnavailable": "Нет подключения к сети.",
+  "failureConfigurationMissing": "Не заданы обязательные настройки.",
+  "failureConfigurationInvalid": "Текущие настройки некорректны.",
+  "failureCancelled": "Операция отменена."
 }

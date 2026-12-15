@@ -309,9 +309,6 @@ class _DataSettingsScreenState extends State<DataSettingsScreen> {
         replace: mode == _ImportMode.replace,
       );
       return null;
-    } on FormatException catch (error) {
-      if (!mounted) return null;
-      return '${context.l10n.importFailed}: ${error.message}';
     } catch (_) {
       if (!mounted) return null;
       return context.l10n.importFailed;
@@ -390,10 +387,10 @@ class _DataSettingsScreenState extends State<DataSettingsScreen> {
     final BackupDocument backup;
     try {
       backup = _cubit.parseBackup(source);
-    } on FormatException catch (error) {
+    } on FormatException {
       showDevmateNotice(
         context,
-        '${context.l10n.backupInvalid}: ${error.message}',
+        context.l10n.backupInvalid,
         kind: DevmateNoticeKind.error,
       );
       return;
