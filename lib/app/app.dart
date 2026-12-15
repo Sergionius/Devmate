@@ -16,6 +16,7 @@ import '../features/chat/data/repositories/chat_session_factory_impl.dart';
 import '../features/chat/domain/repositories/chat_reply_parser.dart';
 import '../features/chat/domain/repositories/chat_session_factory.dart';
 import '../features/chat_history/data/repositories/chat_history_repository.dart';
+import '../features/settings/domain/repositories/preferences_repository.dart';
 import '../features/settings/presentation/cubit/settings_cubit.dart';
 import '../features/settings/presentation/cubit/settings_state.dart';
 import '../features/settings/presentation/preferences_locale.dart';
@@ -44,6 +45,7 @@ class DevmateApp extends StatelessWidget {
     this.locale,
     this.chatHistory,
     this.backupRepository,
+    this.preferences,
     this.environment,
     ConnectionTester connectionTester = const ConnectionTesterImpl(),
     BackupCodec backupCodec = const BackupCodecImpl(),
@@ -59,6 +61,7 @@ class DevmateApp extends StatelessWidget {
          connectionTester: connectionTester,
          backupCodec: backupCodec,
          backupRepository: backupRepository,
+         preferences: preferences,
          replyParser: replyParser,
          sessionFactory: sessionFactory,
        ) {
@@ -75,6 +78,7 @@ class DevmateApp extends StatelessWidget {
 
   final ChatHistoryRepository? chatHistory;
   final BackupRepository? backupRepository;
+  final PreferencesRepository? preferences;
 
   @override
   Widget build(BuildContext context) {

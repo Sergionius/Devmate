@@ -95,6 +95,7 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i121.PreferencesRepositoryImpl(
         gh<_i480.PreferencesLocalDatasource>(),
       ),
+      dispose: (i) => i.dispose(),
     );
     gh.singleton<_i204.AppEnvironment>(
       () => externalModule.appEnvironment,

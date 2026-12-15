@@ -1,5 +1,7 @@
 import 'package:devmate/app/app.dart';
+import 'package:devmate/app/router.dart';
 import 'package:devmate/core/design_system/design_system.dart';
+import 'package:devmate/core/result/result.dart';
 import 'package:devmate/core/widgets/platform_ui.dart';
 import 'package:devmate/features/ai_settings/data/repositories/llm_settings_repository.dart';
 import 'package:devmate/features/catalog/data/datasources/question_catalog.dart';
@@ -18,34 +20,81 @@ import 'support/fake_progress_repository.dart';
 /// Preferences stub for tests that never touch storage: fixed defaults,
 /// writes are discarded.
 class StaticPreferences implements PreferencesRepository {
-  const StaticPreferences();
+  StaticPreferences();
 
   @override
-  Future<AppLanguage> loadLanguage() async => AppLanguage.system;
+  AppPreferences get snapshot => const AppPreferences(
+    language: AppLanguage.system,
+    theme: AppThemePreference.dark,
+    aiDisabled: false,
+  );
 
   @override
-  Future<void> saveLanguage(AppLanguage language) async {}
+  Stream<AppPreferences> get changes => const Stream.empty();
 
   @override
-  Future<AppThemePreference> loadTheme() async => AppThemePreference.dark;
+  Future<Result<AppLanguage>> loadLanguage() async =>
+      const Result.success(AppLanguage.system);
 
   @override
-  Future<void> saveTheme(AppThemePreference theme) async {}
+  Future<Result<void>> saveLanguage(AppLanguage language) async =>
+      Result.voidSuccess();
 
   @override
-  Future<bool> loadAiDisabled() async => false;
+  Future<Result<AppThemePreference>> loadTheme() async =>
+      const Result.success(AppThemePreference.dark);
 
   @override
-  Future<void> saveAiDisabled(bool disabled) async {}
+  Future<Result<void>> saveTheme(AppThemePreference theme) async =>
+      Result.voidSuccess();
 
   @override
-  Future<Map<String, dynamic>> exportBackup() async => {};
+  Future<Result<bool>> loadAiDisabled() async => const Result.success(false);
 
   @override
-  Future<void> restoreBackup(Map<String, dynamic> json) async {}
+  Future<Result<void>> saveAiDisabled(bool disabled) async =>
+      Result.voidSuccess();
+
+  @override
+  Future<Result<AppPreferencesBackup>> exportBackup() async =>
+      const Result.success(AppPreferencesBackup());
+
+  @override
+  Future<Result<void>> restoreBackup(AppPreferencesBackup? backup) async =>
+      Result.voidSuccess();
+
+  @override
+  Future<void> dispose() async {}
 }
 
 void main() {
+  test(
+    'router rejects a preferences repository not bound to settings',
+    () async {
+      final settingsPreferences = StaticPreferences();
+      final otherPreferences = StaticPreferences();
+      final settings = SettingsCubit(settingsPreferences);
+      final training = TrainingCubit(FakeProgressRepository());
+      final catalog = CatalogCubit(CatalogRepositoryImpl(baseTopics: []));
+      addTearDown(settings.close);
+      addTearDown(training.close);
+      addTearDown(catalog.close);
+      addTearDown(settingsPreferences.dispose);
+      addTearDown(otherPreferences.dispose);
+
+      expect(
+        () => createRouter(
+          training,
+          LlmSettingsRepository(),
+          catalog,
+          settings: settings,
+          preferences: otherPreferences,
+        ),
+        throwsArgumentError,
+      );
+    },
+  );
+
   testWidgets(
     'home app bar exposes brand actions and enables status-bar scroll-to-top',
     (tester) async {
@@ -156,13 +205,15 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    final preferences = StaticPreferences();
     await tester.pumpWidget(
       DevmateApp(
         training: model,
         llmSettings: LlmSettingsRepository(),
         catalog: CatalogCubit(catalog),
         locale: const Locale('en'),
-        settings: SettingsCubit(const StaticPreferences(), aiDisabled: true),
+        settings: SettingsCubit(preferences, aiDisabled: true),
+        preferences: preferences,
       ),
     );
 
@@ -278,10 +329,8 @@ void main() {
     final repository = FakeProgressRepository();
     final model = TrainingCubit(repository);
     await model.load();
-    final settings = SettingsCubit(
-      const StaticPreferences(),
-      language: AppLanguage.english,
-    );
+    final preferences = StaticPreferences();
+    final settings = SettingsCubit(preferences, language: AppLanguage.english);
     await tester.pumpWidget(
       DevmateApp(
         training: model,
@@ -290,6 +339,7 @@ void main() {
           CatalogRepositoryImpl(baseTopics: questionCatalogFor('en')),
         ),
         settings: settings,
+        preferences: preferences,
       ),
     );
     await tester.pumpAndSettle();
@@ -310,7 +360,8 @@ void main() {
     final repository = FakeProgressRepository();
     final model = TrainingCubit(repository);
     await model.load();
-    final settings = SettingsCubit(const StaticPreferences());
+    final preferences = StaticPreferences();
+    final settings = SettingsCubit(preferences);
     await tester.pumpWidget(
       DevmateApp(
         training: model,
@@ -319,6 +370,7 @@ void main() {
           CatalogRepositoryImpl(baseTopics: questionCatalogFor('en')),
         ),
         settings: settings,
+        preferences: preferences,
       ),
     );
     await tester.pumpAndSettle();

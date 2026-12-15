@@ -6,6 +6,7 @@ import '../../../chat_history/data/mappers/chat_message_mapper.dart';
 import '../../../chat_history/data/repositories/chat_history_repository.dart';
 import '../../../chat_history/domain/entities/chat_archive.dart';
 import '../../../chat_history/domain/entities/chat_summary.dart';
+import '../../../settings/domain/entities/app_preferences.dart';
 import '../../domain/entities/backup_document.dart';
 import '../../domain/repositories/backup_codec.dart';
 import '../datasources/data_transfer.dart';
@@ -23,7 +24,7 @@ class BackupCodecImpl implements BackupCodec {
       catalogPayload: jsonEncode(backup.catalog),
       topicCount: topics is List ? topics.length : 0,
       scores: backup.scores,
-      preferences: backup.preferences,
+      preferences: _preferencesFromJson(backup.preferences),
       ai: backup.ai,
       chats: backup.chats?.map(_toSnapshot).toList(),
       exportedAt: backup.exportedAt,
@@ -34,11 +35,59 @@ class BackupCodecImpl implements BackupCodec {
   String encode(BackupDocument document) => DevmateBackup(
     catalog: jsonDecode(document.catalogPayload) as Map<String, dynamic>,
     scores: document.scores,
-    preferences: document.preferences,
+    preferences: _preferencesToJson(document.preferences),
     ai: document.ai,
     chats: document.chats?.map(_toLegacy).toList(),
     exportedAt: document.exportedAt,
   ).encode();
+
+  AppPreferencesBackup? _preferencesFromJson(Map<String, dynamic>? json) {
+    if (json == null) return null;
+    AppLanguage? language;
+    if (json['language'] case final String code) {
+      language = switch (code) {
+        'ru' => AppLanguage.russian,
+        'en' => AppLanguage.english,
+        'system' => AppLanguage.system,
+        _ => null,
+      };
+    }
+    AppThemePreference? theme;
+    if (json['theme'] case final String code) {
+      theme = switch (code) {
+        'dark' => AppThemePreference.dark,
+        'light' => AppThemePreference.light,
+        'system' => AppThemePreference.system,
+        _ => null,
+      };
+    }
+    final aiDisabled = json['aiDisabled'];
+    final result = AppPreferencesBackup(
+      language: language,
+      theme: theme,
+      aiDisabled: aiDisabled is bool ? aiDisabled : null,
+    );
+    return result;
+  }
+
+  Map<String, dynamic>? _preferencesToJson(AppPreferencesBackup? preferences) {
+    if (preferences == null) return null;
+    return {
+      if (preferences.theme case final theme?)
+        'theme': switch (theme) {
+          AppThemePreference.dark => 'dark',
+          AppThemePreference.light => 'light',
+          AppThemePreference.system => 'system',
+        },
+      if (preferences.language case AppLanguage.system) 'language': 'system',
+      if (preferences.language case AppLanguage.russian) 'language': 'ru',
+      if (preferences.language case AppLanguage.english) 'language': 'en',
+      ...?_optionalAiDisabled(preferences.aiDisabled),
+    };
+  }
+
+  Map<String, bool>? _optionalAiDisabled(bool? value) =>
+      value == null ? null : {'aiDisabled': value};
 
   ChatArchive _toLegacy(ChatArchiveSnapshot archive) => ChatArchive(
     SavedChat(

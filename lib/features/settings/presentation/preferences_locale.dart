@@ -8,7 +8,11 @@ import '../domain/entities/app_preferences.dart';
 extension AppLanguageLocale on AppLanguage {
   /// `Locale` for a concrete language, `null` when the system default is
   /// selected.
-  Locale? get locale => code == null ? null : Locale(code!);
+  Locale? get locale => switch (this) {
+    AppLanguage.system => null,
+    AppLanguage.russian => const Locale('ru'),
+    AppLanguage.english => const Locale('en'),
+  };
 }
 
 extension AppThemePreferenceMode on AppThemePreference {

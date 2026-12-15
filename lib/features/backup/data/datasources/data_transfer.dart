@@ -30,7 +30,7 @@ class DevmateBackup {
     Map<String, dynamic>? preferences,
     Map<String, String>? ai,
     this.chats,
-  }) : preferences = _nonEmpty(preferences),
+  }) : preferences = preferences == null ? null : Map.unmodifiable(preferences),
        ai = _nonEmpty(ai);
 
   static const formatId = 'devmate-backup';

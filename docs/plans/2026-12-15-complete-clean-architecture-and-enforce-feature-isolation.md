@@ -312,18 +312,18 @@ Neither direct imports nor indirect callbacks may be used to connect one feature
 - Modify: `test/features/backup/backup_repository_impl_test.dart`
 - Create: `test/features/settings/settings_cubit_test.dart`
 
-- [ ] Replace `Map<String, dynamic>` preference backup contracts with typed immutable Domain values.
-- [ ] Preserve the distinction between absent preferences, explicitly restored preferences, and existing fallback behavior.
-- [ ] Return `Result<T>` from fallible preference loading, saving, and restoration operations.
-- [ ] Keep storage key names, persisted values, language codes, and theme codes in Data.
-- [ ] Introduce a shared observable preferences snapshot so successful restore operations reach all consumers without a callback to `SettingsCubit`.
-- [ ] Preserve immediate application of theme, language, and AI availability changes.
-- [ ] Preserve independent fallback behavior when an individual saved preference cannot be loaded.
-- [ ] Represent persistence failures explicitly without falsely reporting successful persistence.
-- [ ] Update backup coordination and serialization to consume the typed preferences contract.
-- [ ] Remove the need to access `SettingsCubit.repository` when constructing backup dependencies.
-- [ ] Remove the public repository getter from `SettingsCubit`.
-- [ ] Preserve Telegram host theme precedence and existing locale behavior.
+- [x] Replace `Map<String, dynamic>` preference backup contracts with typed immutable Domain values.
+- [x] Preserve the distinction between absent preferences, explicitly restored preferences, and existing fallback behavior.
+- [x] Return `Result<T>` from fallible preference loading, saving, and restoration operations.
+- [x] Keep storage key names, persisted values, language codes, and theme codes in Data.
+- [x] Introduce a shared observable preferences snapshot so successful restore operations reach all consumers without a callback to `SettingsCubit`.
+- [x] Preserve immediate application of theme, language, and AI availability changes.
+- [x] Preserve independent fallback behavior when an individual saved preference cannot be loaded.
+- [x] Represent persistence failures explicitly without falsely reporting successful persistence.
+- [x] Update backup coordination and serialization to consume the typed preferences contract.
+- [x] Remove the need to access `SettingsCubit.repository` when constructing backup dependencies.
+- [x] Remove the public repository getter from `SettingsCubit`.
+- [x] Preserve Telegram host theme precedence and existing locale behavior.
 
 ### Task 7: Separate catalog read, editing, and transfer responsibilities
 

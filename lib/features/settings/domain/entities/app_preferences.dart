@@ -1,40 +1,65 @@
-/// Flutter-independent settings values shared by every layer.
-///
-/// Domain intentionally knows nothing about `Locale` or `ThemeMode`:
-/// conversions to Flutter types live in the Presentation layer.
+/// Flutter-independent values shared by the settings and backup features.
 library;
 
 /// Appearance preference selected in settings.
-enum AppThemePreference {
-  dark('dark'),
-  light('light'),
-  system('system');
-
-  const AppThemePreference(this.code);
-
-  /// Stable storage/backup code.
-  final String code;
-
-  static AppThemePreference fromCode(String? code) =>
-      AppThemePreference.values.firstWhere(
-        (theme) => theme.code == code,
-        orElse: () => AppThemePreference.dark,
-      );
-}
+enum AppThemePreference { dark, light, system }
 
 /// Interface language selected in settings.
-enum AppLanguage {
-  system(null),
-  russian('ru'),
-  english('en');
+enum AppLanguage { system, russian, english }
 
-  const AppLanguage(this.code);
+/// Complete, resolved application preferences snapshot.
+class AppPreferences {
+  const AppPreferences({
+    required this.language,
+    required this.theme,
+    required this.aiDisabled,
+  });
 
-  /// Stable storage/backup code; `null` for the system default.
-  final String? code;
+  final AppLanguage language;
+  final AppThemePreference theme;
+  final bool aiDisabled;
 
-  static AppLanguage fromCode(String? code) => AppLanguage.values.firstWhere(
-    (language) => language.code == code,
-    orElse: () => AppLanguage.system,
+  AppPreferences copyWith({
+    AppLanguage? language,
+    AppThemePreference? theme,
+    bool? aiDisabled,
+  }) => AppPreferences(
+    language: language ?? this.language,
+    theme: theme ?? this.theme,
+    aiDisabled: aiDisabled ?? this.aiDisabled,
   );
+
+  @override
+  bool operator ==(Object other) =>
+      other is AppPreferences &&
+      other.language == language &&
+      other.theme == theme &&
+      other.aiDisabled == aiDisabled;
+
+  @override
+  int get hashCode => Object.hash(language, theme, aiDisabled);
+}
+
+/// Partial preferences payload from a backup.
+///
+/// A null instance means the backup omitted preferences entirely. Null fields
+/// mean that individual setting was absent and must retain its current value.
+class AppPreferencesBackup {
+  const AppPreferencesBackup({this.language, this.theme, this.aiDisabled});
+
+  final AppLanguage? language;
+  final AppThemePreference? theme;
+  final bool? aiDisabled;
+
+  bool get isEmpty => language == null && theme == null && aiDisabled == null;
+
+  @override
+  bool operator ==(Object other) =>
+      other is AppPreferencesBackup &&
+      other.language == language &&
+      other.theme == theme &&
+      other.aiDisabled == aiDisabled;
+
+  @override
+  int get hashCode => Object.hash(language, theme, aiDisabled);
 }

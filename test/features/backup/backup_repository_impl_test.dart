@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:devmate/features/ai_settings/data/repositories/llm_settings_repository.dart';
 import 'package:devmate/features/ai_settings/domain/entities/llm_settings.dart';
 import 'package:devmate/features/backup/data/repositories/backup_codec_impl.dart';
+import 'package:devmate/features/backup/domain/entities/backup_document.dart';
 import 'package:devmate/features/backup/domain/repositories/backup_repository.dart';
 import 'package:devmate/features/backup/domain/usecases/backup_coordinator.dart';
 import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
@@ -10,6 +11,7 @@ import 'package:devmate/features/chat/domain/entities/chat_message.dart';
 import 'package:devmate/features/chat_history/domain/entities/chat_archive.dart';
 import 'package:devmate/features/chat_history/domain/entities/chat_summary.dart';
 import 'package:devmate/features/chat_history/domain/repositories/chat_history_access.dart';
+import 'package:devmate/features/settings/domain/entities/app_preferences.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/fake_progress_repository.dart';
@@ -68,6 +70,45 @@ void main() {
   String backup({String chats = ''}) =>
       '{"format":"devmate-backup","version":1,'
       '"catalog":{"version":1,"topics":[]},"progress":{"scores":{}}$chats}';
+
+  test('preference backups distinguish omitted, empty, and valid settings', () {
+    final omitted = repository.parseBackup(backup());
+    final empty = repository.parseBackup(
+      backup().replaceFirst('"progress"', '"preferences":{},"progress"'),
+    );
+    final partial = repository.parseBackup(
+      backup().replaceFirst(
+        '"progress"',
+        '"preferences":{"theme":"sepia","language":42,'
+            '"aiDisabled":true},"progress"',
+      ),
+    );
+
+    expect(omitted.preferences, isNull);
+    expect(empty.preferences, const AppPreferencesBackup());
+    expect(partial.preferences, const AppPreferencesBackup(aiDisabled: true));
+    final encoded = const BackupCodecImpl().encode(
+      BackupDocument(
+        catalogPayload: '{"version":1,"topics":[]}',
+        topicCount: 0,
+        scores: const {},
+        preferences: const AppPreferencesBackup(),
+      ),
+    );
+    expect((jsonDecode(encoded) as Map).containsKey('preferences'), isTrue);
+    final explicitSystem = const BackupCodecImpl().encode(
+      BackupDocument(
+        catalogPayload: '{"version":1,"topics":[]}',
+        topicCount: 0,
+        scores: const {},
+        preferences: const AppPreferencesBackup(language: AppLanguage.system),
+      ),
+    );
+    expect(
+      repository.parseBackup(explicitSystem).preferences?.language,
+      AppLanguage.system,
+    );
+  });
 
   test('missing history preserves it; empty history replaces it', () async {
     await repository.restoreBackup(

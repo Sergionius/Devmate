@@ -109,6 +109,7 @@ Future<DevmateApp> bootstrap() async {
     settings: settings,
     chatHistory: getIt<ChatHistoryRepository>(),
     backupRepository: getIt<BackupRepository>(),
+    preferences: preferences,
     connectionTester: getIt<ConnectionTester>(),
     backupCodec: getIt<BackupCodec>(),
     replyParser: getIt<ChatReplyParser>(),

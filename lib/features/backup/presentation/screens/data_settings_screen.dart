@@ -200,11 +200,9 @@ class DataSettingsScreen extends StatefulWidget {
     required this.repository,
     required this.pickJsonFile,
     required this.shareJsonFile,
-    this.onPreferencesRestored,
   });
 
   final BackupRepository repository;
-  final Future<void> Function()? onPreferencesRestored;
 
   /// Reads JSON from a user-picked file; `null` means the user canceled.
   final Future<String?> Function() pickJsonFile;
@@ -402,14 +400,7 @@ class _DataSettingsScreenState extends State<DataSettingsScreen> {
     );
     if (mode == null || !mounted) return;
     try {
-      try {
-        await _cubit.restoreBackup(backup, merge: mode == _BackupMode.merge);
-      } finally {
-        if (mode == _BackupMode.replace &&
-            widget.onPreferencesRestored != null) {
-          await widget.onPreferencesRestored!();
-        }
-      }
+      await _cubit.restoreBackup(backup, merge: mode == _BackupMode.merge);
       if (!mounted) return;
       if (mode == _BackupMode.replace) {
         DevmateHaptics.destructiveActionCompleted(context);

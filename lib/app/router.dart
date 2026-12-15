@@ -29,6 +29,7 @@ import '../features/practice/presentation/screens/practice_screen.dart';
 import '../features/search/presentation/screens/search_screen.dart';
 import '../features/settings/data/datasources/preferences_local_datasource.dart';
 import '../features/settings/data/repositories/preferences_repository_impl.dart';
+import '../features/settings/domain/repositories/preferences_repository.dart';
 import '../features/settings/presentation/cubit/settings_cubit.dart';
 import '../features/settings/presentation/cubit/settings_state.dart';
 import '../features/settings/presentation/screens/settings_screen.dart';
@@ -98,15 +99,27 @@ GoRouter createRouter(
   ConnectionTester connectionTester = const ConnectionTesterImpl(),
   BackupCodec backupCodec = const BackupCodecImpl(),
   BackupRepository? backupRepository,
+  PreferencesRepository? preferences,
   ChatReplyParser replyParser = const ChatReplyParserImpl(),
   ChatSessionFactory sessionFactory = const ChatSessionFactoryImpl(),
 }) {
   chatHistory ??= ChatHistoryRepository();
+  if (settings != null &&
+      (preferences == null || !settings.isBoundTo(preferences))) {
+    throw ArgumentError(
+      'Pass the PreferencesRepository shared with settings to the router.',
+    );
+  }
   // Standalone router tests may omit app-scoped settings; production passes
-  // the cubit from bootstrap. Keep a final local for the route closures.
+  // the cubit and its repository from bootstrap. Keep a final local for the
+  // route closures and the fallback backup coordinator.
+  final preferencesRepository =
+      preferences ??
+      (settings == null
+          ? PreferencesRepositoryImpl(PreferencesLocalDatasource())
+          : null);
   final SettingsCubit settingsCubit =
-      settings ??
-      SettingsCubit(PreferencesRepositoryImpl(PreferencesLocalDatasource()));
+      settings ?? SettingsCubit(preferencesRepository!);
   final backupRepo =
       backupRepository ??
       BackupCoordinator(
@@ -114,7 +127,7 @@ GoRouter createRouter(
         aiSettings: llmSettings,
         catalog: catalog.repository,
         progress: training.repository,
-        preferences: settingsCubit.repository,
+        preferences: preferencesRepository,
         chatHistory: ChatHistoryAccessImpl(chatHistory),
       );
   GoRouter.optionURLReflectsImperativeAPIs = true;
@@ -167,7 +180,6 @@ GoRouter createRouter(
               repository: backupRepo,
               pickJsonFile: defaultPickJsonFile,
               shareJsonFile: defaultShareJsonFile,
-              onPreferencesRestored: settingsCubit.load,
             ),
           ),
         ],

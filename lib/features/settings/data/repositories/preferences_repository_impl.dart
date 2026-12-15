@@ -1,81 +1,184 @@
+import 'dart:async';
+
 import 'package:injectable/injectable.dart';
 
+import '../../../../core/errors/app_failure.dart';
+import '../../../../core/result/result.dart';
 import '../../domain/entities/app_preferences.dart';
 import '../../domain/repositories/preferences_repository.dart';
 import '../datasources/preferences_local_datasource.dart';
 
-/// Local implementation of [PreferencesRepository] over SharedPreferences.
-///
-/// Loads fall back to the historical defaults for unknown or missing codes;
-/// backup snapshots only accept known codes so a damaged file keeps the
-/// current settings.
+/// SharedPreferences-backed implementation of [PreferencesRepository].
 @LazySingleton(as: PreferencesRepository)
 class PreferencesRepositoryImpl implements PreferencesRepository {
   PreferencesRepositoryImpl(this._datasource);
 
   final PreferencesLocalDatasource _datasource;
+  final _changes = StreamController<AppPreferences>.broadcast();
+  AppPreferences _snapshot = const AppPreferences(
+    language: AppLanguage.system,
+    theme: AppThemePreference.dark,
+    aiDisabled: false,
+  );
 
   @override
-  Future<AppLanguage> loadLanguage() async =>
-      AppLanguage.fromCode(await _datasource.readLocaleCode());
+  AppPreferences get snapshot => _snapshot;
 
   @override
-  Future<void> saveLanguage(AppLanguage language) =>
-      _datasource.writeLocaleCode(language.code);
+  Stream<AppPreferences> get changes => _changes.stream;
 
   @override
-  Future<bool> loadAiDisabled() => _datasource.readAiDisabled();
-
-  @override
-  Future<void> saveAiDisabled(bool disabled) =>
-      _datasource.writeAiDisabled(disabled);
-
-  @override
-  Future<AppThemePreference> loadTheme() async =>
-      AppThemePreference.fromCode(await _datasource.readThemeCode());
-
-  @override
-  Future<void> saveTheme(AppThemePreference theme) =>
-      _datasource.writeThemeCode(theme.code);
-
-  @override
-  Future<Map<String, dynamic>> exportBackup() async {
-    final theme = await loadTheme();
-    final language = await loadLanguage();
-    final aiDisabled = await loadAiDisabled();
-    return {
-      'theme': theme.code,
-      if (language.code != null) 'language': language.code,
-      'aiDisabled': aiDisabled,
-    };
-  }
-
-  @override
-  Future<void> restoreBackup(Map<String, dynamic> json) async {
-    if (json['theme'] is String) {
-      final theme = _themeByCode(json['theme'] as String);
-      if (theme != null) await saveTheme(theme);
-    }
-    if (json['language'] is String) {
-      final language = _languageByCode(json['language'] as String);
-      if (language != null) await saveLanguage(language);
-    }
-    if (json['aiDisabled'] is bool) {
-      await saveAiDisabled(json['aiDisabled'] as bool);
+  Future<Result<AppLanguage>> loadLanguage() async {
+    try {
+      final value = _languageFromCode(await _datasource.readLocaleCode());
+      _snapshot = _snapshot.copyWith(language: value);
+      return Result.success(value);
+    } catch (_) {
+      return const Result.failure(StorageFailure.read());
     }
   }
 
-  static AppThemePreference? _themeByCode(String code) {
-    for (final theme in AppThemePreference.values) {
-      if (theme.code == code) return theme;
+  @override
+  Future<Result<void>> saveLanguage(AppLanguage language) async {
+    try {
+      await _datasource.writeLocaleCode(_languageCode(language));
+      _snapshot = _snapshot.copyWith(language: language);
+      return Result.voidSuccess();
+    } catch (_) {
+      // Keep the in-memory preference aligned with the optimistic UI state;
+      // the failed Result still explicitly reports that storage did not save.
+      _snapshot = _snapshot.copyWith(language: language);
+      return const Result.failure(StorageFailure.write());
     }
-    return null;
   }
 
-  static AppLanguage? _languageByCode(String code) {
-    for (final language in AppLanguage.values) {
-      if (language.code == code) return language;
+  @override
+  Future<Result<bool>> loadAiDisabled() async {
+    try {
+      final value = await _datasource.readAiDisabled();
+      _snapshot = _snapshot.copyWith(aiDisabled: value);
+      return Result.success(value);
+    } catch (_) {
+      return const Result.failure(StorageFailure.read());
     }
-    return null;
   }
+
+  @override
+  Future<Result<void>> saveAiDisabled(bool disabled) async {
+    try {
+      await _datasource.writeAiDisabled(disabled);
+      _snapshot = _snapshot.copyWith(aiDisabled: disabled);
+      return Result.voidSuccess();
+    } catch (_) {
+      _snapshot = _snapshot.copyWith(aiDisabled: disabled);
+      return const Result.failure(StorageFailure.write());
+    }
+  }
+
+  @override
+  Future<Result<AppThemePreference>> loadTheme() async {
+    try {
+      final value = _themeFromCode(await _datasource.readThemeCode());
+      _snapshot = _snapshot.copyWith(theme: value);
+      return Result.success(value);
+    } catch (_) {
+      return const Result.failure(StorageFailure.read());
+    }
+  }
+
+  @override
+  Future<Result<void>> saveTheme(AppThemePreference theme) async {
+    try {
+      await _datasource.writeThemeCode(_themeCode(theme));
+      _snapshot = _snapshot.copyWith(theme: theme);
+      return Result.voidSuccess();
+    } catch (_) {
+      _snapshot = _snapshot.copyWith(theme: theme);
+      return const Result.failure(StorageFailure.write());
+    }
+  }
+
+  @override
+  Future<Result<AppPreferencesBackup>> exportBackup() async {
+    try {
+      // Export the stored values without publishing a refresh event: a prior
+      // failed write remains visible as an optimistic in-memory choice, while
+      // the backup accurately reflects what is actually persisted.
+      final theme = _themeFromCode(await _datasource.readThemeCode());
+      final language = _languageFromCode(await _datasource.readLocaleCode());
+      final aiDisabled = await _datasource.readAiDisabled();
+      return Result.success(
+        AppPreferencesBackup(
+          theme: theme,
+          language: language,
+          aiDisabled: aiDisabled,
+        ),
+      );
+    } catch (_) {
+      return const Result.failure(StorageFailure.read());
+    }
+  }
+
+  @override
+  Future<Result<void>> restoreBackup(AppPreferencesBackup? backup) async {
+    if (backup == null || backup.isEmpty) return Result.voidSuccess();
+    var changed = false;
+    try {
+      if (backup.theme case final theme?) {
+        await _datasource.writeThemeCode(_themeCode(theme));
+        _snapshot = _snapshot.copyWith(theme: theme);
+        changed = true;
+      }
+      if (backup.language case final language?) {
+        await _datasource.writeLocaleCode(_languageCode(language));
+        _snapshot = _snapshot.copyWith(language: language);
+        changed = true;
+      }
+      if (backup.aiDisabled case final disabled?) {
+        await _datasource.writeAiDisabled(disabled);
+        _snapshot = _snapshot.copyWith(aiDisabled: disabled);
+        changed = true;
+      }
+      _publish(_snapshot);
+      return Result.voidSuccess();
+    } catch (_) {
+      // Successful writes are already merged into the latest snapshot; keep
+      // concurrent updates to other fields and publish any partial restore.
+      if (changed) _publish(_snapshot);
+      return const Result.failure(StorageFailure.write());
+    }
+  }
+
+  @override
+  @disposeMethod
+  Future<void> dispose() => _changes.close();
+
+  void _publish(AppPreferences value) {
+    _snapshot = value;
+    if (!_changes.isClosed) _changes.add(value);
+  }
+
+  static String? _languageCode(AppLanguage language) => switch (language) {
+    AppLanguage.system => null,
+    AppLanguage.russian => 'ru',
+    AppLanguage.english => 'en',
+  };
+
+  static AppLanguage _languageFromCode(String? code) => switch (code) {
+    'ru' => AppLanguage.russian,
+    'en' => AppLanguage.english,
+    _ => AppLanguage.system,
+  };
+
+  static String _themeCode(AppThemePreference theme) => switch (theme) {
+    AppThemePreference.dark => 'dark',
+    AppThemePreference.light => 'light',
+    AppThemePreference.system => 'system',
+  };
+
+  static AppThemePreference _themeFromCode(String? code) => switch (code) {
+    'light' => AppThemePreference.light,
+    'system' => AppThemePreference.system,
+    _ => AppThemePreference.dark,
+  };
 }

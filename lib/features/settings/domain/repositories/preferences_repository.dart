@@ -1,27 +1,27 @@
+import '../../../../core/result/result.dart';
 import '../entities/app_preferences.dart';
 
 /// Persistence contract for global application preferences.
-///
-/// Implementations live in the Data layer; the UI and Cubits depend only on
-/// this contract. Storage keys and value formats must stay compatible with
-/// preferences written by previous application versions.
 abstract interface class PreferencesRepository {
-  Future<AppLanguage> loadLanguage();
+  /// Latest in-memory snapshot; defaults are available before first load.
+  AppPreferences get snapshot;
 
-  Future<void> saveLanguage(AppLanguage language);
+  /// Emits snapshots after a successful backup restoration.
+  ///
+  /// Ordinary reads and saves update their callers' state directly; they must
+  /// not echo full snapshots while independent optimistic changes may be in
+  /// flight.
+  Stream<AppPreferences> get changes;
 
-  Future<AppThemePreference> loadTheme();
+  Future<Result<AppLanguage>> loadLanguage();
+  Future<Result<void>> saveLanguage(AppLanguage language);
+  Future<Result<AppThemePreference>> loadTheme();
+  Future<Result<void>> saveTheme(AppThemePreference theme);
+  Future<Result<bool>> loadAiDisabled();
+  Future<Result<void>> saveAiDisabled(bool disabled);
+  Future<Result<AppPreferencesBackup>> exportBackup();
+  Future<Result<void>> restoreBackup(AppPreferencesBackup? backup);
 
-  Future<void> saveTheme(AppThemePreference theme);
-
-  Future<bool> loadAiDisabled();
-
-  Future<void> saveAiDisabled(bool disabled);
-
-  /// Serializable snapshot for a full backup; unknown-safe codes only.
-  Future<Map<String, dynamic>> exportBackup();
-
-  /// Applies a preferences snapshot from a backup; unknown or malformed
-  /// values are ignored so a damaged snapshot keeps the current settings.
-  Future<void> restoreBackup(Map<String, dynamic> json);
+  /// Releases the shared preference-change stream.
+  Future<void> dispose();
 }

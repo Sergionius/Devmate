@@ -4,6 +4,7 @@ import 'package:devmate/features/catalog/domain/entities/interview_question.dart
 import 'package:devmate/features/catalog/domain/entities/interview_topic.dart';
 import 'package:devmate/features/chat/domain/entities/topic_draft.dart';
 import 'package:devmate/features/search/domain/usecases/search_catalog.dart';
+import 'package:devmate/features/settings/domain/entities/app_preferences.dart';
 import 'package:devmate/features/training/domain/entities/training_progress.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -64,12 +65,12 @@ void main() {
     expect(results.questions.clear, throwsUnsupportedError);
   });
 
-  test('backup document recursively freezes nested preference data', () {
-    final preferences = <String, dynamic>{
-      'nested': <String, dynamic>{
-        'values': <dynamic>['one'],
-      },
-    };
+  test('backup document uses typed immutable preference values', () {
+    const preferences = AppPreferencesBackup(
+      language: AppLanguage.english,
+      theme: AppThemePreference.light,
+      aiDisabled: true,
+    );
     final backup = BackupDocument(
       catalogPayload: '{}',
       topicCount: 0,
@@ -77,12 +78,9 @@ void main() {
       preferences: preferences,
     );
 
-    (preferences['nested'] as Map<String, dynamic>)['values'].add('two');
-    final nested = backup.preferences!['nested'] as Map<String, dynamic>;
-    expect(nested['values'], ['one']);
-    expect(
-      () => (nested['values'] as List<dynamic>).add('two'),
-      throwsUnsupportedError,
-    );
+    expect(backup.preferences, same(preferences));
+    expect(backup.preferences?.language, AppLanguage.english);
+    expect(backup.preferences?.theme, AppThemePreference.light);
+    expect(backup.preferences?.aiDisabled, isTrue);
   });
 }

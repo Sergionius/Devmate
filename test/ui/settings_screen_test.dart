@@ -60,7 +60,6 @@ DataSettingsScreen testDataSettingsScreen({
   required TrainingCubit training,
   PreferencesRepository? appPreferences,
   ChatHistoryRepository? chatHistory,
-  Future<void> Function()? onPreferencesRestored,
   Future<String?> Function() pickJsonFile = defaultPickJsonFile,
   Future<void> Function(String, String) shareJsonFile = defaultShareJsonFile,
 }) => DataSettingsScreen(
@@ -76,7 +75,6 @@ DataSettingsScreen testDataSettingsScreen({
   ),
   pickJsonFile: pickJsonFile,
   shareJsonFile: shareJsonFile,
-  onPreferencesRestored: onPreferencesRestored,
 );
 
 PreferencesRepositoryImpl newPreferences() =>
@@ -375,7 +373,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(settings.state.language, AppLanguage.english);
-    expect(await preferences.loadLanguage(), AppLanguage.english);
+    expect((await preferences.loadLanguage()).valueOrNull, AppLanguage.english);
     final context = tester.element(find.byType(SettingsScreen));
     expect(Localizations.localeOf(context), const Locale('en'));
   });
@@ -397,7 +395,10 @@ void main() {
       await tester.tap(find.text('English').last);
       await tester.pumpAndSettle();
       expect(settings.state.language, AppLanguage.english);
-      expect(await preferences.loadLanguage(), AppLanguage.english);
+      expect(
+        (await preferences.loadLanguage()).valueOrNull,
+        AppLanguage.english,
+      );
     });
   });
 
@@ -421,7 +422,10 @@ void main() {
       await tester.tap(find.text('Dark').last);
       await tester.pumpAndSettle();
       expect(settings.state.theme, AppThemePreference.dark);
-      expect(await preferences.loadTheme(), AppThemePreference.dark);
+      expect(
+        (await preferences.loadTheme()).valueOrNull,
+        AppThemePreference.dark,
+      );
       final context = tester.element(find.byType(Scaffold).first);
       expect(Theme.of(context).brightness, Brightness.dark);
     });
@@ -458,7 +462,10 @@ void main() {
       await tester.tap(find.text('English').last);
       await tester.pumpAndSettle();
       expect(settings.state.language, AppLanguage.english);
-      expect(await preferences.loadLanguage(), AppLanguage.english);
+      expect(
+        (await preferences.loadLanguage()).valueOrNull,
+        AppLanguage.english,
+      );
     });
   });
 
@@ -507,7 +514,10 @@ void main() {
       await tester.tap(find.text('Light').last);
       await tester.pumpAndSettle();
       expect(settings.state.theme, AppThemePreference.light);
-      expect(await preferences.loadTheme(), AppThemePreference.light);
+      expect(
+        (await preferences.loadTheme()).valueOrNull,
+        AppThemePreference.light,
+      );
 
       final repo = LlmSettingsRepository(storage: MemorySecureStorage());
       await tester.pumpWidget(
@@ -553,7 +563,10 @@ void main() {
     await tester.tap(find.text('Light').last);
     await tester.pumpAndSettle();
     expect(settings.state.theme, AppThemePreference.light);
-    expect(await preferences.loadTheme(), AppThemePreference.light);
+    expect(
+      (await preferences.loadTheme()).valueOrNull,
+      AppThemePreference.light,
+    );
     final context = tester.element(find.byType(Scaffold).first);
     expect(Theme.of(context).brightness, Brightness.light);
   });
@@ -1044,7 +1057,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(settings.state.aiDisabled, isTrue);
-    expect(await appPreferences.loadAiDisabled(), isTrue);
+    expect((await appPreferences.loadAiDisabled()).valueOrNull, isTrue);
     expect(find.text('AI provider'), findsNothing);
     expect(find.text('Questions and data'), findsOneWidget);
 
@@ -1089,7 +1102,6 @@ void main() {
       Future<String?> Function()? pickJsonFile,
       void Function(String fileName, String content)? onShare,
       ChatHistoryRepository? chatHistory,
-      Future<void> Function()? onPreferencesRestored,
     }) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -1102,7 +1114,6 @@ void main() {
             training: model,
             appPreferences: appPreferences,
             chatHistory: chatHistory,
-            onPreferencesRestored: onPreferencesRestored,
             pickJsonFile: pickJsonFile ?? () async => null,
             shareJsonFile: (fileName, content) async =>
                 onShare?.call(fileName, content),
@@ -1261,11 +1272,7 @@ void main() {
         scores: const {},
         preferences: {'theme': 'light', 'aiDisabled': true},
       );
-      await pumpScreen(
-        tester,
-        pickJsonFile: () async => backup.encode(),
-        onPreferencesRestored: settingsCubit.load,
-      );
+      await pumpScreen(tester, pickJsonFile: () async => backup.encode());
       await scrollTo(tester, 'Import backup');
       await tester.tap(find.text('Import backup'));
       await tester.pumpAndSettle();
@@ -1350,8 +1357,11 @@ void main() {
       expect(git!.questions.single.id, 'q-rebase');
       expect(model.state.progress.scores, {'q-rebase': 10});
       expect(progress.stored, {'q-rebase': 10});
-      expect(await appPreferences.loadTheme(), AppThemePreference.light);
-      expect(await appPreferences.loadAiDisabled(), isTrue);
+      expect(
+        (await appPreferences.loadTheme()).valueOrNull,
+        AppThemePreference.light,
+      );
+      expect((await appPreferences.loadAiDisabled()).valueOrNull, isTrue);
       final restoredAi = await settings.load();
       expect(restoredAi.baseUrl, 'https://backup.example/v1');
       expect(restoredAi.model, 'backup-model');
@@ -1408,7 +1418,10 @@ void main() {
       );
       final ai = await settings.load();
       expect(ai.baseUrl, 'https://current.example/v1');
-      expect(await appPreferences.loadTheme(), AppThemePreference.dark);
+      expect(
+        (await appPreferences.loadTheme()).valueOrNull,
+        AppThemePreference.dark,
+      );
       expect(
         find.textContaining('Topics added. Existing questions'),
         findsOneWidget,

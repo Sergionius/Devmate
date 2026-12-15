@@ -15,4 +15,11 @@ abstract class SettingsState with _$SettingsState {
     @Default(AppLanguage.system) AppLanguage language,
     @Default(false) bool aiDisabled,
   }) = _SettingsState;
+
+  factory SettingsState.fromPreferences(AppPreferences preferences) =>
+      SettingsState(
+        language: preferences.language,
+        theme: preferences.theme,
+        aiDisabled: preferences.aiDisabled,
+      );
 }

@@ -47,13 +47,17 @@ class BackupCoordinator implements BackupRepository {
     await progress.load();
     final ai = await aiSettings.load();
     final chats = includeChats ? await chatHistory?.export() : null;
+    final preferencesResult = await preferences?.exportBackup();
+    if (preferencesResult?.failureOrNull case final failure?) {
+      throw failure;
+    }
     return codec.encode(
       BackupDocument(
         catalogPayload: catalog.exportJson(),
         topicCount: 0,
         scores: progress.progress.scores,
         exportedAt: now.toUtc().toIso8601String(),
-        preferences: await preferences?.exportBackup(),
+        preferences: preferencesResult?.valueOrNull,
         chats: chats,
         ai: {
           if (ai.baseUrl.isNotEmpty) 'baseUrl': ai.baseUrl,
@@ -87,7 +91,12 @@ class BackupCoordinator implements BackupRepository {
       }
       await catalog.restoreJson(backup.catalogPayload);
       await progress.restoreProgress(backup.scores);
-      await preferences?.restoreBackup(backup.preferences ?? const {});
+      final preferencesResult = await preferences?.restoreBackup(
+        backup.preferences,
+      );
+      if (preferencesResult?.isFailure ?? false) {
+        throw preferencesResult!.failureOrNull!;
+      }
       if (backup.chats != null) {
         await chatHistory?.import(backup.chats!, merge: false);
       }

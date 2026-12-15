@@ -1,94 +1,90 @@
+import 'dart:async';
+
 import 'package:bloc/bloc.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../../../core/result/result.dart';
 import '../../domain/entities/app_preferences.dart';
 import '../../domain/repositories/preferences_repository.dart';
 import 'settings_state.dart';
 
 /// Application-scoped container for the global user preferences.
-///
-/// Created once by the composition root for the whole app run; screens and
-/// route builders must never dispose or recreate it. Every change applies to
-/// the state immediately and is persisted afterwards, so theme and language
-/// switch without waiting for storage. Storage failures are logged and do
-/// not roll the state back, matching the previous screen-side behavior.
 class SettingsCubit extends Cubit<SettingsState> {
   SettingsCubit(
     this._repository, {
-    AppLanguage language = AppLanguage.system,
-    AppThemePreference theme = AppThemePreference.dark,
-    bool aiDisabled = false,
+    AppLanguage? language,
+    AppThemePreference? theme,
+    bool? aiDisabled,
   }) : super(
          SettingsState(
-           language: language,
-           theme: theme,
-           aiDisabled: aiDisabled,
+           language: language ?? _repository.snapshot.language,
+           theme: theme ?? _repository.snapshot.theme,
+           aiDisabled: aiDisabled ?? _repository.snapshot.aiDisabled,
          ),
-       );
+       ) {
+    _subscription = _repository.changes.listen(_applyPreferences);
+  }
 
   final PreferencesRepository _repository;
+  late final StreamSubscription<AppPreferences> _subscription;
 
-  /// Preferences storage behind this cubit; backup export/restore consumers
-  /// share the same instance so restored files use the persisted contract.
-  PreferencesRepository get repository => _repository;
+  /// Whether this cubit is observing [repository] for restored snapshots.
+  bool isBoundTo(PreferencesRepository repository) =>
+      identical(_repository, repository);
 
-  /// Reads the saved preferences into the state.
-  ///
-  /// Reads happen in the historical order: language first (bootstrap needs
-  /// it to pick the catalog language), then AI availability, then theme.
-  /// Each read falls back to the current value on failure so a broken
-  /// storage keeps the defaults instead of crashing startup.
+  /// Reads each saved preference independently so one broken key does not
+  /// prevent the remaining settings from loading.
   Future<void> load() async {
-    var language = state.language;
-    var aiDisabled = state.aiDisabled;
-    var theme = state.theme;
-    try {
-      language = await _repository.loadLanguage();
-    } catch (error) {
-      debugPrint('SettingsCubit: failed to read saved language: $error');
-    }
-    try {
-      aiDisabled = await _repository.loadAiDisabled();
-    } catch (error) {
-      debugPrint('SettingsCubit: failed to read AI-disabled setting: $error');
-    }
-    try {
-      theme = await _repository.loadTheme();
-    } catch (error) {
-      debugPrint('SettingsCubit: failed to read saved theme: $error');
-    }
+    final language = await _repository.loadLanguage();
+    final aiDisabled = await _repository.loadAiDisabled();
+    final theme = await _repository.loadTheme();
     emit(
-      SettingsState(language: language, theme: theme, aiDisabled: aiDisabled),
+      SettingsState(
+        language: language.valueOrNull ?? state.language,
+        theme: theme.valueOrNull ?? state.theme,
+        aiDisabled: aiDisabled.valueOrNull ?? state.aiDisabled,
+      ),
     );
+    _logFailure('load language', language);
+    _logFailure('load AI availability', aiDisabled);
+    _logFailure('load theme', theme);
   }
 
   Future<void> changeLanguage(AppLanguage language) async {
     if (state.language == language) return;
     emit(state.copyWith(language: language));
-    try {
-      await _repository.saveLanguage(language);
-    } catch (error) {
-      debugPrint('SettingsCubit: failed to save language: $error');
-    }
+    _logFailure('save language', await _repository.saveLanguage(language));
   }
 
   Future<void> changeTheme(AppThemePreference theme) async {
     if (state.theme == theme) return;
     emit(state.copyWith(theme: theme));
-    try {
-      await _repository.saveTheme(theme);
-    } catch (error) {
-      debugPrint('SettingsCubit: failed to save theme: $error');
-    }
+    _logFailure('save theme', await _repository.saveTheme(theme));
   }
 
   Future<void> setAiDisabled(bool disabled) async {
     if (state.aiDisabled == disabled) return;
     emit(state.copyWith(aiDisabled: disabled));
-    try {
-      await _repository.saveAiDisabled(disabled);
-    } catch (error) {
-      debugPrint('SettingsCubit: failed to save AI-disabled setting: $error');
+    _logFailure(
+      'save AI availability',
+      await _repository.saveAiDisabled(disabled),
+    );
+  }
+
+  void _applyPreferences(AppPreferences preferences) {
+    if (!isClosed) emit(SettingsState.fromPreferences(preferences));
+  }
+
+  void _logFailure<T>(String operation, Result<T> result) {
+    final failure = result.failureOrNull;
+    if (failure != null) {
+      debugPrint('SettingsCubit: failed to $operation (${failure.code})');
     }
+  }
+
+  @override
+  Future<void> close() async {
+    await _subscription.cancel();
+    await super.close();
   }
 }
