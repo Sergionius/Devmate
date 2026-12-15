@@ -15,6 +15,7 @@ import '../features/backup/presentation/screens/data_settings_screen.dart';
 import '../features/catalog/data/repositories/catalog_codec_impl.dart';
 import '../features/catalog/domain/repositories/catalog_codec.dart';
 import '../features/catalog/presentation/cubit/catalog_cubit.dart';
+import '../features/catalog/presentation/cubit/edit_topic_cubit.dart';
 import '../features/catalog/presentation/screens/edit_topic_screen.dart';
 import '../features/catalog/presentation/screens/topic_screen.dart';
 import '../features/chat/data/repositories/chat_reply_parser_impl.dart';
@@ -109,6 +110,7 @@ GoRouter createRouter(
   PreferencesRepository? preferences,
   ChatReplyParser replyParser = const ChatReplyParserImpl(),
   ChatSessionFactory sessionFactory = const ChatSessionFactoryImpl(),
+  EditTopicCubit Function(String topicId)? editTopicCubitFactory,
 }) {
   chatHistory ??= ChatHistoryRepository();
   if (settings != null &&
@@ -128,6 +130,10 @@ GoRouter createRouter(
   final SettingsCubit settingsCubit =
       settings ?? SettingsCubit(preferencesRepository!);
   final sharedProgress = progressRepository ?? training.repository;
+  final createEditTopicCubit =
+      editTopicCubitFactory ??
+      (topicId) =>
+          EditTopicCubit(catalog.repository, catalog.repository, topicId);
   final backupRepo =
       backupRepository ??
       BackupCoordinator(
@@ -362,7 +368,10 @@ GoRouter createRouter(
                 state.pathParameters['topicId']!,
               );
               if (topic == null) return const NotFoundScreen();
-              return EditTopicScreen(catalog: catalog, topicId: topic.id);
+              return BlocProvider(
+                create: (_) => createEditTopicCubit(topic.id),
+                child: const EditTopicScreen(),
+              );
             },
           ),
           _route(

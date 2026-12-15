@@ -38,6 +38,8 @@ import '../../features/catalog/domain/repositories/catalog_repository.dart'
     as _i1018;
 import '../../features/catalog/domain/repositories/catalog_transfer.dart'
     as _i44;
+import '../../features/catalog/presentation/cubit/edit_topic_cubit.dart'
+    as _i224;
 import '../../features/chat/data/repositories/chat_reply_parser_impl.dart'
     as _i613;
 import '../../features/chat/data/repositories/chat_session_factory_impl.dart'
@@ -91,6 +93,13 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i1043.LocalProgressDatasource(),
     );
     gh.lazySingleton<_i673.CatalogCodec>(() => const _i479.CatalogCodecImpl());
+    gh.factoryParam<_i224.EditTopicCubit, String, dynamic>(
+      (topicId, _) => _i224.EditTopicCubit(
+        gh<_i971.CatalogReader>(),
+        gh<_i6.CatalogEditor>(),
+        topicId,
+      ),
+    );
     gh.lazySingleton<_i58.UserTopicsDataSource>(
       () => _i58.LocalUserTopicsDataSource(),
     );

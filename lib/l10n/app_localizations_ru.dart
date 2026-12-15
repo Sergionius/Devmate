@@ -720,6 +720,12 @@ class AppLocalizationsRu extends AppLocalizations {
   String get editTopicNameLabel => 'Название';
 
   @override
+  String get editTopicNameRequired => 'Введите название темы.';
+
+  @override
+  String get editDuplicateTitle => 'Тема с таким названием уже существует.';
+
+  @override
   String get addTopicTitleRequired => 'Введите название темы.';
 
   @override

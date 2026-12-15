@@ -594,16 +594,16 @@ Neither direct imports nor indirect callbacks may be used to connect one feature
 - Modify: `test/features/catalog/catalog_cubit_test.dart`
 - Create: `test/features/catalog/edit_topic_cubit_test.dart`
 
-- [ ] Introduce an injected, route-scoped `EditTopicCubit` initialized with the topic identifier.
-- [ ] Subscribe to the shared catalog read contract and derive the current topic from the immutable snapshot.
-- [ ] Move topic metadata updates, question creation, question editing, and deletion into Cubit commands.
-- [ ] Handle duplicate operations, validation failures, missing topics, and persistence failures through explicit state.
-- [ ] Preserve unsaved form input when an operation fails.
-- [ ] Keep text controllers, dialogs, confirmations, focus management, navigation, and haptics in the screen.
-- [ ] Remove direct repository reads and writes from `EditTopicScreen`.
-- [ ] Create the Cubit through a route-level `BlocProvider` and generated dependency registration.
-- [ ] Verify edits originating from other consumers remain observable without recreating the editor.
-- [ ] Verify failure and cancellation do not incorrectly report successful changes.
+- [x] Introduce an injected, route-scoped `EditTopicCubit` initialized with the topic identifier.
+- [x] Subscribe to the shared catalog read contract and derive the current topic from the immutable snapshot.
+- [x] Move topic metadata updates, question creation, question editing, and deletion into Cubit commands.
+- [x] Handle duplicate operations, validation failures, missing topics, and persistence failures through explicit state.
+- [x] Preserve unsaved form input when an operation fails.
+- [x] Keep text controllers, dialogs, confirmations, focus management, navigation, and haptics in the screen.
+- [x] Remove direct repository reads and writes from `EditTopicScreen`.
+- [x] Create the Cubit through a route-level `BlocProvider` and generated dependency registration.
+- [x] Verify edits originating from other consumers remain observable without recreating the editor.
+- [x] Verify failure and cancellation do not incorrectly report successful changes.
 
 ### Task 14: Isolate Home and topic presentation from foreign Cubits
 

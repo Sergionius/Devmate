@@ -12,6 +12,7 @@ import '../features/catalog/data/datasources/user_topics_local_datasource.dart';
 import '../features/catalog/data/repositories/catalog_repository_impl.dart';
 import '../features/catalog/domain/repositories/catalog_repository.dart';
 import '../features/catalog/presentation/cubit/catalog_cubit.dart';
+import '../features/catalog/presentation/cubit/edit_topic_cubit.dart';
 import '../features/chat/domain/repositories/chat_reply_parser.dart';
 import '../features/chat/domain/repositories/chat_session_factory.dart';
 import '../features/chat_history/data/repositories/chat_history_repository.dart';
@@ -115,5 +116,6 @@ Future<DevmateApp> bootstrap() async {
     backupCodec: getIt<BackupCodec>(),
     replyParser: getIt<ChatReplyParser>(),
     sessionFactory: getIt<ChatSessionFactory>(),
+    editTopicCubitFactory: (topicId) => getIt<EditTopicCubit>(param1: topicId),
   );
 }

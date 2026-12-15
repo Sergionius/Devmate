@@ -1346,6 +1346,18 @@ abstract class AppLocalizations {
   /// **'Название'**
   String get editTopicNameLabel;
 
+  /// No description provided for @editTopicNameRequired.
+  ///
+  /// In ru, this message translates to:
+  /// **'Введите название темы.'**
+  String get editTopicNameRequired;
+
+  /// No description provided for @editDuplicateTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Тема с таким названием уже существует.'**
+  String get editDuplicateTitle;
+
   /// No description provided for @addTopicTitleRequired.
   ///
   /// In ru, this message translates to:

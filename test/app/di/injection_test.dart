@@ -11,6 +11,7 @@ import 'package:devmate/features/catalog/domain/repositories/catalog_editor.dart
 import 'package:devmate/features/catalog/domain/repositories/catalog_reader.dart';
 import 'package:devmate/features/catalog/domain/repositories/catalog_repository.dart';
 import 'package:devmate/features/catalog/domain/repositories/catalog_transfer.dart';
+import 'package:devmate/features/catalog/presentation/cubit/edit_topic_cubit.dart';
 import 'package:devmate/features/chat/data/repositories/chat_reply_parser_impl.dart';
 import 'package:devmate/features/chat/data/repositories/chat_session_factory_impl.dart';
 import 'package:devmate/features/chat/data/repositories/connection_tester_impl.dart';
@@ -66,6 +67,11 @@ void main() {
       expect(identical(dependencies<CatalogEditor>(), catalog), isTrue);
       expect(identical(dependencies<CatalogTransfer>(), catalog), isTrue);
       expect(dependencies.isRegistered<ProgressRepository>(), isTrue);
+
+      final topic = await catalog.addUserTopic('Docker', '', const []);
+      final editor = dependencies<EditTopicCubit>(param1: topic.id);
+      expect(editor.state.topic?.id, topic.id);
+      await editor.close();
     },
   );
 

@@ -290,6 +290,8 @@
   "editTopicButton": "Edit",
   "editTopicTitle": "Edit topic",
   "editTopicNameLabel": "Title",
+  "editTopicNameRequired": "Enter a topic title.",
+  "editDuplicateTitle": "A topic with this title already exists.",
   "addTopicTitleRequired": "Enter a topic title.",
   "editTopicDescLabel": "Description",
   "editSaveTopic": "Save topic",

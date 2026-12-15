@@ -713,6 +713,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get editTopicNameLabel => 'Title';
 
   @override
+  String get editTopicNameRequired => 'Enter a topic title.';
+
+  @override
+  String get editDuplicateTitle => 'A topic with this title already exists.';
+
+  @override
   String get addTopicTitleRequired => 'Enter a topic title.';
 
   @override

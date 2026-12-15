@@ -12,6 +12,7 @@ import '../features/backup/domain/repositories/backup_repository.dart';
 import '../features/catalog/data/repositories/catalog_codec_impl.dart';
 import '../features/catalog/domain/repositories/catalog_codec.dart';
 import '../features/catalog/presentation/cubit/catalog_cubit.dart';
+import '../features/catalog/presentation/cubit/edit_topic_cubit.dart';
 import '../features/chat/data/repositories/chat_reply_parser_impl.dart';
 import '../features/chat/data/repositories/chat_session_factory_impl.dart';
 import '../features/chat/data/repositories/connection_tester_impl.dart';
@@ -58,6 +59,7 @@ class DevmateApp extends StatelessWidget {
     CatalogCodec catalogCodec = const CatalogCodecImpl(),
     ChatReplyParser replyParser = const ChatReplyParserImpl(),
     ChatSessionFactory sessionFactory = const ChatSessionFactoryImpl(),
+    EditTopicCubit Function(String topicId)? editTopicCubitFactory,
   }) : _settings = settings,
        router = createRouter(
          training,
@@ -73,6 +75,7 @@ class DevmateApp extends StatelessWidget {
          preferences: preferences,
          replyParser: replyParser,
          sessionFactory: sessionFactory,
+         editTopicCubitFactory: editTopicCubitFactory,
        ) {
     environment?.attachRouter(router);
   }

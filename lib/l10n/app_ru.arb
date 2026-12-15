@@ -291,6 +291,8 @@
   "editTopicButton": "Редактировать",
   "editTopicTitle": "Редактирование темы",
   "editTopicNameLabel": "Название",
+  "editTopicNameRequired": "Введите название темы.",
+  "editDuplicateTitle": "Тема с таким названием уже существует.",
   "addTopicTitleRequired": "Введите название темы.",
   "editTopicDescLabel": "Описание",
   "editSaveTopic": "Сохранить тему",

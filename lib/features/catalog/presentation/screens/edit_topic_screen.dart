@@ -6,25 +6,13 @@ import '../../../../core/design_system/design_system.dart';
 import '../../../../core/widgets/platform_ui.dart';
 import '../../../../l10n/l10n.dart';
 import '../../domain/entities/interview_question.dart';
-import '../cubit/catalog_cubit.dart';
-import '../cubit/catalog_state.dart';
+import '../cubit/edit_topic_cubit.dart';
+import '../cubit/edit_topic_state.dart';
 
-/// Topic editor: rename the topic and create, edit, or delete its
-/// questions.
-///
-/// Catalog truth lives in the application-scoped [CatalogCubit] and its
-/// repository; this screen renders the current snapshot, submits
-/// mutations to the repository, and keeps dialogs, text controllers, and
-/// the transient saving flag as local UI state.
+/// Topic editor UI. The route-scoped [EditTopicCubit] owns catalog commands
+/// and the current topic snapshot; this screen keeps form and dialog state.
 class EditTopicScreen extends StatefulWidget {
-  const EditTopicScreen({
-    super.key,
-    required this.catalog,
-    required this.topicId,
-  });
-
-  final CatalogCubit catalog;
-  final String topicId;
+  const EditTopicScreen({super.key});
 
   @override
   State<EditTopicScreen> createState() => _EditTopicScreenState();
@@ -33,12 +21,10 @@ class EditTopicScreen extends StatefulWidget {
 class _EditTopicScreenState extends State<EditTopicScreen> {
   late final TextEditingController _title;
   late final TextEditingController _description;
-  bool _saving = false;
-
   @override
   void initState() {
     super.initState();
-    final topic = widget.catalog.repository.topicById(widget.topicId);
+    final topic = context.read<EditTopicCubit>().state.topic;
     _title = TextEditingController(text: topic?.title ?? '');
     _description = TextEditingController(text: topic?.description ?? '');
   }
@@ -51,102 +37,100 @@ class _EditTopicScreenState extends State<EditTopicScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final l10n = context.l10n;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.editTopicTitle),
-        actions: [
-          IconButton(
-            tooltip: l10n.editSaveTopic,
-            onPressed: _saving ? null : _saveMeta,
-            icon: const Icon(Icons.check_rounded),
-          ),
-        ],
-      ),
-      body: BlocBuilder<CatalogCubit, CatalogState>(
-        bloc: widget.catalog,
+  Widget build(BuildContext context) =>
+      BlocBuilder<EditTopicCubit, EditTopicState>(
         builder: (context, state) {
-          final topic = widget.catalog.repository.topicById(widget.topicId);
-          if (topic == null) {
-            return Center(child: Text(l10n.pageNotFound));
-          }
-          return ListView(
-            padding: const EdgeInsets.all(20),
-            children: [
-              TextField(
-                controller: _title,
-                style: TextStyle(color: context.colors.primary, fontSize: 17),
-                decoration: devmateFieldDecoration(
-                  context,
-                  label: l10n.editTopicNameLabel,
+          final l10n = context.l10n;
+          final topic = state.topic;
+          return Scaffold(
+            appBar: AppBar(
+              title: Text(l10n.editTopicTitle),
+              actions: [
+                IconButton(
+                  tooltip: l10n.editSaveTopic,
+                  onPressed: state.isBusy ? null : _saveMeta,
+                  icon: const Icon(Icons.check_rounded),
                 ),
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: _description,
-                maxLines: 2,
-                style: TextStyle(color: context.colors.primary, fontSize: 15),
-                decoration: devmateFieldDecoration(
-                  context,
-                  label: l10n.editTopicDescLabel,
-                ),
-              ),
-              const SizedBox(height: 12),
-              FilledButton.icon(
-                onPressed: _saving ? null : _saveMeta,
-                icon: const Icon(Icons.check_rounded),
-                label: Text(l10n.editSaveTopic),
-              ),
-              const SizedBox(height: 26),
-              Eyebrow(l10n.questionsEyebrow, color: context.colors.muted),
-              const SizedBox(height: 10),
-              for (final question in topic.questions)
-                _EditableQuestionTile(
-                  question: question,
-                  onEdit: () => _showQuestionDialog(question),
-                  onDelete: () => _deleteQuestion(question.id),
-                ),
-              const SizedBox(height: 14),
-              OutlinedButton.icon(
-                onPressed: _showQuestionDialog,
-                icon: const Icon(Icons.add_rounded),
-                label: Text(l10n.editAddQuestion),
-              ),
-              const SizedBox(height: 24),
-            ],
+              ],
+            ),
+            body: topic == null
+                ? Center(child: Text(l10n.pageNotFound))
+                : ListView(
+                    padding: const EdgeInsets.all(20),
+                    children: [
+                      TextField(
+                        controller: _title,
+                        style: TextStyle(
+                          color: context.colors.primary,
+                          fontSize: 17,
+                        ),
+                        decoration: devmateFieldDecoration(
+                          context,
+                          label: l10n.editTopicNameLabel,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      TextField(
+                        controller: _description,
+                        maxLines: 2,
+                        style: TextStyle(
+                          color: context.colors.primary,
+                          fontSize: 15,
+                        ),
+                        decoration: devmateFieldDecoration(
+                          context,
+                          label: l10n.editTopicDescLabel,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      FilledButton.icon(
+                        onPressed: state.isBusy ? null : _saveMeta,
+                        icon: const Icon(Icons.check_rounded),
+                        label: Text(l10n.editSaveTopic),
+                      ),
+                      const SizedBox(height: 26),
+                      Eyebrow(
+                        l10n.questionsEyebrow,
+                        color: context.colors.muted,
+                      ),
+                      const SizedBox(height: 10),
+                      for (final question in topic.questions)
+                        _EditableQuestionTile(
+                          question: question,
+                          onEdit: () => _showQuestionDialog(question),
+                          onDelete: () => _deleteQuestion(question.id),
+                        ),
+                      const SizedBox(height: 14),
+                      OutlinedButton.icon(
+                        onPressed: state.isBusy ? null : _showQuestionDialog,
+                        icon: const Icon(Icons.add_rounded),
+                        label: Text(l10n.editAddQuestion),
+                      ),
+                      const SizedBox(height: 24),
+                    ],
+                  ),
           );
         },
-      ),
+      );
+
+  Future<void> _saveMeta() async {
+    final cubit = context.read<EditTopicCubit>();
+    final result = await cubit.saveMetadata(_title.text, _description.text);
+    if (!mounted) return;
+    showDevmateNotice(
+      context,
+      result.isSuccess ? context.l10n.editSaved : _failureMessage(cubit),
+      kind: result.isSuccess
+          ? DevmateNoticeKind.success
+          : DevmateNoticeKind.error,
     );
   }
 
-  Future<void> _saveMeta() async {
-    if (_title.text.trim().isEmpty) return;
-    setState(() => _saving = true);
-    final l10n = context.l10n;
-    try {
-      await widget.catalog.repository.updateTopicMeta(
-        widget.topicId,
-        _title.text,
-        _description.text,
-      );
-      if (!mounted) return;
-      showDevmateNotice(
-        context,
-        l10n.editSaved,
-        kind: DevmateNoticeKind.success,
-      );
-    } catch (_) {
-      if (!mounted) return;
-      showDevmateNotice(
-        context,
-        l10n.createSaveError,
-        kind: DevmateNoticeKind.error,
-      );
-    }
-    if (mounted) setState(() => _saving = false);
-  }
+  String _failureMessage(EditTopicCubit cubit) => switch (cubit.state.issue) {
+    EditTopicIssue.duplicateTitle => context.l10n.editDuplicateTitle,
+    EditTopicIssue.validation => context.l10n.editTopicNameRequired,
+    _ => context.l10n.createSaveError,
+  };
 
   Future<void> _deleteQuestion(String questionId) async {
     final l10n = context.l10n;
@@ -158,18 +142,18 @@ class _EditTopicScreenState extends State<EditTopicScreen> {
       destructive: true,
     );
     if (!confirmed || !mounted) return;
-    try {
-      await widget.catalog.repository.deleteQuestion(questionId);
-    } catch (_) {
-      if (!mounted) return;
+    final result = await context.read<EditTopicCubit>().deleteQuestion(
+      questionId,
+    );
+    if (!mounted) return;
+    if (result.isFailure) {
       showDevmateNotice(
         context,
-        l10n.createSaveError,
+        context.l10n.createSaveError,
         kind: DevmateNoticeKind.error,
       );
       return;
     }
-    if (!mounted) return;
     DevmateHaptics.destructiveActionCompleted(context);
     showDevmateNotice(
       context,
@@ -205,23 +189,16 @@ class _EditTopicScreenState extends State<EditTopicScreen> {
     String prompt,
     String answer,
   ) async {
-    try {
-      if (existing == null) {
-        await widget.catalog.repository.addQuestionsToTopic(widget.topicId, [
-          (prompt, answer),
-        ]);
-      } else {
-        await widget.catalog.repository.updateQuestion(
-          existing.id,
-          prompt,
-          answer,
-        );
-      }
-      return null;
-    } catch (_) {
-      if (!mounted) return null;
-      return context.l10n.createSaveError;
-    }
+    final cubit = context.read<EditTopicCubit>();
+    final result = existing == null
+        ? await cubit.addQuestion(prompt, answer)
+        : await cubit.editQuestion(existing.id, prompt, answer);
+    if (result.isSuccess || !mounted) return null;
+    return switch (cubit.state.issue) {
+      EditTopicIssue.validation => context.l10n.editRequired,
+      EditTopicIssue.missingTopic => context.l10n.pageNotFound,
+      _ => context.l10n.createSaveError,
+    };
   }
 }
 
