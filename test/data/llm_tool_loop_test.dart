@@ -81,7 +81,7 @@ void main() {
           apiKey: 'test-key',
         ),
         systemPrompt: 'Help with interview practice',
-        tools: ChatTools(catalog: catalog, exaKey: ''),
+        tools: ChatTools(catalog: catalog),
       );
       addTearDown(provider.dispose);
       final reply = await provider.sendMessageStream('Explain isolates').join();

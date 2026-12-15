@@ -1,4 +1,5 @@
 import '../../../ai_settings/domain/entities/llm_settings.dart';
+import '../../../ai_settings/domain/entities/search_configuration.dart';
 import '../../../catalog/domain/repositories/catalog_reader.dart';
 import '../../../chat_history/domain/entities/chat_message.dart';
 import '../../../training/domain/repositories/progress_repository.dart';
@@ -12,10 +13,7 @@ class ChatSessionRequest {
     this.initialMessages = const [],
     this.catalog,
     this.progress,
-    this.exaKey = '',
-    this.braveKey = '',
-    this.tavilyKey = '',
-    this.searchProvider = 'exa',
+    this.searchConfiguration = const SearchConfiguration(),
     this.editQuestionId,
     this.completeQuestionId,
     this.answerRecorder,
@@ -26,10 +24,7 @@ class ChatSessionRequest {
   final List<ChatMessage> initialMessages;
   final CatalogReader? catalog;
   final ProgressReader? progress;
-  final String exaKey;
-  final String braveKey;
-  final String tavilyKey;
-  final String searchProvider;
+  final SearchConfiguration searchConfiguration;
   final String? editQuestionId;
   final String? completeQuestionId;
   final QuestionAnswerRecorder? answerRecorder;

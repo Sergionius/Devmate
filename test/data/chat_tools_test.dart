@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:devmate/features/ai_settings/domain/entities/search_configuration.dart';
 import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
 import 'package:devmate/features/catalog/domain/entities/interview_question.dart';
 import 'package:devmate/features/catalog/domain/entities/interview_topic.dart';
@@ -29,7 +30,6 @@ void main() {
     () async {
       final tools = ChatTools(
         catalog: catalog,
-        exaKey: '',
         progress: FakeProgressRepository()..stored = {'q1': 5},
         allowedEditQuestionId: 'q1',
       );
@@ -103,10 +103,9 @@ void main() {
   test('completion tool is scoped to the current practice question', () async {
     final progress = FakeProgressRepository();
     await progress.load();
-    final otherChat = ChatTools(catalog: catalog, exaKey: '');
+    final otherChat = ChatTools(catalog: catalog);
     final tools = ChatTools(
       catalog: catalog,
-      exaKey: '',
       allowedCompleteQuestionId: 'q1',
       answerRecorder: progress,
     );
@@ -128,7 +127,6 @@ void main() {
     expect(progress.stored['q1'], 10);
     final denied = ChatTools(
       catalog: catalog,
-      exaKey: '',
       allowedCompleteQuestionId: 'unknown',
       answerRecorder: progress,
     );
@@ -149,7 +147,6 @@ void main() {
       await progress.load();
       final tools = ChatTools(
         catalog: catalog,
-        exaKey: '',
         allowedCompleteQuestionId: 'q1',
         answerRecorder: progress,
       );
@@ -199,7 +196,10 @@ void main() {
           200,
         );
       });
-      final tools = ChatTools(exaKey: 'sample-key', client: client);
+      final tools = ChatTools(
+        searchConfiguration: const SearchConfiguration(exaKey: 'sample-key'),
+        client: client,
+      );
       addTearDown(client.close);
       expect(
         jsonDecode(
@@ -247,9 +247,10 @@ void main() {
       );
     });
     final tools = ChatTools(
-      exaKey: '',
-      braveKey: 'brave-key',
-      searchProvider: 'brave',
+      searchConfiguration: const SearchConfiguration(
+        provider: SearchProvider.brave,
+        braveKey: 'brave-key',
+      ),
       client: client,
     );
     addTearDown(client.close);
@@ -286,9 +287,10 @@ void main() {
       );
     });
     final tools = ChatTools(
-      exaKey: '',
-      tavilyKey: 'tavily-key',
-      searchProvider: 'tavily',
+      searchConfiguration: const SearchConfiguration(
+        provider: SearchProvider.tavily,
+        tavilyKey: 'tavily-key',
+      ),
       client: client,
     );
     addTearDown(client.close);
@@ -302,7 +304,10 @@ void main() {
     final client = MockClient(
       (_) async => http.Response('invalid secret', 401),
     );
-    final tools = ChatTools(exaKey: 'private-key', client: client);
+    final tools = ChatTools(
+      searchConfiguration: const SearchConfiguration(exaKey: 'private-key'),
+      client: client,
+    );
     addTearDown(client.close);
     final messages = <String>[];
     final previous = debugPrint;

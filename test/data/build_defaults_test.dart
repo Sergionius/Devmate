@@ -17,11 +17,11 @@ void main() {
       expect(defaults.apiKey, key);
 
       final repo = LlmSettingsRepository(storage: MemorySecureStorage());
-      expect((await repo.load()).apiKey, defaults.apiKey);
+      expect((await repo.load()).valueOrNull!.apiKey, defaults.apiKey);
       await repo.save(const LlmSettings(baseUrl: '', model: '', apiKey: ''));
-      expect((await repo.load()).apiKey, isEmpty);
+      expect((await repo.load()).valueOrNull!.apiKey, isEmpty);
       await repo.clear();
-      expect((await repo.load()).apiKey, isEmpty);
+      expect((await repo.load()).valueOrNull!.apiKey, isEmpty);
     },
   );
 }

@@ -4,8 +4,10 @@ import 'package:bloc/bloc.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../core/errors/app_failure.dart';
+import '../../../../core/result/result.dart';
 import '../../../ai_settings/domain/entities/llm_error_kind.dart';
 import '../../../ai_settings/domain/entities/llm_settings.dart';
+import '../../../ai_settings/domain/entities/search_configuration.dart';
 import '../../../ai_settings/domain/repositories/ai_settings_repository.dart';
 import '../../../catalog/domain/repositories/catalog_editor.dart';
 import '../../../catalog/domain/repositories/catalog_reader.dart';
@@ -49,10 +51,7 @@ class ChatCubit extends Cubit<ChatState> {
   final ChatHistoryAccess? historyRepository;
   final String? chatId;
 
-  String _exaKey = '';
-  String _braveKey = '';
-  String _tavilyKey = '';
-  String _searchProvider = 'exa';
+  SearchConfiguration _searchConfiguration = const SearchConfiguration();
   List<ChatMessage> _savedMessages = const [];
   ChatSessionPort? _session;
   StreamSubscription<ChatSessionEvent>? _sessionEvents;
@@ -96,11 +95,18 @@ class ChatCubit extends Cubit<ChatState> {
     _emit(state.copyWith(phase: ChatPhase.loading));
     var historyFailed = false;
     try {
-      final settings = await settingsRepository.load();
-      final exa = await settingsRepository.loadExaKey();
-      final brave = await settingsRepository.loadBraveKey();
-      final tavily = await settingsRepository.loadTavilyKey();
-      final provider = await settingsRepository.loadSearchProvider();
+      final settingsResult = await settingsRepository.load();
+      if (settingsResult case Failure<LlmSettings>(:final failure)) {
+        _emit(state.copyWith(phase: ChatPhase.error, failure: failure));
+        return;
+      }
+      final settings = (settingsResult as Success<LlmSettings>).value;
+      final searchResult = await settingsRepository.loadSearchConfiguration();
+      if (searchResult case Failure<SearchConfiguration>(:final failure)) {
+        _emit(state.copyWith(phase: ChatPhase.error, failure: failure));
+        return;
+      }
+      final search = (searchResult as Success<SearchConfiguration>).value;
       if (historyRepository != null && chatId != null) {
         historyFailed = true;
         final conversation = await historyRepository!.get(chatId!);
@@ -121,10 +127,7 @@ class ChatCubit extends Cubit<ChatState> {
         historyFailed = false;
       }
       if (_disposed) return;
-      _exaKey = exa;
-      _braveKey = brave;
-      _tavilyKey = tavily;
-      _searchProvider = provider;
+      _searchConfiguration = search;
       if (settings.isConfigured) _attachSession(settings);
       _emit(
         state.copyWith(
@@ -170,10 +173,7 @@ class ChatCubit extends Cubit<ChatState> {
         initialMessages: _savedMessages,
         catalog: catalog,
         progress: progress,
-        exaKey: _exaKey,
-        braveKey: _braveKey,
-        tavilyKey: _tavilyKey,
-        searchProvider: _searchProvider,
+        searchConfiguration: _searchConfiguration,
         editQuestionId: editQuestionId,
         completeQuestionId: completeQuestionId,
         answerRecorder: answerRecorder,

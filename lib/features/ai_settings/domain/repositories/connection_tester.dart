@@ -1,5 +1,7 @@
+import '../../../../core/result/result.dart';
 import '../entities/llm_error_kind.dart';
 import '../entities/llm_settings.dart';
+import '../entities/search_configuration.dart';
 
 class SearchTestResult {
   const SearchTestResult({this.success = false, this.httpStatus});
@@ -8,11 +10,6 @@ class SearchTestResult {
 }
 
 abstract interface class ConnectionTester {
-  Future<LlmErrorKind?> testLlm(LlmSettings settings);
-  Future<SearchTestResult> testSearch({
-    required String exaKey,
-    required String braveKey,
-    required String tavilyKey,
-    required String provider,
-  });
+  Future<Result<LlmErrorKind?>> testLlm(LlmSettings settings);
+  Future<Result<SearchTestResult>> testSearch(SearchConfiguration settings);
 }

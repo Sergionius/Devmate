@@ -1,5 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import '../../domain/entities/search_configuration.dart';
+
 part 'ai_settings_state.freezed.dart';
 
 enum AiSettingsOperationError { load, save }
@@ -12,7 +14,7 @@ abstract class AiSettingsState with _$AiSettingsState {
     @Default(false) bool saving,
     @Default(false) bool testing,
     @Default('custom') String presetId,
-    @Default('exa') String searchProvider,
+    @Default(SearchProvider.exa) SearchProvider searchProvider,
     AiSettingsOperationError? error,
   }) = _AiSettingsState;
 }

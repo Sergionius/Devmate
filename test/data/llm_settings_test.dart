@@ -1,5 +1,6 @@
 import 'package:devmate/features/ai_settings/data/repositories/llm_settings_repository.dart';
 import 'package:devmate/features/ai_settings/domain/entities/llm_settings.dart';
+import 'package:devmate/features/ai_settings/domain/entities/search_configuration.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/memory_secure_storage.dart';
@@ -9,23 +10,31 @@ void main() {
     'search keys and selected provider persist independently of LLM settings',
     () async {
       final repo = LlmSettingsRepository(storage: MemorySecureStorage());
-      await repo.saveExaKey(' exa ');
-      await repo.saveBraveKey(' brave ');
-      await repo.saveTavilyKey(' tavily ');
-      await repo.saveSearchProvider('brave');
-      expect(await repo.loadExaKey(), 'exa');
-      expect(await repo.loadBraveKey(), 'brave');
-      expect(await repo.loadTavilyKey(), 'tavily');
-      expect(await repo.loadSearchProvider(), 'brave');
-      await repo.saveBraveKey('');
-      expect(await repo.loadBraveKey(), isEmpty);
+      await repo.saveSearchConfiguration(
+        const SearchConfiguration(
+          provider: SearchProvider.brave,
+          exaKey: ' exa ',
+          braveKey: ' brave ',
+          tavilyKey: ' tavily ',
+        ),
+      );
+      final loaded = (await repo.loadSearchConfiguration()).valueOrNull!;
+      expect(loaded.exaKey, 'exa');
+      expect(loaded.braveKey, 'brave');
+      expect(loaded.tavilyKey, 'tavily');
+      expect(loaded.provider, SearchProvider.brave);
+      await repo.saveSearchConfiguration(loaded.copyWith(braveKey: ''));
+      expect(
+        (await repo.loadSearchConfiguration()).valueOrNull!.braveKey,
+        isEmpty,
+      );
     },
   );
 
   test('settings start empty and preserve deliberately empty values', () async {
     final storage = MemorySecureStorage();
     final repo = LlmSettingsRepository(storage: storage);
-    expect((await repo.load()).model, isEmpty);
+    expect((await repo.load()).valueOrNull!.model, isEmpty);
     await repo.save(
       const LlmSettings(
         baseUrl: 'https://new.example/v1',
@@ -33,7 +42,7 @@ void main() {
         apiKey: '',
       ),
     );
-    final loaded = await repo.load();
+    final loaded = (await repo.load()).valueOrNull!;
     expect(loaded.baseUrl, 'https://new.example/v1');
     expect(loaded.model, 'new-model');
     expect(loaded.apiKey, isEmpty);
@@ -85,7 +94,7 @@ void main() {
       ..values['codex.auth'] = 'old-token'
       ..values['llm.baseUrl'] = 'https://chatgpt.com/backend-api/codex';
     final repo = LlmSettingsRepository(storage: storage);
-    final loaded = await repo.load();
+    final loaded = (await repo.load()).valueOrNull!;
     expect(loaded.isConfigured, isFalse);
     expect(loaded.baseUrl, isEmpty);
     expect(storage.values['codex.auth'], isNull);
@@ -96,7 +105,7 @@ void main() {
     final storage = MemorySecureStorage()..values['codex.auth'] = 'old-token';
     final repo = LlmSettingsRepository(storage: storage);
     await repo.clear();
-    final loaded = await repo.load();
+    final loaded = (await repo.load()).valueOrNull!;
     expect(loaded.baseUrl, isEmpty);
     expect(loaded.model, isEmpty);
     expect(loaded.apiKey, isEmpty);

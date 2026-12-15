@@ -1,5 +1,9 @@
 import 'package:bloc/bloc.dart';
 
+import '../../../../core/result/result.dart';
+
+import '../../../ai_settings/domain/entities/llm_settings.dart';
+import '../../../ai_settings/domain/entities/search_configuration.dart';
 import '../../../ai_settings/domain/repositories/ai_settings_repository.dart';
 import '../../../catalog/domain/repositories/catalog_editor.dart';
 import '../../../catalog/domain/repositories/catalog_reader.dart';
@@ -68,11 +72,24 @@ class VacancyCubit extends Cubit<VacancyState> {
     );
     ChatSessionPort? session;
     try {
-      final config = await settings.load();
+      final configResult = await settings.load();
+      if (configResult case Failure<LlmSettings>()) {
+        throw VacancyFailure.generation;
+      }
+      final config = (configResult as Success<LlmSettings>).value;
       if (!config.isConfigured) throw VacancyFailure.notConfigured;
+      final searchResult = await settings.loadSearchConfiguration();
+      if (searchResult case Failure<SearchConfiguration>()) {
+        throw VacancyFailure.generation;
+      }
+      final search = (searchResult as Success<SearchConfiguration>).value;
       if (_disposed || generation != _generation) return;
       session = _sessionFactory.create(
-        ChatSessionRequest(settings: config, systemPrompt: instruction),
+        ChatSessionRequest(
+          settings: config,
+          systemPrompt: instruction,
+          searchConfiguration: search,
+        ),
       );
       _activeSession = session;
       final parsed = await _generateQuestions(session, text.trim());

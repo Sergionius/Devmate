@@ -1,4 +1,5 @@
 import '../../../../core/result/result.dart';
+import '../../../ai_settings/domain/entities/llm_settings.dart';
 import '../../../ai_settings/domain/repositories/ai_settings_repository.dart';
 import '../../../catalog/domain/entities/catalog_import.dart';
 import '../../../catalog/domain/repositories/catalog_codec.dart';
@@ -55,7 +56,9 @@ class BackupCoordinator implements BackupRepository {
     required DateTime now,
   }) async {
     await _requireProgress(progress.load());
-    final ai = await aiSettings.load();
+    final aiResult = await aiSettings.load();
+    if (aiResult case Failure<LlmSettings>(:final failure)) throw failure;
+    final ai = (aiResult as Success<LlmSettings>).value;
     final chatsResult = includeChats ? await chatHistory?.export() : null;
     if (chatsResult?.failureOrNull case final failure?) throw failure;
     final chats = chatsResult?.valueOrNull;
@@ -121,13 +124,18 @@ class BackupCoordinator implements BackupRepository {
       final ai = backup.ai;
       if (ai != null &&
           (ai.containsKey('baseUrl') || ai.containsKey('model'))) {
-        final current = await aiSettings.load();
-        await aiSettings.save(
+        final currentResult = await aiSettings.load();
+        if (currentResult case Failure<LlmSettings>(:final failure)) {
+          throw failure;
+        }
+        final current = (currentResult as Success<LlmSettings>).value;
+        final saveResult = await aiSettings.save(
           current.copyWith(
             baseUrl: ai['baseUrl'] ?? current.baseUrl,
             model: ai['model'] ?? current.model,
           ),
         );
+        if (saveResult case Failure<void>(:final failure)) throw failure;
       }
     } catch (_) {
       throw const BackupRestoreException();
@@ -161,6 +169,7 @@ class BackupCoordinator implements BackupRepository {
     await progress.load();
     await _requireCatalogSuccess(catalog.resetCatalog());
     await _requireProgress(progress.resetProgress());
-    await aiSettings.clear();
+    final clearResult = await aiSettings.clear();
+    if (clearResult case Failure<void>(:final failure)) throw failure;
   }
 }

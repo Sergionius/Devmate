@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:devmate/features/ai_settings/data/repositories/llm_settings_repository.dart';
+import 'package:devmate/features/ai_settings/domain/entities/search_configuration.dart';
 import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
 import 'package:devmate/features/catalog/domain/entities/interview_question.dart';
 import 'package:devmate/features/catalog/domain/entities/interview_topic.dart';
@@ -10,8 +11,7 @@ import 'package:devmate/features/chat/data/datasources/llm_chat_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _ObservedTools extends ChatTools {
-  _ObservedTools(CatalogRepository catalog)
-    : super(catalog: catalog, exaKey: '');
+  _ObservedTools(CatalogRepository catalog) : super(catalog: catalog);
   bool wasCalled = false;
   @override
   Future<String> execute(String name, String rawArguments) {
@@ -72,7 +72,9 @@ void main() {
       markTestSkipped('Exa key not configured');
       return;
     }
-    final tools = ChatTools(exaKey: key);
+    final tools = ChatTools(
+      searchConfiguration: const SearchConfiguration(exaKey: key),
+    );
     addTearDown(tools.dispose);
     final response = await tools.execute(
       'search_web',

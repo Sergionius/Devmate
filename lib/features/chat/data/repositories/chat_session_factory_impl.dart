@@ -20,10 +20,7 @@ class ChatSessionFactoryImpl implements ChatSessionFactory {
       tools: ChatTools(
         catalog: request.catalog,
         progress: request.progress,
-        exaKey: request.exaKey,
-        braveKey: request.braveKey,
-        tavilyKey: request.tavilyKey,
-        searchProvider: request.searchProvider,
+        searchConfiguration: request.searchConfiguration,
         allowedEditQuestionId: request.editQuestionId,
         allowedCompleteQuestionId: request.completeQuestionId,
         answerRecorder: request.answerRecorder,

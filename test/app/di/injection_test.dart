@@ -1,4 +1,3 @@
-import 'package:devmate/features/ai_settings/data/repositories/connection_tester_impl.dart';
 import 'package:devmate/features/ai_settings/data/repositories/llm_settings_repository.dart';
 import 'package:devmate/features/ai_settings/domain/repositories/ai_settings_repository.dart';
 import 'package:devmate/features/ai_settings/domain/repositories/connection_tester.dart';
@@ -14,6 +13,7 @@ import 'package:devmate/features/catalog/domain/repositories/catalog_repository.
 import 'package:devmate/features/catalog/domain/repositories/catalog_transfer.dart';
 import 'package:devmate/features/chat/data/repositories/chat_reply_parser_impl.dart';
 import 'package:devmate/features/chat/data/repositories/chat_session_factory_impl.dart';
+import 'package:devmate/features/chat/data/repositories/connection_tester_impl.dart';
 import 'package:devmate/features/chat/domain/repositories/chat_reply_parser.dart';
 import 'package:devmate/features/chat/domain/repositories/chat_session_factory.dart';
 import 'package:devmate/features/chat_history/data/repositories/chat_history_repository.dart';

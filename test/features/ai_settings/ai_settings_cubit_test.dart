@@ -1,6 +1,9 @@
+import 'package:devmate/core/errors/app_failure.dart';
+import 'package:devmate/core/result/result.dart';
 import 'package:devmate/features/ai_settings/data/repositories/llm_settings_repository.dart';
 import 'package:devmate/features/ai_settings/domain/entities/llm_error_kind.dart';
 import 'package:devmate/features/ai_settings/domain/entities/llm_settings.dart';
+import 'package:devmate/features/ai_settings/domain/entities/search_configuration.dart';
 import 'package:devmate/features/ai_settings/domain/repositories/connection_tester.dart';
 import 'package:devmate/features/ai_settings/presentation/cubit/ai_settings_cubit.dart';
 import 'package:devmate/features/ai_settings/presentation/cubit/ai_settings_state.dart';
@@ -10,25 +13,23 @@ import '../../support/memory_secure_storage.dart';
 
 class _ConnectionTester implements ConnectionTester {
   @override
-  Future<LlmErrorKind?> testLlm(LlmSettings settings) async =>
-      LlmErrorKind.keyRejected;
+  Future<Result<LlmErrorKind?>> testLlm(LlmSettings settings) async =>
+      const Result.success(LlmErrorKind.keyRejected);
 
   @override
-  Future<SearchTestResult> testSearch({
-    required String exaKey,
-    required String braveKey,
-    required String tavilyKey,
-    required String provider,
-  }) async => const SearchTestResult(httpStatus: '429');
+  Future<Result<SearchTestResult>> testSearch(
+    SearchConfiguration settings,
+  ) async => const Result.success(SearchTestResult(httpStatus: '429'));
 }
 
 class _FailingRepository extends LlmSettingsRepository {
   @override
-  Future<LlmSettings> load() async => throw StateError('storage failure');
+  Future<Result<LlmSettings>> load() async =>
+      const Result.failure(StorageFailure.read());
 
   @override
-  Future<void> save(LlmSettings settings) async =>
-      throw StateError('storage failure');
+  Future<Result<void>> save(LlmSettings settings) async =>
+      const Result.failure(StorageFailure.write());
 }
 
 void main() {
@@ -38,10 +39,12 @@ void main() {
       model: 'model',
       apiKey: 'secret-llm',
     ),
-    exaKey: 'secret-exa',
-    braveKey: 'secret-brave',
-    tavilyKey: 'secret-tavily',
-    searchProvider: 'tavily',
+    search: SearchConfiguration(
+      provider: SearchProvider.tavily,
+      exaKey: 'secret-exa',
+      braveKey: 'secret-brave',
+      tavilyKey: 'secret-tavily',
+    ),
   );
 
   test('saves and reloads settings without secrets in state', () async {
@@ -55,10 +58,10 @@ void main() {
     expect(await cubit.save(values), isTrue);
     final loaded = await cubit.load();
     expect(loaded?.settings.apiKey, 'secret-llm');
-    expect(loaded?.exaKey, 'secret-exa');
-    expect(loaded?.braveKey, 'secret-brave');
-    expect(loaded?.tavilyKey, 'secret-tavily');
-    expect(loaded?.searchProvider, 'tavily');
+    expect(loaded?.search.exaKey, 'secret-exa');
+    expect(loaded?.search.braveKey, 'secret-brave');
+    expect(loaded?.search.tavilyKey, 'secret-tavily');
+    expect(loaded?.search.provider, SearchProvider.tavily);
     expect(
       states.map((state) => state.toString()).join(),
       isNot(contains('secret-')),
@@ -68,7 +71,9 @@ void main() {
   });
 
   test('loads and changes provider selections with safe fallbacks', () async {
-    final repo = LlmSettingsRepository(storage: MemorySecureStorage());
+    final storage = MemorySecureStorage()
+      ..values['search.provider'] = 'unknown';
+    final repo = LlmSettingsRepository(storage: storage);
     await repo.save(
       const LlmSettings(
         baseUrl: 'https://api.openai.com/v1',
@@ -76,28 +81,30 @@ void main() {
         apiKey: 'secret',
       ),
     );
-    await repo.saveSearchProvider('unknown');
     final cubit = AiSettingsCubit(repo, _ConnectionTester());
     await cubit.load();
     expect(cubit.state.presetId, 'openai');
-    expect(cubit.state.searchProvider, 'exa');
+    expect(cubit.state.searchProvider, SearchProvider.exa);
     cubit.selectPreset('groq');
-    cubit.selectSearchProvider('brave');
+    cubit.selectSearchProvider(SearchProvider.brave);
     expect(cubit.state.presetId, 'groq');
-    expect(cubit.state.searchProvider, 'brave');
+    expect(cubit.state.searchProvider, SearchProvider.brave);
     await cubit.close();
   });
 
-  test('keeps LLM and search connection results independent', () async {
+  test('keeps LLM and web search connection results independent', () async {
     final cubit = AiSettingsCubit(
       LlmSettingsRepository(storage: MemorySecureStorage()),
       _ConnectionTester(),
     );
     expect(
-      await cubit.testConnection(values.settings),
+      (await cubit.testConnection(values.settings)).valueOrNull,
       LlmErrorKind.keyRejected,
     );
-    expect((await cubit.testSearch(values)).httpStatus, '429');
+    expect(
+      (await cubit.testSearch(values.search)).valueOrNull!.httpStatus,
+      '429',
+    );
     expect(cubit.state.testing, isFalse);
     await cubit.close();
   });

@@ -1,26 +1,19 @@
 import 'package:bloc/bloc.dart';
 
+import '../../../../core/result/result.dart';
 import '../../domain/entities/llm_error_kind.dart';
 import '../../domain/entities/llm_settings.dart';
+import '../../domain/entities/search_configuration.dart';
 import '../../domain/repositories/ai_settings_repository.dart';
 import '../../domain/repositories/connection_tester.dart';
 import 'ai_settings_state.dart';
 
 /// Ephemeral form values; intentionally not a Cubit state or serializable DTO.
 class AiSettingsValues {
-  const AiSettingsValues({
-    required this.settings,
-    required this.exaKey,
-    required this.braveKey,
-    required this.tavilyKey,
-    required this.searchProvider,
-  });
+  const AiSettingsValues({required this.settings, required this.search});
 
   final LlmSettings settings;
-  final String exaKey;
-  final String braveKey;
-  final String tavilyKey;
-  final String searchProvider;
+  final SearchConfiguration search;
 }
 
 class AiSettingsCubit extends Cubit<AiSettingsState> {
@@ -32,30 +25,27 @@ class AiSettingsCubit extends Cubit<AiSettingsState> {
 
   Future<AiSettingsValues?> load() async {
     try {
-      final settings = await _repository.load();
-      final exa = await _repository.loadExaKey();
-      final brave = await _repository.loadBraveKey();
-      final tavily = await _repository.loadTavilyKey();
-      final provider = await _repository.loadSearchProvider();
+      final settingsResult = await _repository.load();
+      if (settingsResult case Failure<LlmSettings>()) {
+        throw settingsResult.failureOrNull!;
+      }
+      final settings = (settingsResult as Success<LlmSettings>).value;
+      final searchResult = await _repository.loadSearchConfiguration();
+      if (searchResult case Failure<SearchConfiguration>()) {
+        throw searchResult.failureOrNull!;
+      }
+      final search = (searchResult as Success<SearchConfiguration>).value;
       if (!isClosed) {
         emit(
           state.copyWith(
             loading: false,
             error: null,
             presetId: _repository.detectPreset(settings)?.id ?? 'custom',
-            searchProvider: const {'exa', 'brave', 'tavily'}.contains(provider)
-                ? provider
-                : 'exa',
+            searchProvider: search.provider,
           ),
         );
       }
-      return AiSettingsValues(
-        settings: settings,
-        exaKey: exa,
-        braveKey: brave,
-        tavilyKey: tavily,
-        searchProvider: provider,
-      );
+      return AiSettingsValues(settings: settings, search: search);
     } catch (_) {
       if (!isClosed) {
         emit(
@@ -68,18 +58,19 @@ class AiSettingsCubit extends Cubit<AiSettingsState> {
 
   void selectPreset(String id) => emit(state.copyWith(presetId: id));
 
-  void selectSearchProvider(String provider) =>
+  void selectSearchProvider(SearchProvider provider) =>
       emit(state.copyWith(searchProvider: provider));
 
   Future<bool> save(AiSettingsValues values) async {
     if (state.saving) return false;
     emit(state.copyWith(saving: true, error: null));
     try {
-      await _repository.save(values.settings);
-      await _repository.saveExaKey(values.exaKey);
-      await _repository.saveBraveKey(values.braveKey);
-      await _repository.saveTavilyKey(values.tavilyKey);
-      await _repository.saveSearchProvider(values.searchProvider);
+      final settingsResult = await _repository.save(values.settings);
+      if (settingsResult.isFailure) throw settingsResult.failureOrNull!;
+      final searchResult = await _repository.saveSearchConfiguration(
+        values.search,
+      );
+      if (searchResult.isFailure) throw searchResult.failureOrNull!;
       if (!isClosed) emit(state.copyWith(saving: false));
       return true;
     } catch (_) {
@@ -92,7 +83,7 @@ class AiSettingsCubit extends Cubit<AiSettingsState> {
     }
   }
 
-  Future<LlmErrorKind?> testConnection(LlmSettings settings) async {
+  Future<Result<LlmErrorKind?>> testConnection(LlmSettings settings) async {
     emit(state.copyWith(testing: true));
     try {
       return await _connectionTester.testLlm(settings);
@@ -101,15 +92,12 @@ class AiSettingsCubit extends Cubit<AiSettingsState> {
     }
   }
 
-  Future<SearchTestResult> testSearch(AiSettingsValues values) async {
+  Future<Result<SearchTestResult>> testSearch(
+    SearchConfiguration settings,
+  ) async {
     emit(state.copyWith(testing: true));
     try {
-      return await _connectionTester.testSearch(
-        exaKey: values.exaKey,
-        braveKey: values.braveKey,
-        tavilyKey: values.tavilyKey,
-        provider: values.searchProvider,
-      );
+      return await _connectionTester.testSearch(settings);
     } finally {
       if (!isClosed) emit(state.copyWith(testing: false));
     }

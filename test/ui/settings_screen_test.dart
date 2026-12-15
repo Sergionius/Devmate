@@ -5,7 +5,6 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:devmate/app/router.dart';
 import 'package:devmate/core/design_system/design_system.dart';
 import 'package:devmate/core/widgets/platform_ui.dart';
-import 'package:devmate/features/ai_settings/data/repositories/connection_tester_impl.dart';
 import 'package:devmate/features/ai_settings/data/repositories/llm_settings_repository.dart';
 import 'package:devmate/features/ai_settings/domain/entities/llm_settings.dart';
 import 'package:devmate/features/ai_settings/domain/repositories/ai_settings_repository.dart';
@@ -22,6 +21,7 @@ import 'package:devmate/features/catalog/domain/repositories/catalog_repository.
 import 'package:devmate/features/catalog/presentation/cubit/catalog_cubit.dart';
 import 'package:devmate/features/chat/data/datasources/llm_chat_provider.dart';
 import 'package:devmate/features/chat/data/mappers/chat_message_mapper.dart';
+import 'package:devmate/features/chat/data/repositories/connection_tester_impl.dart';
 import 'package:devmate/features/chat_history/data/repositories/chat_history_repository.dart';
 import 'package:devmate/features/settings/data/datasources/preferences_local_datasource.dart';
 import 'package:devmate/features/settings/data/repositories/preferences_repository_impl.dart';
@@ -183,7 +183,7 @@ void main() {
       catalog.topicById(topic.id)!.questions.single.prompt,
       'What is an image?',
     );
-    final saved = await settings.load();
+    final saved = (await settings.load()).valueOrNull!;
     expect(saved.toMap(), aiConfig.toMap());
   });
 
@@ -215,7 +215,7 @@ void main() {
     );
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
-    final loaded = await repo.load();
+    final loaded = (await repo.load()).valueOrNull!;
     expect(loaded.baseUrl, 'https://api.openai.com/v1');
     expect(loaded.apiKey, 'test-key');
     expect(find.text('ChatGPT Codex (subscription)'), findsNothing);
@@ -305,7 +305,10 @@ void main() {
         );
         await tester.tap(find.text('Save'));
         await tester.pumpAndSettle();
-        expect(await repo.loadSearchProvider(), 'brave');
+        expect(
+          (await repo.loadSearchConfiguration()).valueOrNull!.provider.id,
+          'brave',
+        );
       });
     },
   );
@@ -1363,7 +1366,7 @@ void main() {
         AppThemePreference.light,
       );
       expect((await appPreferences.loadAiDisabled()).valueOrNull, isTrue);
-      final restoredAi = await settings.load();
+      final restoredAi = (await settings.load()).valueOrNull!;
       expect(restoredAi.baseUrl, 'https://backup.example/v1');
       expect(restoredAi.model, 'backup-model');
       expect(restoredAi.apiKey, 'secret-key');
@@ -1417,7 +1420,7 @@ void main() {
         model.state.progress.scores.containsKey(http.questions.single.id),
         isFalse,
       );
-      final ai = await settings.load();
+      final ai = (await settings.load()).valueOrNull!;
       expect(ai.baseUrl, 'https://current.example/v1');
       expect(
         (await appPreferences.loadTheme()).valueOrNull,

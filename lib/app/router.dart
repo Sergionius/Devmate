@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/design_system/design_system.dart';
-import '../features/ai_settings/data/repositories/connection_tester_impl.dart';
 import '../features/ai_settings/domain/repositories/ai_settings_repository.dart';
 import '../features/ai_settings/domain/repositories/connection_tester.dart';
 import '../features/ai_settings/presentation/screens/ai_settings_screen.dart';
@@ -20,6 +19,7 @@ import '../features/catalog/presentation/screens/edit_topic_screen.dart';
 import '../features/catalog/presentation/screens/topic_screen.dart';
 import '../features/chat/data/repositories/chat_reply_parser_impl.dart';
 import '../features/chat/data/repositories/chat_session_factory_impl.dart';
+import '../features/chat/data/repositories/connection_tester_impl.dart';
 import '../features/chat/domain/repositories/chat_reply_parser.dart';
 import '../features/chat/domain/repositories/chat_session_factory.dart';
 import '../features/chat/presentation/screens/chat_screen.dart';

@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$AiSettingsState {
 
- bool get loading; bool get saving; bool get testing; String get presetId; String get searchProvider; AiSettingsOperationError? get error;
+ bool get loading; bool get saving; bool get testing; String get presetId; SearchProvider get searchProvider; AiSettingsOperationError? get error;
 /// Create a copy of AiSettingsState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -51,7 +51,7 @@ abstract mixin class $AiSettingsStateCopyWith<$Res>  {
   factory $AiSettingsStateCopyWith(AiSettingsState value, $Res Function(AiSettingsState) _then) = _$AiSettingsStateCopyWithImpl;
 @useResult
 $Res call({
- bool loading, bool saving, bool testing, String presetId, String searchProvider, AiSettingsOperationError? error
+ bool loading, bool saving, bool testing, String presetId, SearchProvider searchProvider, AiSettingsOperationError? error
 });
 
 
@@ -75,7 +75,7 @@ as bool,saving: null == saving ? _self.saving : saving // ignore: cast_nullable_
 as bool,testing: null == testing ? _self.testing : testing // ignore: cast_nullable_to_non_nullable
 as bool,presetId: null == presetId ? _self.presetId : presetId // ignore: cast_nullable_to_non_nullable
 as String,searchProvider: null == searchProvider ? _self.searchProvider : searchProvider // ignore: cast_nullable_to_non_nullable
-as String,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
+as SearchProvider,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
 as AiSettingsOperationError?,
   ));
 }
@@ -161,7 +161,7 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool loading,  bool saving,  bool testing,  String presetId,  String searchProvider,  AiSettingsOperationError? error)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool loading,  bool saving,  bool testing,  String presetId,  SearchProvider searchProvider,  AiSettingsOperationError? error)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AiSettingsState() when $default != null:
 return $default(_that.loading,_that.saving,_that.testing,_that.presetId,_that.searchProvider,_that.error);case _:
@@ -182,7 +182,7 @@ return $default(_that.loading,_that.saving,_that.testing,_that.presetId,_that.se
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool loading,  bool saving,  bool testing,  String presetId,  String searchProvider,  AiSettingsOperationError? error)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool loading,  bool saving,  bool testing,  String presetId,  SearchProvider searchProvider,  AiSettingsOperationError? error)  $default,) {final _that = this;
 switch (_that) {
 case _AiSettingsState():
 return $default(_that.loading,_that.saving,_that.testing,_that.presetId,_that.searchProvider,_that.error);case _:
@@ -202,7 +202,7 @@ return $default(_that.loading,_that.saving,_that.testing,_that.presetId,_that.se
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool loading,  bool saving,  bool testing,  String presetId,  String searchProvider,  AiSettingsOperationError? error)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool loading,  bool saving,  bool testing,  String presetId,  SearchProvider searchProvider,  AiSettingsOperationError? error)?  $default,) {final _that = this;
 switch (_that) {
 case _AiSettingsState() when $default != null:
 return $default(_that.loading,_that.saving,_that.testing,_that.presetId,_that.searchProvider,_that.error);case _:
@@ -217,14 +217,14 @@ return $default(_that.loading,_that.saving,_that.testing,_that.presetId,_that.se
 
 
 class _AiSettingsState implements AiSettingsState {
-  const _AiSettingsState({this.loading = true, this.saving = false, this.testing = false, this.presetId = 'custom', this.searchProvider = 'exa', this.error});
+  const _AiSettingsState({this.loading = true, this.saving = false, this.testing = false, this.presetId = 'custom', this.searchProvider = SearchProvider.exa, this.error});
   
 
 @override@JsonKey() final  bool loading;
 @override@JsonKey() final  bool saving;
 @override@JsonKey() final  bool testing;
 @override@JsonKey() final  String presetId;
-@override@JsonKey() final  String searchProvider;
+@override@JsonKey() final  SearchProvider searchProvider;
 @override final  AiSettingsOperationError? error;
 
 /// Create a copy of AiSettingsState
@@ -259,7 +259,7 @@ abstract mixin class _$AiSettingsStateCopyWith<$Res> implements $AiSettingsState
   factory _$AiSettingsStateCopyWith(_AiSettingsState value, $Res Function(_AiSettingsState) _then) = __$AiSettingsStateCopyWithImpl;
 @override @useResult
 $Res call({
- bool loading, bool saving, bool testing, String presetId, String searchProvider, AiSettingsOperationError? error
+ bool loading, bool saving, bool testing, String presetId, SearchProvider searchProvider, AiSettingsOperationError? error
 });
 
 
@@ -283,7 +283,7 @@ as bool,saving: null == saving ? _self.saving : saving // ignore: cast_nullable_
 as bool,testing: null == testing ? _self.testing : testing // ignore: cast_nullable_to_non_nullable
 as bool,presetId: null == presetId ? _self.presetId : presetId // ignore: cast_nullable_to_non_nullable
 as String,searchProvider: null == searchProvider ? _self.searchProvider : searchProvider // ignore: cast_nullable_to_non_nullable
-as String,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
+as SearchProvider,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
 as AiSettingsOperationError?,
   ));
 }

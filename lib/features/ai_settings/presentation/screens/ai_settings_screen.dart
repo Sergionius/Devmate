@@ -6,7 +6,9 @@ import '../../../../core/design_system/design_system.dart';
 import '../../../../core/widgets/platform_ui.dart';
 import '../../../../core/widgets/settings_scaffold.dart';
 import '../../../../l10n/l10n.dart';
+import '../../domain/entities/llm_error_kind.dart';
 import '../../domain/entities/llm_settings.dart';
+import '../../domain/entities/search_configuration.dart';
 import '../../domain/repositories/ai_settings_repository.dart';
 import '../../domain/repositories/connection_tester.dart';
 import '../cubit/ai_settings_cubit.dart';
@@ -35,7 +37,7 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
   late final TextEditingController _exaKey;
   late final TextEditingController _braveKey;
   late final TextEditingController _tavilyKey;
-  String get _searchProvider => _cubit.state.searchProvider;
+  String get _searchProvider => _cubit.state.searchProvider.id;
   TextEditingController get _selectedSearchKey => switch (_searchProvider) {
     'brave' => _braveKey,
     'tavily' => _tavilyKey,
@@ -67,9 +69,9 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
       final values = await _cubit.load();
       if (values == null) throw StateError('Unable to load settings');
       final settings = values.settings;
-      final exaKey = values.exaKey;
-      final braveKey = values.braveKey;
-      final tavilyKey = values.tavilyKey;
+      final exaKey = values.search.exaKey;
+      final braveKey = values.search.braveKey;
+      final tavilyKey = values.search.tavilyKey;
       if (!mounted) return;
       setState(() {
         _baseUrl.text = settings.baseUrl;
@@ -128,7 +130,7 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
     if (!kIsWeb && Theme.of(context).platform == TargetPlatform.iOS) {
       DevmateHaptics.selection();
     }
-    _cubit.selectSearchProvider(provider);
+    _cubit.selectSearchProvider(SearchProvider.parse(provider)!);
     setState(() {
       _searchTestResult = null;
     });
@@ -142,10 +144,12 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
 
   AiSettingsValues _values() => AiSettingsValues(
     settings: _collect(),
-    exaKey: _exaKey.text,
-    braveKey: _braveKey.text,
-    tavilyKey: _tavilyKey.text,
-    searchProvider: _searchProvider,
+    search: SearchConfiguration(
+      provider: SearchProvider.parse(_searchProvider)!,
+      exaKey: _exaKey.text,
+      braveKey: _braveKey.text,
+      tavilyKey: _tavilyKey.text,
+    ),
   );
 
   Future<void> _save() async {
@@ -180,10 +184,13 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
       _llmTestResult = null;
     });
 
-    final error = await _cubit.testConnection(settings);
+    final result = await _cubit.testConnection(settings);
     if (!mounted) return;
     setState(() {
-      _llmTestResult = error == null
+      final error = result.valueOrNull;
+      _llmTestResult = result.isFailure
+          ? context.llmErrorText(LlmErrorKind.connection)
+          : error == null
           ? context.l10n.llmTestOk
           : context.llmErrorText(error);
     });
@@ -199,11 +206,16 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
       _searchTestResult = null;
     });
     try {
-      final result = await _cubit.testSearch(_values());
+      final result = await _cubit.testSearch(_values().search);
       if (!mounted || provider != _searchProvider) return;
-      final status = result.httpStatus;
+      if (result.isFailure) {
+        setState(() => _searchTestResult = context.l10n.exaTestFailed);
+        return;
+      }
+      final test = result.valueOrNull!;
+      final status = test.httpStatus;
       setState(
-        () => _searchTestResult = result.success
+        () => _searchTestResult = test.success
             ? context.l10n.searchTestOk
             : status == null
             ? context.l10n.exaTestFailed

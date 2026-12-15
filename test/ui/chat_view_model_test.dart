@@ -838,7 +838,7 @@ void main() {
       expect(viewModel.messages, isEmpty);
 
       expect(viewModel.sessionReady, isTrue);
-      expect((await repo.load()).model, 'new-model');
+      expect((await repo.load()).valueOrNull!.model, 'new-model');
     },
   );
 

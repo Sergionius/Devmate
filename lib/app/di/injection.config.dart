@@ -15,8 +15,6 @@ import 'package:get_it/get_it.dart' as _i174;
 import 'package:injectable/injectable.dart' as _i526;
 
 import '../../core/platform/app_environment.dart' as _i204;
-import '../../features/ai_settings/data/repositories/connection_tester_impl.dart'
-    as _i1037;
 import '../../features/ai_settings/data/repositories/llm_settings_repository.dart'
     as _i74;
 import '../../features/ai_settings/domain/repositories/ai_settings_repository.dart'
@@ -44,6 +42,8 @@ import '../../features/chat/data/repositories/chat_reply_parser_impl.dart'
     as _i613;
 import '../../features/chat/data/repositories/chat_session_factory_impl.dart'
     as _i617;
+import '../../features/chat/data/repositories/connection_tester_impl.dart'
+    as _i121;
 import '../../features/chat/domain/repositories/chat_reply_parser.dart'
     as _i1072;
 import '../../features/chat/domain/repositories/chat_session_factory.dart'
@@ -55,7 +55,7 @@ import '../../features/chat_history/domain/repositories/chat_history_access.dart
 import '../../features/settings/data/datasources/preferences_local_datasource.dart'
     as _i480;
 import '../../features/settings/data/repositories/preferences_repository_impl.dart'
-    as _i121;
+    as _i122;
 import '../../features/settings/domain/repositories/preferences_repository.dart'
     as _i45;
 import '../../features/training/data/datasources/progress_local_datasource.dart'
@@ -104,13 +104,13 @@ extension GetItInjectableX on _i174.GetIt {
       () => const _i613.ChatReplyParserImpl(),
     );
     gh.lazySingleton<_i1069.ConnectionTester>(
-      () => const _i1037.ConnectionTesterImpl(),
+      () => const _i121.ConnectionTesterImpl(),
     );
     gh.lazySingleton<_i185.BackupCodec>(
       () => _i1061.BackupCodecImpl(catalogCodec: gh<_i673.CatalogCodec>()),
     );
     gh.lazySingleton<_i45.PreferencesRepository>(
-      () => _i121.PreferencesRepositoryImpl(
+      () => _i122.PreferencesRepositoryImpl(
         gh<_i480.PreferencesLocalDatasource>(),
       ),
       dispose: (i) => i.dispose(),

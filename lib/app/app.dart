@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/design_system/design_system.dart';
 import '../core/platform/app_environment.dart';
-import '../features/ai_settings/data/repositories/connection_tester_impl.dart';
 import '../features/ai_settings/domain/repositories/ai_settings_repository.dart';
 import '../features/ai_settings/domain/repositories/connection_tester.dart';
 import '../features/backup/data/repositories/backup_codec_impl.dart';
@@ -15,6 +14,7 @@ import '../features/catalog/domain/repositories/catalog_codec.dart';
 import '../features/catalog/presentation/cubit/catalog_cubit.dart';
 import '../features/chat/data/repositories/chat_reply_parser_impl.dart';
 import '../features/chat/data/repositories/chat_session_factory_impl.dart';
+import '../features/chat/data/repositories/connection_tester_impl.dart';
 import '../features/chat/domain/repositories/chat_reply_parser.dart';
 import '../features/chat/domain/repositories/chat_session_factory.dart';
 import '../features/chat_history/data/repositories/chat_history_repository.dart';

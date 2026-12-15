@@ -1,17 +1,13 @@
+import '../../../../core/result/result.dart';
 import '../entities/llm_settings.dart';
+import '../entities/search_configuration.dart';
 
 /// Secure AI provider and search configuration.
 abstract interface class AiSettingsRepository {
-  Future<LlmSettings> load();
-  Future<void> save(LlmSettings settings);
-  Future<void> clear();
-  Future<String> loadExaKey();
-  Future<String> loadBraveKey();
-  Future<String> loadTavilyKey();
-  Future<String> loadSearchProvider();
-  Future<void> saveExaKey(String key);
-  Future<void> saveBraveKey(String key);
-  Future<void> saveTavilyKey(String key);
-  Future<void> saveSearchProvider(String provider);
+  Future<Result<LlmSettings>> load();
+  Future<Result<void>> save(LlmSettings settings);
+  Future<Result<SearchConfiguration>> loadSearchConfiguration();
+  Future<Result<void>> saveSearchConfiguration(SearchConfiguration settings);
+  Future<Result<void>> clear();
   LlmPreset? detectPreset(LlmSettings settings);
 }

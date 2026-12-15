@@ -486,19 +486,19 @@ Neither direct imports nor indirect callbacks may be used to connect one feature
 - Modify: `test/features/ai_settings/ai_settings_cubit_test.dart`
 - Modify: `test/data/chat_tools_test.dart`
 
-- [ ] Introduce a typed search-provider identifier and a single search configuration contract.
-- [ ] Replace provider-specific key-loading and key-saving methods in public interfaces with typed provider operations or a typed configuration snapshot.
-- [ ] Keep Exa, Brave, and Tavily storage key mapping and default-value resolution in Data.
-- [ ] Preserve existing build-time configuration defaults and secure-storage precedence.
-- [ ] Preserve independently stored credentials when switching providers.
-- [ ] Remove the requirement for ChatCubit to know each supported search provider and load each key separately.
-- [ ] Keep connection testing defined by the AI Settings Domain interface.
-- [ ] Place the implementation that uses Chat-specific provider and tool internals alongside those implementations in Chat Data.
-- [ ] Remove all AI Settings imports of Chat Data.
-- [ ] Use typed results for configuration reads, writes, clearing, and connection testing.
-- [ ] Preserve safe HTTP status reporting, authentication failure distinctions, provider-specific behavior, and cancellation.
-- [ ] Prevent credentials from entering Cubit states, generated string representations, backups, logs, or failure messages.
-- [ ] Verify all existing search providers still support configuration, connection testing, persistence, and tool execution.
+- [x] Introduce a typed search-provider identifier and a single search configuration contract.
+- [x] Replace provider-specific key-loading and key-saving methods in public interfaces with typed provider operations or a typed configuration snapshot.
+- [x] Keep Exa, Brave, and Tavily storage key mapping and default-value resolution in Data.
+- [x] Preserve existing build-time configuration defaults and secure-storage precedence.
+- [x] Preserve independently stored credentials when switching providers.
+- [x] Remove the requirement for ChatCubit to know each supported search provider and load each key separately.
+- [x] Keep connection testing defined by the AI Settings Domain interface.
+- [x] Place the implementation that uses Chat-specific provider and tool internals alongside those implementations in Chat Data.
+- [x] Remove all AI Settings imports of Chat Data.
+- [x] Use typed results for configuration reads, writes, clearing, and connection testing.
+- [x] Preserve safe HTTP status reporting, authentication failure distinctions, provider-specific behavior, and cancellation.
+- [x] Prevent credentials from entering Cubit states, generated string representations, backups, logs, or failure messages.
+- [x] Verify all existing search providers still support configuration, connection testing, persistence, and tool execution.
 
 ### Task 11: Complete typed backup coordination and remove storage implementation dependencies
 

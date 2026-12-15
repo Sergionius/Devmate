@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:openai_dart/openai_dart.dart' as oai;
 
+import '../../../ai_settings/domain/entities/search_configuration.dart';
 import '../../../catalog/domain/repositories/catalog_reader.dart';
 import '../../../training/domain/repositories/progress_repository.dart';
 import 'topic_draft_parser.dart';
@@ -12,10 +13,7 @@ import 'topic_draft_parser.dart';
 class ChatTools {
   ChatTools({
     this.catalog,
-    required this.exaKey,
-    this.braveKey = '',
-    this.tavilyKey = '',
-    this.searchProvider = 'exa',
+    this.searchConfiguration = const SearchConfiguration(),
     this.allowedEditQuestionId,
     this.allowedCompleteQuestionId,
     this.answerRecorder,
@@ -25,10 +23,11 @@ class ChatTools {
        _ownsClient = client == null;
 
   final CatalogReader? catalog;
-  final String exaKey;
-  final String braveKey;
-  final String tavilyKey;
-  final String searchProvider;
+  final SearchConfiguration searchConfiguration;
+  String get exaKey => searchConfiguration.exaKey;
+  String get braveKey => searchConfiguration.braveKey;
+  String get tavilyKey => searchConfiguration.tavilyKey;
+  String get searchProvider => searchConfiguration.provider.id;
   final String? allowedEditQuestionId;
   final String? allowedCompleteQuestionId;
   final QuestionAnswerRecorder? answerRecorder;
@@ -40,11 +39,7 @@ class ChatTools {
     proposedAnswerUpdate = null;
   }
 
-  String get _searchKey => switch (searchProvider) {
-    'brave' => braveKey,
-    'tavily' => tavilyKey,
-    _ => exaKey,
-  };
+  String get _searchKey => searchConfiguration.selectedKey;
   final http.Client _client;
   final bool _ownsClient;
   final ProgressReader? _progress;
@@ -328,10 +323,10 @@ class ChatTools {
           final searchQuery = name == 'get_documentation'
               ? '$query official documentation'
               : query;
-          return switch (searchProvider) {
-            'brave' => await _brave(searchQuery),
-            'tavily' => await _tavily(searchQuery),
-            _ => await _exa('/search', {
+          return switch (searchConfiguration.provider) {
+            SearchProvider.brave => await _brave(searchQuery),
+            SearchProvider.tavily => await _tavily(searchQuery),
+            SearchProvider.exa => await _exa('/search', {
               'query': searchQuery,
               'type': 'auto',
               'numResults': 5,
