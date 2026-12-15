@@ -1,27 +1,22 @@
-import 'dart:async';
-
 import 'package:bloc/bloc.dart';
 
+import '../../../../core/result/result.dart';
 import '../../../catalog/domain/entities/interview_question.dart';
 import '../../../catalog/domain/entities/interview_topic.dart';
+import '../../../training/domain/entities/progress_failure.dart';
 import '../../../training/domain/repositories/progress_repository.dart';
 import 'practice_state.dart';
 
 /// Screen-scoped state machine of one practice session.
 ///
-/// Created by the practice screen for a single topic visit and closed with
-/// it; it owns no progress truth of its own: answers are submitted through
-/// the shared [ProgressRepository] (the same instance the application
-/// scoped training cubit observes), so recorded scores become visible
-/// everywhere and no independent progress store exists. Stage transitions
-/// are synchronous; the answer submission publishes the finished stage
-/// only after the repository confirmed the save, so a persistence failure
-/// keeps the session on the current question.
+/// Answer submissions use the narrow answer-recording capability backed by
+/// the same shared repository observed by the application training Cubit.
+/// The finished stage is published only after the durable write succeeds.
 class PracticeCubit extends Cubit<PracticeState> {
   PracticeCubit({
     required InterviewTopic topic,
     required int initialIndex,
-    required this._progress,
+    required this.answerRecorder,
   }) : _topic = topic,
        super(
          PracticeState(
@@ -30,13 +25,9 @@ class PracticeCubit extends Cubit<PracticeState> {
        );
 
   final InterviewTopic _topic;
-  final ProgressRepository _progress;
+  final QuestionAnswerRecorder answerRecorder;
 
   bool _recording = false;
-
-  /// Guards concurrent submissions like the previous training ViewModel:
-  /// while one record is in flight the next one is rejected with `false`.
-  bool get _canRecord => !_recording && !state.saving;
 
   /// The question the session currently shows.
   InterviewQuestion get question => _topic.questions[state.index];
@@ -55,28 +46,29 @@ class PracticeCubit extends Cubit<PracticeState> {
   /// exists; leaving the session on the last question stays in the UI.
   void advance() => emit(PracticeState(index: state.index + 1));
 
-  /// Marks the session finished after the question was completed through
-  /// the AI discussion (confirmed in chat): shows the success panel.
+  /// Marks the session finished after the shared AI completion operation
+  /// persisted the current question.
   void completeFromChat() =>
       emit(state.copyWith(stage: PracticeStage.finished, knewAnswer: true));
 
-  /// Records the self-assessment for the current question through the
-  /// shared progress repository and publishes the finished stage only
-  /// after the save persisted. Returns whether the answer was saved; on
-  /// failure the stage stays unchanged so the session does not advance.
-  Future<bool> submitAssessment({required bool knewAnswer}) async {
-    if (!_canRecord) return false;
+  /// Records the self-assessment for the current question. Concurrent
+  /// submissions return a typed duplicate-action failure; unsuccessful saves
+  /// never advance the session.
+  Future<Result<void>> submitAssessment({required bool knewAnswer}) async {
+    if (_recording || state.saving) {
+      return const Result.failure(ProgressFailure.duplicateAction());
+    }
     _recording = true;
     emit(state.copyWith(saving: true));
     try {
-      final saved = await _progress.recordAnswer(
+      final result = await answerRecorder.recordAnswer(
         _topic.questions[state.index],
         knewAnswer: knewAnswer,
       );
-      if (isClosed) return saved;
-      if (!saved) {
+      if (isClosed) return result;
+      if (result.isFailure) {
         emit(state.copyWith(saving: false));
-        return false;
+        return result;
       }
       emit(
         state.copyWith(
@@ -85,10 +77,7 @@ class PracticeCubit extends Cubit<PracticeState> {
           knewAnswer: knewAnswer,
         ),
       );
-      return true;
-    } catch (_) {
-      if (!isClosed) emit(state.copyWith(saving: false));
-      return false;
+      return result;
     } finally {
       _recording = false;
     }

@@ -29,7 +29,8 @@ class ChatCubit extends Cubit<ChatState> {
     this.catalogEditor,
     this.appendToTopic,
     this.editQuestionId,
-    this.completeQuestion,
+    this.completeQuestionId,
+    this.answerRecorder,
     this.progress,
     this.historyRepository,
     this.chatId,
@@ -43,8 +44,9 @@ class ChatCubit extends Cubit<ChatState> {
   final CatalogEditor? catalogEditor;
   final String? appendToTopic;
   final String? editQuestionId;
-  final Future<bool> Function()? completeQuestion;
-  final ProgressRepository? progress;
+  final String? completeQuestionId;
+  final QuestionAnswerRecorder? answerRecorder;
+  final ProgressReader? progress;
   final ChatHistoryAccess? historyRepository;
   final String? chatId;
 
@@ -163,7 +165,8 @@ class ChatCubit extends Cubit<ChatState> {
         tavilyKey: _tavilyKey,
         searchProvider: _searchProvider,
         editQuestionId: editQuestionId,
-        completeQuestion: completeQuestion,
+        completeQuestionId: completeQuestionId,
+        answerRecorder: answerRecorder,
       ),
     );
     _session = session;

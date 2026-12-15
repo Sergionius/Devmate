@@ -84,7 +84,7 @@ void main() {
         localDatasource: LocalProgressDatasource(),
       );
       final progressDisposal = progress.dispose();
-      await expectLater(progress.resetProgress(), throwsStateError);
+      expect((await progress.resetProgress()).isFailure, isTrue);
       await progressDisposal;
     },
   );

@@ -18,7 +18,7 @@ class ChatTools {
     this.searchProvider = 'exa',
     this.allowedEditQuestionId,
     this.allowedCompleteQuestionId,
-    this.completeQuestion,
+    this.answerRecorder,
     http.Client? client,
     this._progress,
   }) : _client = client ?? http.Client(),
@@ -31,7 +31,7 @@ class ChatTools {
   final String searchProvider;
   final String? allowedEditQuestionId;
   final String? allowedCompleteQuestionId;
-  final Future<bool> Function()? completeQuestion;
+  final QuestionAnswerRecorder? answerRecorder;
   TopicDraft? proposedDraft;
   AnswerUpdate? proposedAnswerUpdate;
 
@@ -47,7 +47,7 @@ class ChatTools {
   };
   final http.Client _client;
   final bool _ownsClient;
-  final ProgressRepository? _progress;
+  final ProgressReader? _progress;
   final Set<String> _foundUrls = {};
 
   static oai.Tool _tool(
@@ -112,7 +112,7 @@ class ChatTools {
         },
         ['topic', 'questions'],
       ),
-      if (allowedCompleteQuestionId != null && completeQuestion != null)
+      if (allowedCompleteQuestionId != null && answerRecorder != null)
         _tool(
           'complete_current_question',
           'Mark only the current practice question as successfully answered after the user demonstrates understanding. This saves progress but does not advance to the next question or close the chat.',
@@ -220,7 +220,8 @@ class ChatTools {
           if (repository == null) return _error('Progress unavailable');
           // Fresh read through the shared repository, like the previous
           // direct storage read; the response format is unchanged.
-          await repository.load();
+          final loaded = await repository.load();
+          if (loaded.isFailure) return _error('Progress unavailable');
           final scores = repository.progress.scores;
           return jsonEncode([
             for (final topic in catalog!.topics)
@@ -272,18 +273,27 @@ class ChatTools {
             'message': 'The application displays an approval card. Do not claim the content was saved.',
           });
         case 'complete_current_question':
-          if (catalog == null ||
-              allowedCompleteQuestionId == null ||
-              completeQuestion == null ||
-              !catalog!.knownQuestionIds.contains(allowedCompleteQuestionId)) {
+          final questionId = allowedCompleteQuestionId;
+          if (catalog == null || questionId == null || answerRecorder == null) {
             return _error('Question completion is unavailable');
           }
-          if (!await completeQuestion!()) {
+          final question = catalog!.topics
+              .expand((topic) => topic.questions)
+              .where((candidate) => candidate.id == questionId)
+              .firstOrNull;
+          if (question == null) {
+            return _error('Question is no longer available');
+          }
+          final result = await answerRecorder!.recordAnswer(
+            question,
+            knewAnswer: true,
+          );
+          if (result.isFailure) {
             return _error('Failed to save question progress');
           }
           return jsonEncode({
             'status': 'completed',
-            'question_id': allowedCompleteQuestionId,
+            'question_id': questionId,
             'message': 'Progress saved. Stay in this chat; do not advance to another question.',
           });
         case 'propose_answer_edit':

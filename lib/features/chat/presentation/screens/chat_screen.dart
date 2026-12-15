@@ -46,9 +46,10 @@ class ChatScreen extends StatefulWidget {
     this.catalogEditor,
     this.appendToTopic,
     this.editQuestionId,
+    this.completeQuestionId,
+    this.answerRecorder,
     this.initialQuestion,
     this.initialInput,
-    this.completeQuestion,
     this.progress,
     this.historyRepository,
     this.chatId,
@@ -64,10 +65,11 @@ class ChatScreen extends StatefulWidget {
   final String? appendToTopic;
 
   final String? editQuestionId;
+  final String? completeQuestionId;
+  final QuestionAnswerRecorder? answerRecorder;
   final String? initialQuestion;
   final String? initialInput;
-  final Future<bool> Function()? completeQuestion;
-  final ProgressRepository? progress;
+  final ProgressReader? progress;
   final List<String> suggestions;
   final String intro;
 
@@ -116,7 +118,8 @@ class _ChatScreenState extends State<ChatScreen> {
               : null),
       appendToTopic: widget.appendToTopic,
       editQuestionId: widget.editQuestionId,
-      completeQuestion: widget.completeQuestion,
+      completeQuestionId: widget.completeQuestionId,
+      answerRecorder: widget.answerRecorder,
       progress: widget.progress,
       historyRepository: widget.historyRepository,
       chatId: widget.chatId,

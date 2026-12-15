@@ -54,21 +54,22 @@ class _TopicScreenState extends State<TopicScreen> {
     if (confirmed != true || !mounted) return;
     setState(() => _resettingProgress = true);
     try {
-      await widget.training.resetTopicProgress(topic);
+      final result = await widget.training.resetTopicProgress(topic);
       if (!mounted) return;
-      DevmateHaptics.destructiveActionCompleted(context);
-      showDevmateNotice(
-        context,
-        l10n.resetTopicProgressDone,
-        kind: DevmateNoticeKind.success,
-      );
-    } catch (_) {
-      if (!mounted) return;
-      showDevmateNotice(
-        context,
-        l10n.resetProgressFailed,
-        kind: DevmateNoticeKind.error,
-      );
+      if (result.isFailure) {
+        showDevmateNotice(
+          context,
+          l10n.resetProgressFailed,
+          kind: DevmateNoticeKind.error,
+        );
+      } else {
+        DevmateHaptics.destructiveActionCompleted(context);
+        showDevmateNotice(
+          context,
+          l10n.resetTopicProgressDone,
+          kind: DevmateNoticeKind.success,
+        );
+      }
     } finally {
       if (mounted) setState(() => _resettingProgress = false);
     }

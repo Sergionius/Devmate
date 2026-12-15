@@ -1,9 +1,13 @@
+// ignore_for_file: deprecated_member_use
+
 import 'dart:async';
 
+import 'package:devmate/core/errors/app_failure.dart';
 import 'package:devmate/features/catalog/data/datasources/question_catalog.dart';
 import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
 import 'package:devmate/features/catalog/domain/repositories/catalog_repository.dart';
 import 'package:devmate/features/training/data/repositories/progress_repository_impl.dart';
+import 'package:devmate/features/training/domain/entities/progress_failure.dart';
 import 'package:devmate/features/training/presentation/cubit/training_cubit.dart';
 import 'package:devmate/features/training/presentation/cubit/training_state.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,6 +33,11 @@ class PausedLoadDatasource extends FakeProgressDatasource {
     await resumeLoad.future;
     return super.load();
   }
+}
+
+class ErroringLoadDatasource extends FakeProgressDatasource {
+  @override
+  Future<Map<String, int>> load() async => throw StateError('bug');
 }
 
 class PausedResetDatasource extends FakeProgressDatasource {
@@ -60,13 +69,13 @@ void main() {
     final datasource = FakeProgressDatasource();
     final cubit = cubitOver(datasource);
     await cubit.load();
-    expect(await cubit.record(question, knewAnswer: false), isTrue);
+    expect((await cubit.record(question, knewAnswer: false)).isSuccess, isTrue);
     expect(cubit.state.progress.points, 5);
-    expect(await cubit.record(question, knewAnswer: false), isTrue);
+    expect((await cubit.record(question, knewAnswer: false)).isSuccess, isTrue);
     expect(cubit.state.progress.points, 5);
-    expect(await cubit.record(question, knewAnswer: true), isTrue);
+    expect((await cubit.record(question, knewAnswer: true)).isSuccess, isTrue);
     expect(cubit.state.progress.points, 10);
-    expect(await cubit.record(question, knewAnswer: false), isTrue);
+    expect((await cubit.record(question, knewAnswer: false)).isSuccess, isTrue);
     expect(cubit.state.progress.points, 10);
     expect(cubit.state.progress.completed, 1);
     expect(datasource.stored[question.id], 10);
@@ -84,7 +93,7 @@ void main() {
       final recording = cubit.record(question, knewAnswer: true);
       datasource.resumeLoad.complete();
       await loading;
-      expect(await recording, isTrue);
+      expect((await recording).isSuccess, isTrue);
       expect(datasource.stored, {'historical-question': 5, question.id: 10});
       expect(cubit.state.progress.scores, datasource.stored);
     },
@@ -102,8 +111,13 @@ void main() {
     datasource.resumeLoad.complete();
     await loading;
 
-    expect(await recording, isFalse);
-    expect(cubit.state.error, TrainingError.answerSave);
+    final result = await recording;
+    expect(result.failureOrNull, isA<ProgressFailure>());
+    expect(
+      (result.failureOrNull as ProgressFailure).reason,
+      ProgressFailureReason.unavailable,
+    );
+    expect(cubit.state.error, isNotNull);
     expect(datasource.stored, {'historical-question': 5});
   });
 
@@ -117,7 +131,7 @@ void main() {
       final cubit = TrainingCubit(repository);
       await cubit.load();
 
-      await expectLater(repository.resetProgress(), throwsStateError);
+      expect((await repository.resetProgress()).isFailure, isTrue);
       expect(datasource.stored, {'historical-question': 5});
 
       datasource.failLoad = false;
@@ -127,13 +141,36 @@ void main() {
     },
   );
 
+  test('repository rejects a duplicate in-flight question answer', () async {
+    final datasource = DelayedProgressDatasource();
+    final repository = ProgressRepositoryImpl(localDatasource: datasource);
+    await repository.load();
+    final first = repository.recordAnswer(question, knewAnswer: true);
+    final duplicate = await repository.recordAnswer(
+      question,
+      knewAnswer: false,
+    );
+    expect(duplicate.failureOrNull, isA<ProgressFailure>());
+    expect(
+      (duplicate.failureOrNull as ProgressFailure).reason,
+      ProgressFailureReason.duplicateAction,
+    );
+    datasource.gate.complete();
+    expect((await first).isSuccess, isTrue);
+    expect(datasource.stored[question.id], 10);
+    await repository.dispose();
+  });
+
   test('reset waits for in-flight score save and clears it', () async {
     final datasource = DelayedProgressDatasource();
     final cubit = cubitOver(datasource);
     await cubit.load();
     final recording = cubit.record(question, knewAnswer: true);
     final resetting = cubit.resetProgress();
-    expect(await cubit.record(question, knewAnswer: false), isFalse);
+    expect(
+      (await cubit.record(question, knewAnswer: false)).failureOrNull,
+      isA<ProgressFailure>(),
+    );
     datasource.gate.complete();
     await recording;
     await resetting;
@@ -149,7 +186,7 @@ void main() {
     final recorded = cubit.record(question, knewAnswer: true);
     datasource.resume.complete();
     await reset;
-    expect(await recorded, isTrue);
+    expect((await recorded).isSuccess, isTrue);
     expect(datasource.stored[question.id], 10);
     expect(cubit.state.error, isNull);
   });
@@ -212,17 +249,20 @@ void main() {
     await cubit.load();
     final deleted = catalog.topics.first.questions.first;
     await catalog.deleteQuestion(deleted.id);
-    expect(await cubit.record(deleted, knewAnswer: true), isFalse);
+    expect(
+      (await cubit.record(deleted, knewAnswer: true)).failureOrNull,
+      isA<ProgressFailure>(),
+    );
     expect(datasource.stored, isEmpty);
     expect(cubit.state.progress.completed, 0);
-    expect(cubit.state.error, TrainingError.answerSave);
+    expect(cubit.state.error, TrainingError.questionDeleted);
   });
 
   test('does not report unsaved progress', () async {
     final datasource = FakeProgressDatasource()..failSave = true;
     final cubit = cubitOver(datasource);
     await cubit.load();
-    expect(await cubit.record(question, knewAnswer: true), isFalse);
+    expect((await cubit.record(question, knewAnswer: true)).isFailure, isTrue);
     expect(cubit.state.progress.points, 0);
     expect(cubit.state.error, isNotNull);
     expect(cubit.state.saving, isFalse);
@@ -273,10 +313,7 @@ void main() {
     await cubit.record(question, knewAnswer: true);
     datasource.failSave = true;
 
-    await expectLater(
-      cubit.restoreProgress({'x': 5}),
-      throwsA(isA<StateError>()),
-    );
+    expect((await cubit.restoreProgress({'x': 5})).isFailure, isTrue);
     expect(cubit.state.progress.scoreFor(question), 10);
     expect(datasource.stored[question.id], 10);
   });
@@ -284,12 +321,24 @@ void main() {
   test('load failure reports progressLoad and keeps defaults', () async {
     final datasource = FakeProgressDatasource()..failLoad = true;
     final cubit = cubitOver(datasource);
-    await cubit.load();
+    final result = await cubit.load();
 
+    expect(result.failureOrNull, isA<StorageFailure>());
     expect(cubit.state.loading, isFalse);
     expect(cubit.state.error, TrainingError.progressLoad);
     expect(cubit.state.progress.completed, 0);
   });
+
+  test(
+    'load preserves programming errors instead of mapping them to storage',
+    () async {
+      final repository = ProgressRepositoryImpl(
+        localDatasource: ErroringLoadDatasource(),
+      );
+      await expectLater(repository.load(), throwsStateError);
+      await repository.dispose();
+    },
+  );
 
   test('catalog has 10 topics x 12 questions with unique ids and answers', () {
     final ids = <String>{};

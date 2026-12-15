@@ -2,22 +2,19 @@ import 'dart:async';
 
 import 'package:bloc/bloc.dart';
 
+import '../../../../core/result/result.dart';
 import '../../../catalog/domain/entities/interview_question.dart';
 import '../../../catalog/domain/entities/interview_topic.dart';
+import '../../domain/entities/progress_failure.dart';
 import '../../domain/entities/training_progress.dart';
 import '../../domain/repositories/progress_repository.dart';
 import 'training_state.dart';
 
-/// Application-scoped container for the training progress.
+/// Application-scoped observer of the shared progress repository.
 ///
-/// Created once by the composition root for the whole app run; screens and
-/// route builders must never dispose or recreate it. The cubit owns no
-/// progress truth of its own: it starts aligned with the repository
-/// snapshot, refreshes whenever the repository reports a persisted change,
-/// and screens reach mutations through it so all consumers keep working on
-/// the same instance. Storage failures surface as [TrainingError] state for
-/// answers (the caller learns the outcome) and as rethrown errors for
-/// resets and restoration (screens show the failure notices).
+/// The repository owns the durable snapshot and emits updates only after
+/// successful persistence. This Cubit exposes typed operation results to its
+/// callers and never becomes a second progress store.
 class TrainingCubit extends Cubit<TrainingState> {
   TrainingCubit(this._repository)
     : super(TrainingState(progress: _repository.progress)) {
@@ -29,22 +26,20 @@ class TrainingCubit extends Cubit<TrainingState> {
   final ProgressRepository _repository;
   StreamSubscription<TrainingProgress>? _subscription;
 
-  /// Guards concurrent answer records: while one record is in flight the
-  /// next one is rejected instead of queued, matching the previous
-  /// ViewModel behavior.
+  /// Guards duplicate answer submissions: they fail explicitly instead of
+  /// being queued as another answer action.
   bool _recording = false;
 
-  /// Progress storage behind this cubit; AI tools and backup consumers
-  /// share the same instance so every change is observable through this
-  /// cubit's state.
+  /// Shared repository retained for legacy composition/test adapters; new
+  /// consumers should receive the narrow Domain capability they need.
   ProgressRepository get repository => _repository;
 
-  /// Reads the persisted scores into the state, dropping entries for
-  /// questions that no longer exist in the catalog. A read failure keeps
-  /// the current state and reports [TrainingError.progressLoad].
-  Future<void> load() async {
-    try {
-      await _repository.load();
+  /// Reads persisted scores, dropping entries for questions no longer in the
+  /// catalog. A failed read preserves the current snapshot and reports a
+  /// failed result.
+  Future<Result<void>> load() async {
+    final result = await _repository.load();
+    if (result case Success<void>()) {
       emit(
         state.copyWith(
           progress: _repository.progress,
@@ -52,61 +47,74 @@ class TrainingCubit extends Cubit<TrainingState> {
           error: null,
         ),
       );
-    } catch (_) {
+    } else {
       emit(state.copyWith(loading: false, error: TrainingError.progressLoad));
     }
+    return result;
   }
 
-  /// Records an answer and returns whether it was saved. While another
-  /// record is in flight the call is rejected with `false`; a failed
-  /// record reports [TrainingError.answerSave] and never advances the
-  /// visible progress.
-  Future<bool> record(
+  /// Legacy presentation wrapper for answer recording.
+  ///
+  /// New production callers should use the narrow Domain
+  /// [QuestionAnswerRecorder] contract directly. Concurrent requests return
+  /// [ProgressFailure.duplicateAction]; all failures remain typed.
+  @Deprecated('Use QuestionAnswerRecorder.recordAnswer instead.')
+  Future<Result<void>> record(
     InterviewQuestion question, {
     required bool knewAnswer,
   }) async {
-    if (_recording) return false;
+    if (_recording) {
+      const failure = ProgressFailure.duplicateAction();
+      emit(state.copyWith(error: TrainingError.duplicateAction));
+      return const Result.failure(failure);
+    }
     _recording = true;
     emit(state.copyWith(saving: true, error: null));
     try {
-      final saved = await _repository.recordAnswer(
+      final result = await _repository.recordAnswer(
         question,
         knewAnswer: knewAnswer,
       );
       emit(
         state.copyWith(
           saving: false,
-          error: saved ? null : TrainingError.answerSave,
+          error: switch (result.failureOrNull) {
+            ProgressFailure(reason: ProgressFailureReason.duplicateAction) =>
+              TrainingError.duplicateAction,
+            ProgressFailure(reason: ProgressFailureReason.questionDeleted) =>
+              TrainingError.questionDeleted,
+            ProgressFailure(reason: ProgressFailureReason.unavailable) =>
+              TrainingError.progressUnavailable,
+            null => null,
+            _ => TrainingError.answerSave,
+          },
         ),
       );
-      return saved;
-    } catch (_) {
-      emit(state.copyWith(saving: false, error: TrainingError.answerSave));
-      return false;
+      return result;
     } finally {
       _recording = false;
     }
   }
 
-  /// Clears the scores of [topic]'s questions; rethrows storage failures.
-  Future<void> resetTopicProgress(InterviewTopic topic) async {
-    await _repository.resetTopicProgress(topic);
-    emit(state.copyWith(error: null));
+  Future<Result<void>> resetTopicProgress(InterviewTopic topic) async {
+    final result = await _repository.resetTopicProgress(topic);
+    if (result.isSuccess) emit(state.copyWith(error: null));
+    return result;
   }
 
-  /// Clears all progress; rethrows storage failures.
-  Future<void> resetProgress() async {
-    await _repository.resetProgress();
-    emit(state.copyWith(error: null));
+  Future<Result<void>> resetProgress() async {
+    final result = await _repository.resetProgress();
+    if (result.isSuccess) emit(state.copyWith(error: null));
+    return result;
   }
 
-  /// Restores scores from a backup; rethrows storage failures.
-  Future<void> restoreProgress(
+  Future<Result<void>> restoreProgress(
     Map<String, int> scores, {
     bool merge = false,
   }) async {
-    await _repository.restoreProgress(scores, merge: merge);
-    emit(state.copyWith(error: null));
+    final result = await _repository.restoreProgress(scores, merge: merge);
+    if (result.isSuccess) emit(state.copyWith(error: null));
+    return result;
   }
 
   @override

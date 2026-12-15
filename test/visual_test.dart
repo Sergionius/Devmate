@@ -47,7 +47,8 @@ void main() {
   testWidgets('practice screen fits compact layout at larger text scale', (
     tester,
   ) async {
-    final model = TrainingCubit(FakeProgressRepository());
+    final progress = FakeProgressRepository();
+    final model = TrainingCubit(progress);
     await model.load();
     await pumpCompactAtLargerText(
       tester,
@@ -55,6 +56,7 @@ void main() {
         topic: questionCatalog.first,
         initialIndex: 0,
         training: model,
+        answerRecorder: progress,
       ),
     );
     expect(find.byKey(const Key('answer-field')), findsOneWidget);
@@ -63,7 +65,8 @@ void main() {
   testWidgets('Done dismisses the answer keyboard without losing the draft', (
     tester,
   ) async {
-    final model = TrainingCubit(FakeProgressRepository());
+    final progress = FakeProgressRepository();
+    final model = TrainingCubit(progress);
     await model.load();
     await pumpCompactAtLargerText(
       tester,
@@ -71,6 +74,7 @@ void main() {
         topic: questionCatalog.first,
         initialIndex: 0,
         training: model,
+        answerRecorder: progress,
       ),
     );
     final field = find.byKey(const Key('answer-field'));

@@ -3,6 +3,7 @@ import 'package:devmate/features/catalog/domain/entities/interview_question.dart
 import 'package:devmate/features/catalog/domain/entities/interview_topic.dart';
 import 'package:devmate/features/practice/presentation/cubit/practice_cubit.dart';
 import 'package:devmate/features/practice/presentation/cubit/practice_state.dart';
+import 'package:devmate/features/training/domain/entities/progress_failure.dart';
 import 'package:devmate/features/training/presentation/cubit/training_cubit.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -17,7 +18,11 @@ void main() {
   PracticeCubit cubitOver(
     FakeProgressRepository repo, {
     int initialIndex = 0,
-  }) => PracticeCubit(topic: topic, initialIndex: initialIndex, progress: repo);
+  }) => PracticeCubit(
+    topic: topic,
+    initialIndex: initialIndex,
+    answerRecorder: repo,
+  );
 
   group('PracticeCubit stage transitions', () {
     blocTest<PracticeCubit, PracticeState>(
@@ -90,8 +95,12 @@ void main() {
       final cubit = cubitOver(FakeProgressRepository());
       final first = cubit.submitAssessment(knewAnswer: true);
       final second = await cubit.submitAssessment(knewAnswer: false);
-      expect(second, isFalse);
-      expect(await first, isTrue);
+      expect(second.failureOrNull, isA<ProgressFailure>());
+      expect(
+        (second.failureOrNull as ProgressFailure).reason,
+        ProgressFailureReason.duplicateAction,
+      );
+      expect(await first.then((result) => result.isSuccess), isTrue);
       expect(cubit.state.knewAnswer, isTrue);
       await cubit.close();
     });
@@ -122,7 +131,7 @@ void main() {
         final cubit = cubitOver(repo, initialIndex: 1);
         cubit.startComparison();
         final saved = await cubit.submitAssessment(knewAnswer: true);
-        expect(saved, isFalse);
+        expect(saved.isFailure, isTrue);
         expect(cubit.state.index, 1);
         expect(cubit.state.stage, PracticeStage.compare);
         expect(cubit.state.saving, isFalse);
@@ -130,7 +139,10 @@ void main() {
 
         // Once storage recovers, the same submission succeeds and finishes.
         repo.failSave = false;
-        expect(await cubit.submitAssessment(knewAnswer: true), isTrue);
+        expect(
+          (await cubit.submitAssessment(knewAnswer: true)).isSuccess,
+          isTrue,
+        );
         expect(cubit.state.stage, PracticeStage.finished);
         expect(repo.stored['q2'], 10);
         await cubit.close();

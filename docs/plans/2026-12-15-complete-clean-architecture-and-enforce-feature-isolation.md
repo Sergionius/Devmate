@@ -399,18 +399,18 @@ Neither direct imports nor indirect callbacks may be used to connect one feature
 - Modify: `test/data/chat_tools_test.dart`
 - Modify: `test/ui/practice_discuss_test.dart`
 
-- [ ] Replace ambiguous progress mutation failures represented by `false` or thrown exceptions with explicit typed results.
-- [ ] Distinguish rejected duplicate actions, deleted questions, unavailable progress, and persistence failures.
-- [ ] Preserve the existing XP rules and question eligibility checks.
-- [ ] Route answer recording for practice and AI completion through the same authoritative Domain operation and progress repository.
-- [ ] Remove the `completeQuestion` callback that currently invokes `TrainingCubit.record` from the AI tool stack.
-- [ ] Pass the permitted question identity and a narrow Domain completion capability to the AI tool implementation.
-- [ ] Preserve the requirement that AI completion is available only in the appropriate question-discussion context.
-- [ ] Prevent AI tools from completing unrelated or deleted questions.
-- [ ] Ensure progress updates are observed through the shared repository rather than direct Cubit notifications.
-- [ ] Update practice completion handling so unsuccessful saves never advance the session.
-- [ ] Update backup progress restoration and reset callers to handle typed failures.
-- [ ] Preserve cancellation, duplicate-submission protection, and durable-write ordering.
+- [x] Replace ambiguous progress mutation failures represented by `false` or thrown exceptions with explicit typed results.
+- [x] Distinguish rejected duplicate actions, deleted questions, unavailable progress, and persistence failures.
+- [x] Preserve the existing XP rules and question eligibility checks.
+- [x] Route answer recording for practice and AI completion through the same authoritative Domain operation and progress repository.
+- [x] Remove the `completeQuestion` callback that currently invokes `TrainingCubit.record` from the AI tool stack.
+- [x] Pass the permitted question identity and a narrow Domain completion capability to the AI tool implementation.
+- [x] Preserve the requirement that AI completion is available only in the appropriate question-discussion context.
+- [x] Prevent AI tools from completing unrelated or deleted questions.
+- [x] Ensure progress updates are observed through the shared repository rather than direct Cubit notifications.
+- [x] Update practice completion handling so unsuccessful saves never advance the session.
+- [x] Update backup progress restoration and reset callers to handle typed failures.
+- [x] Preserve cancellation, duplicate-submission protection, and durable-write ordering.
 
 ### Task 9: Eliminate circular dependencies between Chat and Chat History
 

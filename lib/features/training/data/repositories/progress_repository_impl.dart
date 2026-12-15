@@ -1,8 +1,11 @@
 import 'dart:async';
 
+import '../../../../core/errors/app_failure.dart';
+import '../../../../core/result/result.dart';
 import '../../../catalog/domain/entities/interview_question.dart';
 import '../../../catalog/domain/entities/interview_topic.dart';
 import '../../../catalog/domain/repositories/catalog_reader.dart';
+import '../../domain/entities/progress_failure.dart';
 import '../../domain/entities/training_progress.dart';
 import '../../domain/repositories/progress_repository.dart';
 import '../../domain/usecases/record_answer.dart';
@@ -16,9 +19,7 @@ import '../datasources/progress_local_datasource.dart';
 /// [_enqueueWrite]: each write persists first and only then replaces the
 /// snapshot, so a failed write leaves the visible progress untouched and a
 /// successfully published snapshot is always durable. After every applied
-/// change the [updates] stream fires and observers re-read the snapshot
-/// from the event. The queue never breaks on failures, so mutations
-/// scheduled after a failing write still run.
+/// change the [updates] stream fires and observers re-read the snapshot.
 class ProgressRepositoryImpl implements ProgressRepository {
   ProgressRepositoryImpl({
     required ProgressLocalDatasource localDatasource,
@@ -36,6 +37,7 @@ class ProgressRepositoryImpl implements ProgressRepository {
   Future<void> _pendingWrite = Future<void>.value();
   bool _loaded = false;
   bool _disposed = false;
+  final Set<String> _recordingQuestionIds = {};
   Future<void>? _disposeFuture;
 
   final StreamController<TrainingProgress> _updates =
@@ -49,14 +51,13 @@ class ProgressRepositoryImpl implements ProgressRepository {
 
   Set<String>? get _knownIds => _catalog?.knownQuestionIds;
 
-  /// Serializes mutations: callers queue behind [_pendingWrite] and
-  /// failures never break the queue, so a failing write does not cancel
-  /// the mutations scheduled after it.
-  Future<T> _enqueueWrite<T>(Future<T> Function() write) {
+  /// Serializes operations. Failures never break the queue, so a failed
+  /// write does not cancel later mutations.
+  Future<Result<T>> _enqueueWrite<T>(Future<Result<T>> Function() operation) {
     if (_disposed) {
-      return Future<T>.error(StateError('Progress repository is disposed'));
+      return Future.value(const Result.failure(StorageFailure.unavailable()));
     }
-    final result = _pendingWrite.then((_) => write());
+    final result = _pendingWrite.then((_) => operation());
     _pendingWrite = result.then<void>(
       (_) {},
       onError: (Object _, StackTrace stackTrace) {},
@@ -64,8 +65,7 @@ class ProgressRepositoryImpl implements ProgressRepository {
     return result;
   }
 
-  /// Publishes only after persistence completed; fires after the in-memory
-  /// snapshot actually changed.
+  /// Publishes only after persistence completed.
   void _publish(TrainingProgress updated) {
     _progress = updated;
     _updates.add(updated);
@@ -82,47 +82,67 @@ class ProgressRepositoryImpl implements ProgressRepository {
   }
 
   @override
-  Future<void> load() => _enqueueWrite(() async {
-    final stored = await _datasource.load();
-    final updated = TrainingProgress(
-      initialScores: sanitizeRestoredScores(stored, knownIds: _knownIds),
-    );
-    _loaded = true;
-    if (_sameScores(_progress.scores, updated.scores)) return;
-    _publish(updated);
+  Future<Result<void>> load() => _enqueueWrite(() async {
+    try {
+      final stored = await _datasource.load();
+      final updated = TrainingProgress(
+        initialScores: sanitizeRestoredScores(stored, knownIds: _knownIds),
+      );
+      _loaded = true;
+      if (!_sameScores(_progress.scores, updated.scores)) _publish(updated);
+      return Result.voidSuccess();
+    } on Exception {
+      return const Result.failure(StorageFailure.read());
+    }
   });
 
-  void _requireLoaded() {
-    if (!_loaded) {
-      throw StateError('Progress must load successfully before mutations');
+  Result<void> _requireLoaded() => _loaded
+      ? Result.voidSuccess()
+      : const Result.failure(ProgressFailure.unavailable());
+
+  @override
+  Future<Result<void>> recordAnswer(
+    InterviewQuestion question, {
+    required bool knewAnswer,
+  }) {
+    if (!_recordingQuestionIds.add(question.id)) {
+      return Future.value(
+        const Result.failure(ProgressFailure.duplicateAction()),
+      );
     }
+    final operation = _enqueueWrite(() async {
+      final loaded = _requireLoaded();
+      if (loaded.isFailure) return loaded;
+      final known = _knownIds;
+      if (known != null && !known.contains(question.id)) {
+        return const Result.failure(ProgressFailure.questionDeleted());
+      }
+      final updated = TrainingProgress(
+        initialScores: applyRecordedAnswer(
+          _progress.scores,
+          question.id,
+          knewAnswer: knewAnswer,
+          knownIds: known,
+        ),
+      );
+      try {
+        await _datasource.save(updated.scores);
+      } on Exception {
+        return const Result.failure(StorageFailure.write());
+      }
+      _publish(updated);
+      return Result.voidSuccess();
+    });
+    return operation.whenComplete(
+      () => _recordingQuestionIds.remove(question.id),
+    );
   }
 
   @override
-  Future<bool> recordAnswer(
-    InterviewQuestion question, {
-    required bool knewAnswer,
-  }) => _enqueueWrite(() async {
-    _requireLoaded();
-    final known = _knownIds;
-    if (known != null && !known.contains(question.id)) return false;
-    final updated = TrainingProgress(
-      initialScores: applyRecordedAnswer(
-        _progress.scores,
-        question.id,
-        knewAnswer: knewAnswer,
-        knownIds: known,
-      ),
-    );
-    await _datasource.save(updated.scores);
-    _publish(updated);
-    return true;
-  });
-
-  @override
-  Future<void> resetTopicProgress(InterviewTopic topic) =>
+  Future<Result<void>> resetTopicProgress(InterviewTopic topic) =>
       _enqueueWrite(() async {
-        _requireLoaded();
+        final loaded = _requireLoaded();
+        if (loaded.isFailure) return loaded;
         final updated = TrainingProgress(
           initialScores: clearTopicProgress(
             _progress.scores,
@@ -130,31 +150,48 @@ class ProgressRepositoryImpl implements ProgressRepository {
             knownIds: _knownIds,
           ),
         );
-        await _datasource.save(updated.scores);
+        try {
+          await _datasource.save(updated.scores);
+        } on Exception {
+          return const Result.failure(StorageFailure.write());
+        }
         _publish(updated);
+        return Result.voidSuccess();
       });
 
   @override
-  Future<void> resetProgress() => _enqueueWrite(() async {
-    _requireLoaded();
+  Future<Result<void>> resetProgress() => _enqueueWrite(() async {
+    final loaded = _requireLoaded();
+    if (loaded.isFailure) return loaded;
     const updated = TrainingProgress.empty;
-    await _datasource.save(updated.scores);
+    try {
+      await _datasource.save(updated.scores);
+    } on Exception {
+      return const Result.failure(StorageFailure.write());
+    }
     _publish(updated);
+    return Result.voidSuccess();
   });
 
   @override
-  Future<void> restoreProgress(Map<String, int> scores, {bool merge = false}) =>
-      _enqueueWrite(() async {
-        _requireLoaded();
-        final incoming = sanitizeRestoredScores(scores, knownIds: _knownIds);
-        final updated = TrainingProgress(
-          initialScores: merge
-              ? mergeScores(_progress.scores, incoming)
-              : incoming,
-        );
-        await _datasource.save(updated.scores);
-        _publish(updated);
-      });
+  Future<Result<void>> restoreProgress(
+    Map<String, int> scores, {
+    bool merge = false,
+  }) => _enqueueWrite(() async {
+    final loaded = _requireLoaded();
+    if (loaded.isFailure) return loaded;
+    final incoming = sanitizeRestoredScores(scores, knownIds: _knownIds);
+    final updated = TrainingProgress(
+      initialScores: merge ? mergeScores(_progress.scores, incoming) : incoming,
+    );
+    try {
+      await _datasource.save(updated.scores);
+    } on Exception {
+      return const Result.failure(StorageFailure.write());
+    }
+    _publish(updated);
+    return Result.voidSuccess();
+  });
 
   static bool _sameScores(Map<String, int> a, Map<String, int> b) =>
       a.length == b.length &&

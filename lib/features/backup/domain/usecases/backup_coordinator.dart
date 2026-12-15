@@ -37,7 +37,7 @@ class BackupCoordinator implements BackupRepository {
   @override
   Future<void> importQuestions(String source, {required bool replace}) async {
     if (replace) {
-      await progress.load();
+      await _requireProgress(progress.load());
       await _requireCatalogSuccess(
         catalog.replaceWithImport(catalogCodec.decodeImport(source)),
       );
@@ -54,7 +54,7 @@ class BackupCoordinator implements BackupRepository {
     required bool includeChats,
     required DateTime now,
   }) async {
-    await progress.load();
+    await _requireProgress(progress.load());
     final ai = await aiSettings.load();
     final chats = includeChats ? await chatHistory?.export() : null;
     final preferencesResult = await preferences?.exportBackup();
@@ -88,21 +88,23 @@ class BackupCoordinator implements BackupRepository {
     required bool merge,
   }) async {
     try {
-      await progress.load();
+      await _requireProgress(progress.load());
       if (merge) {
         if (backup.topicCount > 0) {
           await _requireCatalogSuccess(
             catalog.mergeImport(CatalogImport.fromSnapshot(backup.catalog)),
           );
         }
-        await progress.restoreProgress(backup.scores, merge: true);
+        await _requireProgress(
+          progress.restoreProgress(backup.scores, merge: true),
+        );
         if (backup.chats != null) {
           await chatHistory?.import(backup.chats!, merge: true);
         }
         return;
       }
       await _requireCatalogSuccess(catalog.restoreSnapshot(backup.catalog));
-      await progress.restoreProgress(backup.scores);
+      await _requireProgress(progress.restoreProgress(backup.scores));
       final preferencesResult = await preferences?.restoreBackup(
         backup.preferences,
       );
@@ -133,17 +135,22 @@ class BackupCoordinator implements BackupRepository {
     if (result case Failure<void>(:final failure)) throw failure;
   }
 
+  Future<void> _requireProgress(Future<Result<void>> operation) async {
+    final result = await operation;
+    if (result case Failure<void>(:final failure)) throw failure;
+  }
+
   @override
   Future<void> resetProgress() async {
-    await progress.load();
-    await progress.resetProgress();
+    await _requireProgress(progress.load());
+    await _requireProgress(progress.resetProgress());
   }
 
   @override
   Future<void> resetAll() async {
     await progress.load();
     await _requireCatalogSuccess(catalog.resetCatalog());
-    await progress.resetProgress();
+    await _requireProgress(progress.resetProgress());
     await aiSettings.clear();
   }
 }

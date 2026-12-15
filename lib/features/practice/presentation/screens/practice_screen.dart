@@ -8,6 +8,7 @@ import '../../../../core/widgets/platform_ui.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../catalog/domain/entities/interview_question.dart';
 import '../../../catalog/domain/entities/interview_topic.dart';
+import '../../../training/domain/repositories/progress_repository.dart';
 import '../../../training/presentation/cubit/training_cubit.dart';
 import '../../../training/presentation/cubit/training_state.dart';
 import '../cubit/practice_cubit.dart';
@@ -27,12 +28,14 @@ class PracticeScreen extends StatefulWidget {
     required this.topic,
     required this.initialIndex,
     required this.training,
+    required this.answerRecorder,
     this.aiDisabled = false,
   });
 
   final InterviewTopic topic;
   final int initialIndex;
   final TrainingCubit training;
+  final QuestionAnswerRecorder answerRecorder;
 
   final bool aiDisabled;
 
@@ -54,7 +57,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
     _cubit = PracticeCubit(
       topic: widget.topic,
       initialIndex: widget.initialIndex,
-      progress: widget.training.repository,
+      answerRecorder: widget.answerRecorder,
     );
     _answer.addListener(_onAnswerChanged);
     _rewrite.addListener(_onRewriteChanged);
@@ -77,7 +80,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
   Future<void> _finish(bool knewAnswer) async {
     final saved = await _cubit.submitAssessment(knewAnswer: knewAnswer);
     if (!mounted) return;
-    if (saved) {
+    if (saved.isSuccess) {
       _scrollToTop();
     } else {
       showDevmateNotice(

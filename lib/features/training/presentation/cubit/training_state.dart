@@ -6,7 +6,13 @@ part 'training_state.freezed.dart';
 
 /// Error kinds the training UI can act on; messages are localized in the
 /// screens, never inside the state.
-enum TrainingError { progressLoad, answerSave }
+enum TrainingError {
+  progressLoad,
+  progressUnavailable,
+  duplicateAction,
+  questionDeleted,
+  answerSave,
+}
 
 /// Immutable display state of the training progress.
 ///

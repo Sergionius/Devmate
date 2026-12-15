@@ -25,10 +25,8 @@ class ChatSessionFactoryImpl implements ChatSessionFactory {
         tavilyKey: request.tavilyKey,
         searchProvider: request.searchProvider,
         allowedEditQuestionId: request.editQuestionId,
-        allowedCompleteQuestionId: request.completeQuestion == null
-            ? null
-            : request.editQuestionId,
-        completeQuestion: request.completeQuestion,
+        allowedCompleteQuestionId: request.completeQuestionId,
+        answerRecorder: request.answerRecorder,
       ),
     );
     return ProviderChatSession(provider);

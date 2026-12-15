@@ -202,10 +202,14 @@ class _HomeScreenState extends State<HomeScreen> {
                                             Expanded(
                                               child: Text(switch (trainingState
                                                   .error!) {
-                                                TrainingError.progressLoad =>
+                                                TrainingError.progressLoad ||
+                                                TrainingError
+                                                    .progressUnavailable =>
                                                   context
                                                       .l10n
                                                       .progressLoadError,
+                                                TrainingError.duplicateAction ||
+                                                TrainingError.questionDeleted ||
                                                 TrainingError.answerSave =>
                                                   context.l10n.answerSaveError,
                                               }),

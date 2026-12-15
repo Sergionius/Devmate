@@ -17,20 +17,22 @@ class ChatSessionRequest {
     this.tavilyKey = '',
     this.searchProvider = 'exa',
     this.editQuestionId,
-    this.completeQuestion,
+    this.completeQuestionId,
+    this.answerRecorder,
   });
 
   final LlmSettings settings;
   final String systemPrompt;
   final List<ChatMessage> initialMessages;
   final CatalogReader? catalog;
-  final ProgressRepository? progress;
+  final ProgressReader? progress;
   final String exaKey;
   final String braveKey;
   final String tavilyKey;
   final String searchProvider;
   final String? editQuestionId;
-  final Future<bool> Function()? completeQuestion;
+  final String? completeQuestionId;
+  final QuestionAnswerRecorder? answerRecorder;
 }
 
 abstract interface class ChatSessionFactory {

@@ -94,7 +94,7 @@ Future<DevmateApp> bootstrap() async {
   await catalogCubit.load();
 
   // Progress loading starts after the catalog is loaded, as before.
-  unawaited(training.load());
+  unawaited(training.load().then<void>((_) {}));
 
   getIt.registerSingleton<SettingsCubit>(
     settings,
@@ -104,6 +104,7 @@ Future<DevmateApp> bootstrap() async {
   return DevmateApp(
     environment: environment,
     training: training,
+    progressRepository: progressRepository,
     llmSettings: llmSettings,
     catalog: catalogCubit,
     settings: settings,

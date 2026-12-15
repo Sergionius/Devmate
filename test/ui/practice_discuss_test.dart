@@ -18,7 +18,10 @@ void main() {
     WidgetTester tester, {
     bool aiDisabled = false,
     TrainingCubit? training,
+    FakeProgressRepository? progress,
   }) async {
+    final effectiveProgress = progress ?? FakeProgressRepository();
+    final effectiveTraining = training ?? TrainingCubit(effectiveProgress);
     final router = GoRouter(
       initialLocation: '/topic/t1/practice/0',
       routes: [
@@ -27,8 +30,8 @@ void main() {
           builder: (context, state) => PracticeScreen(
             topic: topic,
             initialIndex: 0,
-            training:
-                training ?? (TrainingCubit(FakeProgressRepository())..load()),
+            training: effectiveTraining,
+            answerRecorder: effectiveProgress,
             aiDisabled: aiDisabled,
           ),
         ),
@@ -42,11 +45,13 @@ void main() {
                 if (training != null)
                   TextButton(
                     onPressed: () async {
-                      await training.record(
+                      final result = await effectiveProgress.recordAnswer(
                         topic.questions.first,
                         knewAnswer: true,
                       );
-                      if (context.mounted) context.pop();
+                      if (result.isSuccess && context.mounted) {
+                        context.pop();
+                      }
                     },
                     child: const Text('Complete in chat'),
                   ),
@@ -119,9 +124,14 @@ void main() {
   testWidgets('completion in chat shows success on return without advancing', (
     tester,
   ) async {
-    final training = TrainingCubit(FakeProgressRepository());
+    final progress = FakeProgressRepository();
+    final training = TrainingCubit(progress);
     await training.load();
-    final router = await pumpPractice(tester, training: training);
+    final router = await pumpPractice(
+      tester,
+      training: training,
+      progress: progress,
+    );
     await tapVisible(tester, find.text('Work through it with AI'));
     await tester.tap(find.text('Complete in chat'));
     await tester.pumpAndSettle();

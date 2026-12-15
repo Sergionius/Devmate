@@ -101,16 +101,14 @@ void main() {
   );
 
   test('completion tool is scoped to the current practice question', () async {
-    var calls = 0;
+    final progress = FakeProgressRepository();
+    await progress.load();
     final otherChat = ChatTools(catalog: catalog, exaKey: '');
     final tools = ChatTools(
       catalog: catalog,
       exaKey: '',
       allowedCompleteQuestionId: 'q1',
-      completeQuestion: () async {
-        calls++;
-        return true;
-      },
+      answerRecorder: progress,
     );
     addTearDown(otherChat.dispose);
     addTearDown(tools.dispose);
@@ -127,15 +125,12 @@ void main() {
     );
     expect(result['status'], 'completed');
     expect(result['question_id'], 'q1');
-    expect(calls, 1);
+    expect(progress.stored['q1'], 10);
     final denied = ChatTools(
       catalog: catalog,
       exaKey: '',
       allowedCompleteQuestionId: 'unknown',
-      completeQuestion: () async {
-        calls++;
-        return true;
-      },
+      answerRecorder: progress,
     );
     addTearDown(denied.dispose);
     expect(
@@ -144,17 +139,19 @@ void main() {
       )['error'],
       isNotNull,
     );
-    expect(calls, 1);
+    expect(progress.stored['q1'], 10);
   });
 
   test(
     'completion tool reports failed persistence without claiming success',
     () async {
+      final progress = FakeProgressRepository(failSave: true);
+      await progress.load();
       final tools = ChatTools(
         catalog: catalog,
         exaKey: '',
         allowedCompleteQuestionId: 'q1',
-        completeQuestion: () async => false,
+        answerRecorder: progress,
       );
       addTearDown(tools.dispose);
       final result = jsonDecode(

@@ -35,6 +35,7 @@ import '../features/settings/domain/repositories/preferences_repository.dart';
 import '../features/settings/presentation/cubit/settings_cubit.dart';
 import '../features/settings/presentation/cubit/settings_state.dart';
 import '../features/settings/presentation/screens/settings_screen.dart';
+import '../features/training/domain/repositories/progress_repository.dart';
 import '../features/training/presentation/cubit/training_cubit.dart';
 import '../features/vacancy/presentation/screens/vacancy_screen.dart';
 import '../l10n/l10n.dart';
@@ -96,6 +97,7 @@ GoRouter createRouter(
   TrainingCubit training,
   AiSettingsRepository llmSettings,
   CatalogCubit catalog, {
+  ProgressRepository? progressRepository,
   SettingsCubit? settings,
   ChatHistoryRepository? chatHistory,
   ConnectionTester connectionTester = const ConnectionTesterImpl(),
@@ -125,6 +127,7 @@ GoRouter createRouter(
           : null);
   final SettingsCubit settingsCubit =
       settings ?? SettingsCubit(preferencesRepository!);
+  final sharedProgress = progressRepository ?? training.repository;
   final backupRepo =
       backupRepository ??
       BackupCoordinator(
@@ -132,7 +135,7 @@ GoRouter createRouter(
         catalogCodec: catalogCodec,
         aiSettings: llmSettings,
         catalog: catalog.repository,
-        progress: training.repository,
+        progress: sharedProgress,
         preferences: preferencesRepository,
         chatHistory: ChatHistoryAccessImpl(chatHistory),
       );
@@ -208,7 +211,7 @@ GoRouter createRouter(
               chatId: state.pathParameters['chatId'],
               catalog: catalog.repository,
               catalogEditor: catalog.repository,
-              progress: training.repository,
+              progress: sharedProgress,
               suggestions: [
                 context.l10n.freeSuggestionIcebreaker,
                 context.l10n.freeSuggestionCareer,
@@ -237,7 +240,7 @@ GoRouter createRouter(
             settingsRepository: llmSettings,
             catalog: catalog.repository,
             catalogEditor: catalog.repository,
-            progress: training.repository,
+            progress: sharedProgress,
             appendToTopic: topic.id,
             suggestions: [
               context.l10n.appendSuggestionBasics(topic.title),
@@ -258,7 +261,7 @@ GoRouter createRouter(
           settingsRepository: llmSettings,
           catalog: catalog.repository,
           catalogEditor: catalog.repository,
-          progress: training.repository,
+          progress: sharedProgress,
           suggestions: [
             context.l10n.createSuggestionDocker,
             context.l10n.createSuggestionTypescript,
@@ -324,9 +327,10 @@ GoRouter createRouter(
             settingsRepository: llmSettings,
             catalog: catalog.repository,
             catalogEditor: catalog.repository,
-            progress: training.repository,
+            progress: sharedProgress,
             editQuestionId: question.id,
-            completeQuestion: () => training.record(question, knewAnswer: true),
+            completeQuestionId: question.id,
+            answerRecorder: sharedProgress,
           );
         },
       ),
@@ -383,7 +387,7 @@ GoRouter createRouter(
                 settingsRepository: llmSettings,
                 catalog: catalog.repository,
                 catalogEditor: catalog.repository,
-                progress: training.repository,
+                progress: sharedProgress,
                 editQuestionId: question.id,
                 suggestions: [context.l10n.appendSuggestionEdgeCases],
               );
@@ -405,6 +409,7 @@ GoRouter createRouter(
                   topic: topic,
                   initialIndex: index.clamp(0, topic.questions.length - 1),
                   training: training,
+                  answerRecorder: sharedProgress,
                   aiDisabled: aiDisabled,
                 ),
               );

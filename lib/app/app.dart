@@ -22,6 +22,7 @@ import '../features/settings/domain/repositories/preferences_repository.dart';
 import '../features/settings/presentation/cubit/settings_cubit.dart';
 import '../features/settings/presentation/cubit/settings_state.dart';
 import '../features/settings/presentation/preferences_locale.dart';
+import '../features/training/domain/repositories/progress_repository.dart';
 import '../features/training/presentation/cubit/training_cubit.dart';
 import '../l10n/app_localizations.dart';
 import 'router.dart';
@@ -41,6 +42,7 @@ class DevmateApp extends StatelessWidget {
   DevmateApp({
     super.key,
     required TrainingCubit training,
+    ProgressRepository? progressRepository,
     required AiSettingsRepository llmSettings,
     required CatalogCubit catalog,
     SettingsCubit? settings,
@@ -61,6 +63,7 @@ class DevmateApp extends StatelessWidget {
          training,
          llmSettings,
          catalog,
+         progressRepository: progressRepository ?? training.repository,
          settings: settings,
          chatHistory: chatHistory,
          connectionTester: connectionTester,
