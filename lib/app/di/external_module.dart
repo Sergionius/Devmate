@@ -1,41 +1,59 @@
-import 'package:get_it/get_it.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:injectable/injectable.dart';
 
 import '../../core/platform/app_environment.dart';
-import '../../features/ai_settings/data/repositories/connection_tester_impl.dart';
-import '../../features/ai_settings/data/repositories/llm_settings_repository.dart';
+import '../../features/ai_settings/data/datasources/secure_storage_factory.dart';
 import '../../features/ai_settings/domain/repositories/ai_settings_repository.dart';
-import '../../features/ai_settings/domain/repositories/connection_tester.dart';
-import '../../features/backup/data/repositories/backup_codec_impl.dart';
 import '../../features/backup/domain/repositories/backup_codec.dart';
-import '../../features/chat/data/repositories/chat_reply_parser_impl.dart';
-import '../../features/chat/data/repositories/chat_session_factory_impl.dart';
-import '../../features/chat/domain/repositories/chat_reply_parser.dart';
-import '../../features/chat/domain/repositories/chat_session_factory.dart';
+import '../../features/backup/domain/repositories/backup_repository.dart';
+import '../../features/backup/domain/usecases/backup_coordinator.dart';
+import '../../features/catalog/domain/repositories/catalog_repository.dart';
+import '../../features/chat_history/data/repositories/chat_history_repository.dart';
+import '../../features/chat_history/domain/repositories/chat_history_access.dart';
+import '../../features/settings/domain/repositories/preferences_repository.dart';
+import '../../features/training/domain/repositories/progress_repository.dart';
 
-/// Registers dependencies that injectable cannot generate:
-///
-/// - platform-channel backed services and conditional IO/web implementations,
-/// - third-party clients that require manual construction or configuration,
-/// - instances owned by the host platform (e.g. the Telegram bridge).
-///
-/// Called by `configureDependencies` before the generated initializer runs,
-/// so generated factories can depend on anything registered here. The
-/// [environment] parameter mirrors the injectable environment and allows
-/// environment-specific overrides, which keeps test configurations isolated
-/// from production registrations.
-///
-/// `configureDependencies` must run at most once per container lifetime:
-/// bootstrap calls it once for the application, and tests reset the container
-/// with `getIt.reset()` before re-registering their own fakes.
-void registerExternalDependencies(GetIt getIt, {String? environment}) {
-  // Host environment (browser or Telegram Mini App): one instance for the
-  // whole app run. It owns the host theme listener and back-button wiring;
-  // DevmateApp attaches it to the router, and the entry point calls `ready()`
-  // after the first frame. It is never recreated or disposed by screens.
-  getIt.registerSingleton<AppEnvironment>(createAppEnvironment());
-  getIt.registerLazySingleton<AiSettingsRepository>(LlmSettingsRepository.new);
-  getIt.registerLazySingleton<ConnectionTester>(ConnectionTesterImpl.new);
-  getIt.registerLazySingleton<BackupCodec>(BackupCodecImpl.new);
-  getIt.registerLazySingleton<ChatReplyParser>(ChatReplyParserImpl.new);
-  getIt.registerLazySingleton<ChatSessionFactory>(ChatSessionFactoryImpl.new);
+void disposeAppEnvironment(AppEnvironment environment) => environment.dispose();
+
+/// Providers for platform-owned dependencies that Injectable cannot construct
+/// from application-owned implementation annotations.
+@module
+abstract class ExternalModule {
+  /// One host adapter for the lifetime of the app. It owns host listeners and
+  /// is disposed only when the application container is reset.
+  @Environment(Environment.prod)
+  @Singleton(dispose: disposeAppEnvironment)
+  AppEnvironment get appEnvironment => createAppEnvironment();
+
+  /// Use the file-based macOS Keychain so API-key storage does not require
+  /// Keychain Sharing entitlements.
+  @Environment(Environment.prod)
+  @lazySingleton
+  FlutterSecureStorage get secureStorage => createSecureStorage();
+
+  /// Database construction uses a conditional platform factory and is kept in
+  /// the existing persistence adapter, but the repository lifetime is owned
+  /// by the application container.
+  @Environment(Environment.prod)
+  @lazySingleton
+  ChatHistoryRepository get chatHistoryRepository => ChatHistoryRepository();
+
+  /// Backup orchestration is a pure Domain use case but depends on runtime
+  /// catalog and progress instances, so its composition belongs here.
+  @lazySingleton
+  BackupRepository backupRepository(
+    BackupCodec codec,
+    CatalogRepository catalog,
+    ProgressRepository progress,
+    AiSettingsRepository aiSettings,
+    PreferencesRepository preferences,
+    ChatHistoryAccess chatHistory,
+  ) => BackupCoordinator(
+    codec: codec,
+    catalog: catalog,
+    progress: progress,
+    aiSettings: aiSettings,
+    preferences: preferences,
+    chatHistory: chatHistory,
+  );
 }

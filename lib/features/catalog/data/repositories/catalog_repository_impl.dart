@@ -36,6 +36,8 @@ class CatalogRepositoryImpl implements CatalogRepository {
   final Map<String, List<InterviewQuestion>> _extraQuestions = {};
   CatalogOverrides _overrides = CatalogOverrides();
   Future<void> _pendingMutation = Future<void>.value();
+  bool _disposed = false;
+  Future<void>? _disposeFuture;
 
   final StreamController<void> _updates = StreamController<void>.broadcast(
     sync: true,
@@ -48,6 +50,9 @@ class CatalogRepositoryImpl implements CatalogRepository {
   /// failures never break the queue, so a failing write does not cancel
   /// the mutations scheduled after it.
   Future<T> _enqueueMutation<T>(Future<T> Function() mutation) {
+    if (_disposed) {
+      return Future<T>.error(StateError('Catalog repository is disposed'));
+    }
     final result = _pendingMutation.then((_) => mutation());
     _pendingMutation = result.then<void>(
       (_) {},
@@ -59,6 +64,16 @@ class CatalogRepositoryImpl implements CatalogRepository {
   /// Fires after the in-memory snapshot actually changed; persistence
   /// failures never reach this point.
   void _notify() => _updates.add(null);
+
+  /// Waits for queued mutations and closes the observable stream when the
+  /// application container releases this repository.
+  Future<void> dispose() => _disposeFuture ??= _dispose();
+
+  Future<void> _dispose() async {
+    _disposed = true;
+    await _pendingMutation;
+    await _updates.close();
+  }
 
   @override
   List<InterviewTopic> get topics => List.unmodifiable(

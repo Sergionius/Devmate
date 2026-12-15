@@ -1,19 +1,18 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:injectable/injectable.dart';
 
 import '../../domain/entities/llm_settings.dart';
 import '../../domain/repositories/ai_settings_repository.dart';
+import '../datasources/secure_storage_factory.dart';
 
+@LazySingleton(as: AiSettingsRepository)
 class LlmSettingsRepository implements AiSettingsRepository {
   LlmSettingsRepository({FlutterSecureStorage? storage})
     // On macOS, the Data Protection Keychain requires Keychain Sharing and
     // provisioning. Use the standard (file-based) Keychain instead so API keys
     // persist locally without entitlements for keychain-access-groups.
-    : _storage =
-          storage ??
-          const FlutterSecureStorage(
-            mOptions: MacOsOptions(usesDataProtectionKeychain: false),
-          );
+    : _storage = storage ?? createSecureStorage();
 
   static const _baseUrlKey = 'llm.baseUrl';
   static const _modelKey = 'llm.model';

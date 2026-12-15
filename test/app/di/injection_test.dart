@@ -1,0 +1,110 @@
+import 'package:devmate/features/ai_settings/data/repositories/connection_tester_impl.dart';
+import 'package:devmate/features/ai_settings/data/repositories/llm_settings_repository.dart';
+import 'package:devmate/features/ai_settings/domain/repositories/ai_settings_repository.dart';
+import 'package:devmate/features/ai_settings/domain/repositories/connection_tester.dart';
+import 'package:devmate/features/backup/data/repositories/backup_codec_impl.dart';
+import 'package:devmate/features/backup/domain/repositories/backup_codec.dart';
+import 'package:devmate/features/backup/domain/repositories/backup_repository.dart';
+import 'package:devmate/features/backup/domain/usecases/backup_coordinator.dart';
+import 'package:devmate/features/catalog/data/datasources/user_topics_local_datasource.dart';
+import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
+import 'package:devmate/features/catalog/domain/repositories/catalog_repository.dart';
+import 'package:devmate/features/chat/data/repositories/chat_reply_parser_impl.dart';
+import 'package:devmate/features/chat/data/repositories/chat_session_factory_impl.dart';
+import 'package:devmate/features/chat/domain/repositories/chat_reply_parser.dart';
+import 'package:devmate/features/chat/domain/repositories/chat_session_factory.dart';
+import 'package:devmate/features/chat_history/data/repositories/chat_history_access_impl.dart';
+import 'package:devmate/features/chat_history/domain/repositories/chat_history_access.dart';
+import 'package:devmate/features/settings/data/repositories/preferences_repository_impl.dart';
+import 'package:devmate/features/settings/domain/repositories/preferences_repository.dart';
+import 'package:devmate/features/training/data/datasources/progress_local_datasource.dart';
+import 'package:devmate/features/training/data/repositories/progress_repository_impl.dart';
+import 'package:devmate/features/training/domain/repositories/progress_repository.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/test_dependencies.dart';
+
+void main() {
+  test(
+    'isolated test container resolves generated domain registrations',
+    () async {
+      final catalog = CatalogRepositoryImpl(baseTopics: const []);
+      final dependencies = await createTestDependencies(catalog: catalog);
+      addTearDown(() => disposeTestDependencies(dependencies));
+
+      expect(
+        dependencies<AiSettingsRepository>(),
+        isA<LlmSettingsRepository>(),
+      );
+      expect(dependencies<ConnectionTester>(), isA<ConnectionTesterImpl>());
+      expect(dependencies<BackupCodec>(), isA<BackupCodecImpl>());
+      expect(dependencies.isRegistered<BackupRepository>(), isTrue);
+      expect(dependencies<BackupRepository>(), isA<BackupCoordinator>());
+      expect(dependencies<ChatReplyParser>(), isA<ChatReplyParserImpl>());
+      expect(dependencies<ChatSessionFactory>(), isA<ChatSessionFactoryImpl>());
+      expect(dependencies<ChatHistoryAccess>(), isA<ChatHistoryAccessImpl>());
+      expect(
+        dependencies<PreferencesRepository>(),
+        isA<PreferencesRepositoryImpl>(),
+      );
+      expect(
+        dependencies<UserTopicsDataSource>(),
+        isA<LocalUserTopicsDataSource>(),
+      );
+      expect(
+        dependencies<ProgressLocalDatasource>(),
+        isA<LocalProgressDatasource>(),
+      );
+
+      // Runtime language selects this catalog instance, and progress must use
+      // that exact instance rather than constructing a second repository.
+      expect(identical(dependencies<CatalogRepository>(), catalog), isTrue);
+      expect(dependencies.isRegistered<ProgressRepository>(), isTrue);
+    },
+  );
+
+  test(
+    'disposing repositories rejects mutations before closing streams',
+    () async {
+      final catalog = CatalogRepositoryImpl(baseTopics: const []);
+      final catalogDisposal = catalog.dispose();
+      await expectLater(
+        catalog.addUserTopic('title', 'description', const []),
+        throwsStateError,
+      );
+      await catalogDisposal;
+
+      final progress = ProgressRepositoryImpl(
+        localDatasource: LocalProgressDatasource(),
+      );
+      final progressDisposal = progress.dispose();
+      await expectLater(progress.resetProgress(), throwsStateError);
+      await progressDisposal;
+    },
+  );
+
+  test(
+    'separate test containers have independent singleton registrations',
+    () async {
+      final firstCatalog = CatalogRepositoryImpl(baseTopics: const []);
+      final secondCatalog = CatalogRepositoryImpl(baseTopics: const []);
+      final first = await createTestDependencies(catalog: firstCatalog);
+      final second = await createTestDependencies(catalog: secondCatalog);
+      addTearDown(() async {
+        await disposeTestDependencies(first);
+        await disposeTestDependencies(second);
+      });
+
+      expect(identical(first, second), isFalse);
+      expect(identical(first<CatalogRepository>(), firstCatalog), isTrue);
+      expect(identical(second<CatalogRepository>(), secondCatalog), isTrue);
+      expect(
+        identical(
+          first<PreferencesRepository>(),
+          second<PreferencesRepository>(),
+        ),
+        isFalse,
+      );
+    },
+  );
+}

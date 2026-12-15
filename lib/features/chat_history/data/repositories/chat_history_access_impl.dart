@@ -1,3 +1,5 @@
+import 'package:injectable/injectable.dart';
+
 import '../../../chat/domain/entities/chat_message.dart';
 import '../../domain/entities/chat_archive.dart';
 import '../../domain/entities/chat_summary.dart';
@@ -6,6 +8,7 @@ import '../mappers/chat_message_mapper.dart';
 import 'chat_history_repository.dart';
 
 /// Adapts the existing transactional chat store without changing its schema.
+@LazySingleton(as: ChatHistoryAccess)
 class ChatHistoryAccessImpl implements ChatHistoryAccess {
   ChatHistoryAccessImpl(this._repository);
 

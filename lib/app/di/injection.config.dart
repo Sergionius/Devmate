@@ -10,11 +10,42 @@
 
 // ignore_for_file: no_leading_underscores_for_library_prefixes
 
+import 'package:flutter_secure_storage/flutter_secure_storage.dart' as _i558;
 import 'package:get_it/get_it.dart' as _i174;
 import 'package:injectable/injectable.dart' as _i526;
 
+import '../../core/platform/app_environment.dart' as _i204;
+import '../../features/ai_settings/data/repositories/connection_tester_impl.dart'
+    as _i1037;
+import '../../features/ai_settings/data/repositories/llm_settings_repository.dart'
+    as _i74;
+import '../../features/ai_settings/domain/repositories/ai_settings_repository.dart'
+    as _i304;
+import '../../features/ai_settings/domain/repositories/connection_tester.dart'
+    as _i1069;
+import '../../features/backup/data/repositories/backup_codec_impl.dart'
+    as _i1061;
+import '../../features/backup/domain/repositories/backup_codec.dart' as _i185;
+import '../../features/backup/domain/repositories/backup_repository.dart'
+    as _i979;
 import '../../features/catalog/data/datasources/user_topics_local_datasource.dart'
     as _i58;
+import '../../features/catalog/domain/repositories/catalog_repository.dart'
+    as _i1018;
+import '../../features/chat/data/repositories/chat_reply_parser_impl.dart'
+    as _i613;
+import '../../features/chat/data/repositories/chat_session_factory_impl.dart'
+    as _i617;
+import '../../features/chat/domain/repositories/chat_reply_parser.dart'
+    as _i1072;
+import '../../features/chat/domain/repositories/chat_session_factory.dart'
+    as _i1002;
+import '../../features/chat_history/data/repositories/chat_history_access_impl.dart'
+    as _i343;
+import '../../features/chat_history/data/repositories/chat_history_repository.dart'
+    as _i123;
+import '../../features/chat_history/domain/repositories/chat_history_access.dart'
+    as _i274;
 import '../../features/settings/data/datasources/preferences_local_datasource.dart'
     as _i480;
 import '../../features/settings/data/repositories/preferences_repository_impl.dart'
@@ -23,6 +54,11 @@ import '../../features/settings/domain/repositories/preferences_repository.dart'
     as _i45;
 import '../../features/training/data/datasources/progress_local_datasource.dart'
     as _i1043;
+import '../../features/training/domain/repositories/progress_repository.dart'
+    as _i135;
+import 'external_module.dart' as _i489;
+
+const String _prod = 'prod';
 
 extension GetItInjectableX on _i174.GetIt {
   // initializes the registration of main-scope dependencies inside of GetIt
@@ -31,20 +67,64 @@ extension GetItInjectableX on _i174.GetIt {
     _i526.EnvironmentFilter? environmentFilter,
   }) {
     final gh = _i526.GetItHelper(this, environment, environmentFilter);
-    gh.lazySingleton<_i58.LocalUserTopicsDataSource>(
-      () => _i58.LocalUserTopicsDataSource(),
-    );
+    final externalModule = _$ExternalModule();
     gh.lazySingleton<_i480.PreferencesLocalDatasource>(
       () => _i480.PreferencesLocalDatasource(),
     );
-    gh.lazySingleton<_i1043.LocalProgressDatasource>(
+    gh.lazySingleton<_i185.BackupCodec>(() => const _i1061.BackupCodecImpl());
+    gh.lazySingleton<_i1043.ProgressLocalDatasource>(
       () => _i1043.LocalProgressDatasource(),
+    );
+    gh.lazySingleton<_i58.UserTopicsDataSource>(
+      () => _i58.LocalUserTopicsDataSource(),
+    );
+    gh.lazySingleton<_i304.AiSettingsRepository>(
+      () =>
+          _i74.LlmSettingsRepository(storage: gh<_i558.FlutterSecureStorage>()),
+    );
+    gh.lazySingleton<_i1002.ChatSessionFactory>(
+      () => const _i617.ChatSessionFactoryImpl(),
+    );
+    gh.lazySingleton<_i1072.ChatReplyParser>(
+      () => const _i613.ChatReplyParserImpl(),
+    );
+    gh.lazySingleton<_i1069.ConnectionTester>(
+      () => const _i1037.ConnectionTesterImpl(),
     );
     gh.lazySingleton<_i45.PreferencesRepository>(
       () => _i121.PreferencesRepositoryImpl(
         gh<_i480.PreferencesLocalDatasource>(),
       ),
     );
+    gh.singleton<_i204.AppEnvironment>(
+      () => externalModule.appEnvironment,
+      registerFor: {_prod},
+      dispose: _i489.disposeAppEnvironment,
+    );
+    gh.lazySingleton<_i558.FlutterSecureStorage>(
+      () => externalModule.secureStorage,
+      registerFor: {_prod},
+    );
+    gh.lazySingleton<_i123.ChatHistoryRepository>(
+      () => externalModule.chatHistoryRepository,
+      registerFor: {_prod},
+      dispose: (i) => i.close(),
+    );
+    gh.lazySingleton<_i274.ChatHistoryAccess>(
+      () => _i343.ChatHistoryAccessImpl(gh<_i123.ChatHistoryRepository>()),
+    );
+    gh.lazySingleton<_i979.BackupRepository>(
+      () => externalModule.backupRepository(
+        gh<_i185.BackupCodec>(),
+        gh<_i1018.CatalogRepository>(),
+        gh<_i135.ProgressRepository>(),
+        gh<_i304.AiSettingsRepository>(),
+        gh<_i45.PreferencesRepository>(),
+        gh<_i274.ChatHistoryAccess>(),
+      ),
+    );
     return this;
   }
 }
+
+class _$ExternalModule extends _i489.ExternalModule {}

@@ -10,6 +10,7 @@ import '../features/ai_settings/presentation/screens/ai_settings_screen.dart';
 import '../features/backup/data/datasources/transfer_defaults.dart';
 import '../features/backup/data/repositories/backup_codec_impl.dart';
 import '../features/backup/domain/repositories/backup_codec.dart';
+import '../features/backup/domain/repositories/backup_repository.dart';
 import '../features/backup/domain/usecases/backup_coordinator.dart';
 import '../features/backup/presentation/screens/data_settings_screen.dart';
 import '../features/catalog/presentation/cubit/catalog_cubit.dart';
@@ -96,6 +97,7 @@ GoRouter createRouter(
   ChatHistoryRepository? chatHistory,
   ConnectionTester connectionTester = const ConnectionTesterImpl(),
   BackupCodec backupCodec = const BackupCodecImpl(),
+  BackupRepository? backupRepository,
   ChatReplyParser replyParser = const ChatReplyParserImpl(),
   ChatSessionFactory sessionFactory = const ChatSessionFactoryImpl(),
 }) {
@@ -105,6 +107,16 @@ GoRouter createRouter(
   final SettingsCubit settingsCubit =
       settings ??
       SettingsCubit(PreferencesRepositoryImpl(PreferencesLocalDatasource()));
+  final backupRepo =
+      backupRepository ??
+      BackupCoordinator(
+        codec: backupCodec,
+        aiSettings: llmSettings,
+        catalog: catalog.repository,
+        progress: training.repository,
+        preferences: settingsCubit.repository,
+        chatHistory: ChatHistoryAccessImpl(chatHistory),
+      );
   GoRouter.optionURLReflectsImperativeAPIs = true;
   return GoRouter(
     initialLocation: '/',
@@ -152,14 +164,7 @@ GoRouter createRouter(
           _route(
             path: 'data',
             builder: (context, state) => DataSettingsScreen(
-              repository: BackupCoordinator(
-                codec: backupCodec,
-                aiSettings: llmSettings,
-                catalog: catalog.repository,
-                progress: training.repository,
-                preferences: settingsCubit.repository,
-                chatHistory: ChatHistoryAccessImpl(chatHistory!),
-              ),
+              repository: backupRepo,
               pickJsonFile: defaultPickJsonFile,
               shareJsonFile: defaultShareJsonFile,
               onPreferencesRestored: settingsCubit.load,

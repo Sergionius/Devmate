@@ -1,10 +1,13 @@
 import 'dart:convert';
 
+import 'package:injectable/injectable.dart';
+
 import '../../../chat/data/datasources/chat_tools.dart';
 import '../../../chat/data/datasources/llm_chat_provider.dart';
 import '../../domain/entities/llm_settings.dart';
 import '../../domain/repositories/connection_tester.dart';
 
+@LazySingleton(as: ConnectionTester)
 class ConnectionTesterImpl implements ConnectionTester {
   const ConnectionTesterImpl();
 

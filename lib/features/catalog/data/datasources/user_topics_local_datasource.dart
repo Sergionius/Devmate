@@ -33,7 +33,7 @@ abstract interface class UserTopicsDataSource {
 /// `devmate.user_topics.v1`, `devmate.user_questions.v1` and
 /// `devmate.catalog_overrides.v1`. Undecodable documents fall back to
 /// empty data instead of crashing catalog startup.
-@lazySingleton
+@LazySingleton(as: UserTopicsDataSource)
 class LocalUserTopicsDataSource implements UserTopicsDataSource {
   /// Storage opens lazily on the first access so that constructing the
   /// datasource never requires a configured platform.

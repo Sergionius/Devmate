@@ -21,7 +21,7 @@ abstract interface class ProgressLocalDatasource {
 /// by earlier versions. Undecodable documents fall back to empty progress
 /// and entries with unexpected values are dropped, instead of crashing
 /// startup.
-@lazySingleton
+@LazySingleton(as: ProgressLocalDatasource)
 class LocalProgressDatasource implements ProgressLocalDatasource {
   /// Storage opens lazily on the first access so that constructing the
   /// datasource never requires a configured platform.

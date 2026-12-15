@@ -277,19 +277,19 @@ Neither direct imports nor indirect callbacks may be used to connect one feature
 - Create: `test/app/di/injection_test.dart`
 - Create: `test/support/test_dependencies.dart`
 
-- [ ] Replace manual registrations of application-owned Data implementations with Injectable-generated registrations.
-- [ ] Register repository implementations against their Domain interfaces.
-- [ ] Register shared datasources, repositories, and stateless infrastructure with appropriate singleton lifetimes.
-- [ ] Use Injectable modules for external dependencies and infrastructure that cannot be annotated directly.
-- [ ] Keep GetIt and Injectable imports out of Domain entities, repository interfaces, and use cases.
-- [ ] Register pure Domain use cases through composition modules where dependency construction is required.
-- [ ] Separate runtime configuration from dependency registration, including the saved catalog language required when selecting built-in topics.
-- [ ] Preserve startup ordering without introducing duplicate catalog or progress repository instances.
-- [ ] Make test dependency configuration independent of production defaults and real platform services.
-- [ ] Support isolated GetIt instances or deterministic container reset between application-level tests.
-- [ ] Define ownership and cleanup for registered resources with subscriptions, database connections, clients, and controllers.
-- [ ] Remove manual registrations superseded by generated registrations in the same task.
-- [ ] Regenerate Injectable configuration and verify that each registered Domain contract resolves to the intended implementation.
+- [x] Replace manual registrations of application-owned Data implementations with Injectable-generated registrations.
+- [x] Register repository implementations against their Domain interfaces.
+- [x] Register shared datasources, repositories, and stateless infrastructure with appropriate singleton lifetimes.
+- [x] Use Injectable modules for external dependencies and infrastructure that cannot be annotated directly.
+- [x] Keep GetIt and Injectable imports out of Domain entities, repository interfaces, and use cases.
+- [x] Register pure Domain use cases through composition modules where dependency construction is required.
+- [x] Separate runtime configuration from dependency registration, including the saved catalog language required when selecting built-in topics.
+- [x] Preserve startup ordering without introducing duplicate catalog or progress repository instances.
+- [x] Make test dependency configuration independent of production defaults and real platform services.
+- [x] Support isolated GetIt instances or deterministic container reset between application-level tests.
+- [x] Define ownership and cleanup for registered resources with subscriptions, database connections, clients, and controllers.
+- [x] Remove manual registrations superseded by generated registrations in the same task.
+- [x] Regenerate Injectable configuration and verify that each registered Domain contract resolves to the intended implementation.
 
 ### Task 6: Replace storage-shaped settings contracts with typed preferences
 

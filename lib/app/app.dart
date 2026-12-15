@@ -9,6 +9,7 @@ import '../features/ai_settings/domain/repositories/ai_settings_repository.dart'
 import '../features/ai_settings/domain/repositories/connection_tester.dart';
 import '../features/backup/data/repositories/backup_codec_impl.dart';
 import '../features/backup/domain/repositories/backup_codec.dart';
+import '../features/backup/domain/repositories/backup_repository.dart';
 import '../features/catalog/presentation/cubit/catalog_cubit.dart';
 import '../features/chat/data/repositories/chat_reply_parser_impl.dart';
 import '../features/chat/data/repositories/chat_session_factory_impl.dart';
@@ -42,6 +43,7 @@ class DevmateApp extends StatelessWidget {
     SettingsCubit? settings,
     this.locale,
     this.chatHistory,
+    this.backupRepository,
     this.environment,
     ConnectionTester connectionTester = const ConnectionTesterImpl(),
     BackupCodec backupCodec = const BackupCodecImpl(),
@@ -56,6 +58,7 @@ class DevmateApp extends StatelessWidget {
          chatHistory: chatHistory,
          connectionTester: connectionTester,
          backupCodec: backupCodec,
+         backupRepository: backupRepository,
          replyParser: replyParser,
          sessionFactory: sessionFactory,
        ) {
@@ -71,6 +74,7 @@ class DevmateApp extends StatelessWidget {
   final SettingsCubit? _settings;
 
   final ChatHistoryRepository? chatHistory;
+  final BackupRepository? backupRepository;
 
   @override
   Widget build(BuildContext context) {

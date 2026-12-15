@@ -35,6 +35,8 @@ class ProgressRepositoryImpl implements ProgressRepository {
   TrainingProgress _progress = TrainingProgress.empty;
   Future<void> _pendingWrite = Future<void>.value();
   bool _loaded = false;
+  bool _disposed = false;
+  Future<void>? _disposeFuture;
 
   final StreamController<TrainingProgress> _updates =
       StreamController<TrainingProgress>.broadcast(sync: true);
@@ -51,6 +53,9 @@ class ProgressRepositoryImpl implements ProgressRepository {
   /// failures never break the queue, so a failing write does not cancel
   /// the mutations scheduled after it.
   Future<T> _enqueueWrite<T>(Future<T> Function() write) {
+    if (_disposed) {
+      return Future<T>.error(StateError('Progress repository is disposed'));
+    }
     final result = _pendingWrite.then((_) => write());
     _pendingWrite = result.then<void>(
       (_) {},
@@ -64,6 +69,16 @@ class ProgressRepositoryImpl implements ProgressRepository {
   void _publish(TrainingProgress updated) {
     _progress = updated;
     _updates.add(updated);
+  }
+
+  /// Waits for queued writes and closes the observable stream when the
+  /// application container releases this repository.
+  Future<void> dispose() => _disposeFuture ??= _dispose();
+
+  Future<void> _dispose() async {
+    _disposed = true;
+    await _pendingWrite;
+    await _updates.close();
   }
 
   @override

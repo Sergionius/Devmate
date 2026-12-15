@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:injectable/injectable.dart';
 import 'package:sembast/sembast.dart';
 
 import '../../../chat/data/datasources/llm_chat_provider.dart';
@@ -349,5 +350,14 @@ class ChatHistoryRepository {
         }
       }
     });
+  }
+
+  /// Closes the lazily opened database when the owning GetIt container resets.
+  @disposeMethod
+  Future<void> close() async {
+    final opened = _database;
+    if (opened == null) return;
+    await (await opened).close();
+    _database = null;
   }
 }

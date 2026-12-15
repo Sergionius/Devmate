@@ -1,3 +1,5 @@
+import 'package:injectable/injectable.dart';
+
 import '../../../chat_history/data/mappers/chat_message_mapper.dart';
 import '../../domain/repositories/chat_session.dart';
 import '../../domain/repositories/chat_session_factory.dart';
@@ -5,6 +7,7 @@ import '../datasources/chat_tools.dart';
 import '../datasources/llm_chat_provider.dart';
 import 'provider_chat_session.dart';
 
+@LazySingleton(as: ChatSessionFactory)
 class ChatSessionFactoryImpl implements ChatSessionFactory {
   const ChatSessionFactoryImpl();
 

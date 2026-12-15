@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:injectable/injectable.dart';
+
 import '../../../chat_history/data/mappers/chat_message_mapper.dart';
 import '../../../chat_history/data/repositories/chat_history_repository.dart';
 import '../../../chat_history/domain/entities/chat_archive.dart';
@@ -9,6 +11,7 @@ import '../../domain/repositories/backup_codec.dart';
 import '../datasources/data_transfer.dart';
 
 /// The existing version-1 JSON envelope, mapped to immutable domain snapshots.
+@LazySingleton(as: BackupCodec)
 class BackupCodecImpl implements BackupCodec {
   const BackupCodecImpl();
 

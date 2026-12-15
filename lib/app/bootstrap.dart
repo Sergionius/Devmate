@@ -6,9 +6,11 @@ import '../core/platform/app_environment.dart';
 import '../features/ai_settings/domain/repositories/ai_settings_repository.dart';
 import '../features/ai_settings/domain/repositories/connection_tester.dart';
 import '../features/backup/domain/repositories/backup_codec.dart';
+import '../features/backup/domain/repositories/backup_repository.dart';
 import '../features/catalog/data/datasources/question_catalog.dart';
 import '../features/catalog/data/datasources/user_topics_local_datasource.dart';
 import '../features/catalog/data/repositories/catalog_repository_impl.dart';
+import '../features/catalog/domain/repositories/catalog_repository.dart';
 import '../features/catalog/presentation/cubit/catalog_cubit.dart';
 import '../features/chat/domain/repositories/chat_reply_parser.dart';
 import '../features/chat/domain/repositories/chat_session_factory.dart';
@@ -54,31 +56,50 @@ Future<DevmateApp> bootstrap() async {
       settings.state.language.locale?.languageCode ??
       WidgetsBinding.instance.platformDispatcher.locale.languageCode;
   final catalog = CatalogRepositoryImpl(
-    userTopicsRepository: getIt<LocalUserTopicsDataSource>(),
+    userTopicsRepository: getIt<UserTopicsDataSource>(),
     baseTopics: questionCatalogFor(catalogLanguage),
+  );
+  // Built-in topics depend on saved runtime language, so this repository is
+  // created and registered here before contextual progress is constructed.
+  getIt.registerSingleton<CatalogRepository>(
+    catalog,
+    dispose: (_) => catalog.dispose(),
   );
   // Application-scoped observability for the catalog snapshot; registered
   // so the container exposes the same lifetime contract as the other
   // shared dependencies.
   final catalogCubit = CatalogCubit(catalog);
-  getIt.registerSingleton<CatalogCubit>(catalogCubit);
+  getIt.registerSingleton<CatalogCubit>(
+    catalogCubit,
+    dispose: (cubit) => cubit.close(),
+  );
 
   // Shares the loaded catalog so progress only tracks questions that still
   // exist; the datasource comes from the DI container.
   final progressRepository = ProgressRepositoryImpl(
-    localDatasource: getIt<LocalProgressDatasource>(),
+    localDatasource: getIt<ProgressLocalDatasource>(),
     catalogRepository: catalog,
   );
+  // Progress normalization depends on the runtime-selected catalog instance.
+  getIt.registerSingleton<ProgressRepository>(
+    progressRepository,
+    dispose: (_) => progressRepository.dispose(),
+  );
   final training = TrainingCubit(progressRepository);
-  getIt.registerSingleton<ProgressRepository>(progressRepository);
-  getIt.registerSingleton<TrainingCubit>(training);
+  getIt.registerSingleton<TrainingCubit>(
+    training,
+    dispose: (cubit) => cubit.close(),
+  );
 
   await catalogCubit.load();
 
   // Progress loading starts after the catalog is loaded, as before.
   unawaited(training.load());
 
-  getIt.registerSingleton<SettingsCubit>(settings);
+  getIt.registerSingleton<SettingsCubit>(
+    settings,
+    dispose: (cubit) => cubit.close(),
+  );
 
   return DevmateApp(
     environment: environment,
@@ -86,7 +107,8 @@ Future<DevmateApp> bootstrap() async {
     llmSettings: llmSettings,
     catalog: catalogCubit,
     settings: settings,
-    chatHistory: ChatHistoryRepository(),
+    chatHistory: getIt<ChatHistoryRepository>(),
+    backupRepository: getIt<BackupRepository>(),
     connectionTester: getIt<ConnectionTester>(),
     backupCodec: getIt<BackupCodec>(),
     replyParser: getIt<ChatReplyParser>(),
