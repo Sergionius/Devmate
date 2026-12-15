@@ -213,6 +213,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importFailed => 'Failed to import questions';
 
   @override
+  String get questionImportPartialFailure =>
+      'Import failed. Some catalog data may already have changed.';
+
+  @override
+  String get questionsExportFailed => 'Failed to export questions.';
+
+  @override
   String get resetTopicProgress => 'Reset topic progress';
 
   @override
@@ -250,6 +257,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get resetFailed => 'Failed to complete the reset';
 
   @override
+  String get resetPartialFailure =>
+      'Reset failed. Some data may already have changed.';
+
+  @override
   String get cancelAction => 'Cancel';
 
   @override
@@ -273,6 +284,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get backupSectionTitle => 'Full backup';
+
+  @override
+  String get backupExportFailed => 'Failed to create the backup.';
 
   @override
   String get backupHint =>

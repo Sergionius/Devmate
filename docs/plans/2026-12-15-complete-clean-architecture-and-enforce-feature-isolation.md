@@ -520,21 +520,21 @@ Neither direct imports nor indirect callbacks may be used to connect one feature
 - Modify: `test/features/backup/backup_repository_impl_test.dart`
 - Create: `test/features/backup/backup_cubit_test.dart`
 
-- [ ] Remove remaining Chat History Data imports from Backup Data.
-- [ ] Serialize and deserialize backup archives through typed Domain snapshots and backup-owned mapping.
-- [ ] Remove raw catalog JSON payloads, untyped preference maps, and storage-shaped AI settings from `BackupDocument`.
-- [ ] Represent exported AI configuration using only permitted non-secret values.
-- [ ] Keep the existing `devmate-backup` version 1 envelope and question export format entirely compatible.
-- [ ] Keep reference IDs intact when restoring complete backups.
-- [ ] Return typed results for parsing, validation, importing, exporting, merging, resetting, and restoring.
-- [ ] Preserve the existing sequential restore semantics and distinguish partial restoration from validation failure.
-- [ ] Preserve merge behavior, including the existing treatment of preferences, AI configuration, and chat history.
-- [ ] Move restore coordination and operation outcome handling out of the screen.
-- [ ] Remove `onPreferencesRestored` callbacks and rely on the shared preference snapshot established earlier.
-- [ ] Replace the generic public `BackupCubit.run` business-operation wrapper with explicit commands and observable operation state.
-- [ ] Keep file selection, platform sharing, clipboard access, dialogs, confirmations, and navigation in the appropriate UI or platform adapters.
-- [ ] Ensure overlapping destructive operations cannot run concurrently.
-- [ ] Verify existing backup fixtures remain readable and exported data excludes all credentials.
+- [x] Remove remaining Chat History Data imports from Backup Data.
+- [x] Serialize and deserialize backup archives through typed Domain snapshots and backup-owned mapping.
+- [x] Remove raw catalog JSON payloads, untyped preference maps, and storage-shaped AI settings from `BackupDocument`.
+- [x] Represent exported AI configuration using only permitted non-secret values.
+- [x] Keep the existing `devmate-backup` version 1 envelope and question export format entirely compatible.
+- [x] Keep reference IDs intact when restoring complete backups.
+- [x] Return typed results for parsing, validation, importing, exporting, merging, resetting, and restoring.
+- [x] Preserve the existing sequential restore semantics and distinguish partial restoration from validation failure.
+- [x] Preserve merge behavior, including the existing treatment of preferences, AI configuration, and chat history.
+- [x] Move restore coordination and operation outcome handling out of the screen.
+- [x] Remove `onPreferencesRestored` callbacks and rely on the shared preference snapshot established earlier.
+- [x] Replace the generic public `BackupCubit.run` business-operation wrapper with explicit commands and observable operation state.
+- [x] Keep file selection, platform sharing, clipboard access, dialogs, confirmations, and navigation in the appropriate UI or platform adapters.
+- [x] Ensure overlapping destructive operations cannot run concurrently.
+- [x] Verify existing backup fixtures remain readable and exported data excludes all credentials.
 
 ### Task 12: Simplify ChatCubit and model chat scenarios explicitly
 

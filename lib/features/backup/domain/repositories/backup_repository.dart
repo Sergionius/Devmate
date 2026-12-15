@@ -1,20 +1,19 @@
+import '../../../../core/result/result.dart';
 import '../entities/backup_document.dart';
-
-/// A restore failed after mutations began; some stores may already be changed.
-class BackupRestoreException implements Exception {
-  const BackupRestoreException();
-}
 
 /// Coordinates the existing catalog, progress, preferences, and chat stores.
 abstract interface class BackupRepository {
-  String exportQuestions();
-  Future<void> importQuestions(String source, {required bool replace});
-  Future<String> createBackup({
+  Result<String> exportQuestions();
+  Future<Result<void>> importQuestions(String source, {required bool replace});
+  Future<Result<String>> createBackup({
     required bool includeChats,
     required DateTime now,
   });
-  BackupDocument parseBackup(String source);
-  Future<void> restoreBackup(BackupDocument document, {required bool merge});
-  Future<void> resetProgress();
-  Future<void> resetAll();
+  Result<BackupDocument> parseBackup(String source);
+  Future<Result<void>> restoreBackup(
+    BackupDocument document, {
+    required bool merge,
+  });
+  Future<Result<void>> resetProgress();
+  Future<Result<void>> resetAll();
 }

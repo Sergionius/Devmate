@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$BackupState {
 
- bool get working;
+ BackupOperation get operation;
 /// Create a copy of BackupState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -27,20 +27,20 @@ $BackupStateCopyWith<BackupState> get copyWith => _$BackupStateCopyWithImpl<Back
 @override
 bool operator ==(Object other) {
   final _this = this as BackupState;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is BackupState&&(identical(other.working, _this.working) || other.working == _this.working));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is BackupState&&(identical(other.operation, _this.operation) || other.operation == _this.operation));
 }
 
 
 @override
 int get hashCode {
   final _this = this as BackupState;
-  return Object.hash(runtimeType,_this.working);
+  return Object.hash(runtimeType,_this.operation);
 }
 
 @override
 String toString() {
   final _this = this as BackupState;
-  return 'BackupState(working: ${_this.working})';
+  return 'BackupState(operation: ${_this.operation})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $BackupStateCopyWith<$Res>  {
   factory $BackupStateCopyWith(BackupState value, $Res Function(BackupState) _then) = _$BackupStateCopyWithImpl;
 @useResult
 $Res call({
- bool working
+ BackupOperation operation
 });
 
 
@@ -68,10 +68,10 @@ class _$BackupStateCopyWithImpl<$Res>
 
 /// Create a copy of BackupState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? working = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? operation = null,}) {
   return _then(BackupState(
-working: null == working ? _self.working : working // ignore: cast_nullable_to_non_nullable
-as bool,
+operation: null == operation ? _self.operation : operation // ignore: cast_nullable_to_non_nullable
+as BackupOperation,
   ));
 }
 
@@ -156,10 +156,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool working)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( BackupOperation operation)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _BackupState() when $default != null:
-return $default(_that.working);case _:
+return $default(_that.operation);case _:
   return orElse();
 
 }
@@ -177,10 +177,10 @@ return $default(_that.working);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool working)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( BackupOperation operation)  $default,) {final _that = this;
 switch (_that) {
 case _BackupState():
-return $default(_that.working);case _:
+return $default(_that.operation);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -197,10 +197,10 @@ return $default(_that.working);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool working)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( BackupOperation operation)?  $default,) {final _that = this;
 switch (_that) {
 case _BackupState() when $default != null:
-return $default(_that.working);case _:
+return $default(_that.operation);case _:
   return null;
 
 }
@@ -212,10 +212,10 @@ return $default(_that.working);case _:
 
 
 class _BackupState implements BackupState {
-  const _BackupState({this.working = false});
+  const _BackupState({this.operation = BackupOperation.idle});
   
 
-@override@JsonKey() final  bool working;
+@override@JsonKey() final  BackupOperation operation;
 
 /// Create a copy of BackupState
 /// with the given fields replaced by the non-null parameter values.
@@ -227,18 +227,18 @@ _$BackupStateCopyWith<_BackupState> get copyWith => __$BackupStateCopyWithImpl<_
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _BackupState&&(identical(other.working, working) || other.working == working));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _BackupState&&(identical(other.operation, operation) || other.operation == operation));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,working);
+    return Object.hash(runtimeType,operation);
 }
 
 @override
 String toString() {
-    return 'BackupState(working: $working)';
+    return 'BackupState(operation: $operation)';
 }
 
 
@@ -249,7 +249,7 @@ abstract mixin class _$BackupStateCopyWith<$Res> implements $BackupStateCopyWith
   factory _$BackupStateCopyWith(_BackupState value, $Res Function(_BackupState) _then) = __$BackupStateCopyWithImpl;
 @override @useResult
 $Res call({
- bool working
+ BackupOperation operation
 });
 
 
@@ -266,10 +266,10 @@ class __$BackupStateCopyWithImpl<$Res>
 
 /// Create a copy of BackupState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? working = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? operation = null,}) {
   return _then(_BackupState(
-working: null == working ? _self.working : working // ignore: cast_nullable_to_non_nullable
-as bool,
+operation: null == operation ? _self.operation : operation // ignore: cast_nullable_to_non_nullable
+as BackupOperation,
   ));
 }
 

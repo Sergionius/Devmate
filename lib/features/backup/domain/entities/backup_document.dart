@@ -1,6 +1,7 @@
 import '../../../catalog/domain/entities/catalog_snapshot.dart';
 import '../../../chat_history/domain/entities/chat_archive.dart';
 import '../../../settings/domain/entities/app_preferences.dart';
+import 'backup_ai_configuration.dart';
 
 /// Validated, version-independent view of an imported backup.
 class BackupDocument {
@@ -8,11 +9,10 @@ class BackupDocument {
     required this.catalog,
     required Map<String, int> scores,
     this.preferences,
-    Map<String, String>? ai,
+    this.ai,
     List<ChatArchiveSnapshot>? chats,
     this.exportedAt,
   }) : scores = Map.unmodifiable(scores),
-       ai = ai == null ? null : Map.unmodifiable(ai),
        chats = chats == null ? null : List.unmodifiable(chats);
 
   /// User-owned catalog content, independent of the backup JSON envelope.
@@ -21,7 +21,7 @@ class BackupDocument {
 
   /// Null means the backup omitted preferences entirely.
   final AppPreferencesBackup? preferences;
-  final Map<String, String>? ai;
+  final BackupAiConfiguration? ai;
 
   /// Null means history was omitted; an empty list explicitly replaces it.
   final List<ChatArchiveSnapshot>? chats;

@@ -470,6 +470,18 @@ abstract class AppLocalizations {
   /// **'Не удалось импортировать вопросы'**
   String get importFailed;
 
+  /// No description provided for @questionImportPartialFailure.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось импортировать вопросы. Часть каталога могла измениться.'**
+  String get questionImportPartialFailure;
+
+  /// No description provided for @questionsExportFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось экспортировать вопросы.'**
+  String get questionsExportFailed;
+
   /// No description provided for @resetTopicProgress.
   ///
   /// In ru, this message translates to:
@@ -536,6 +548,12 @@ abstract class AppLocalizations {
   /// **'Не удалось завершить сброс'**
   String get resetFailed;
 
+  /// No description provided for @resetPartialFailure.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось завершить сброс. Часть данных могла измениться.'**
+  String get resetPartialFailure;
+
   /// No description provided for @cancelAction.
   ///
   /// In ru, this message translates to:
@@ -583,6 +601,12 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Полный бэкап'**
   String get backupSectionTitle;
+
+  /// No description provided for @backupExportFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось создать бэкап.'**
+  String get backupExportFailed;
 
   /// No description provided for @backupHint.
   ///

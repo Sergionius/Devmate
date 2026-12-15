@@ -1,7 +1,5 @@
 import 'dart:convert';
 
-import 'package:injectable/injectable.dart';
-
 import '../../../../core/errors/app_failure.dart';
 import '../../../../core/result/result.dart';
 import '../../../ai_settings/domain/entities/llm_settings.dart';
@@ -10,14 +8,15 @@ import '../../../ai_settings/domain/repositories/connection_tester.dart';
 import '../datasources/chat_tools.dart';
 import '../datasources/llm_chat_provider.dart';
 
+typedef SearchToolsFactory = ChatTools Function(SearchConfiguration settings);
+
 ChatTools _createSearchTools(SearchConfiguration settings) =>
     ChatTools(searchConfiguration: settings);
 
-@LazySingleton(as: ConnectionTester)
 class ConnectionTesterImpl implements ConnectionTester {
   const ConnectionTesterImpl({this.searchToolsFactory});
 
-  final ChatTools Function(SearchConfiguration settings)? searchToolsFactory;
+  final SearchToolsFactory? searchToolsFactory;
 
   @override
   Future<Result<LlmErrorKind?>> testLlm(LlmSettings settings) async =>

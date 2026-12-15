@@ -213,6 +213,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get importFailed => 'Не удалось импортировать вопросы';
 
   @override
+  String get questionImportPartialFailure =>
+      'Не удалось импортировать вопросы. Часть каталога могла измениться.';
+
+  @override
+  String get questionsExportFailed => 'Не удалось экспортировать вопросы.';
+
+  @override
   String get resetTopicProgress => 'Сбросить прогресс раздела';
 
   @override
@@ -250,6 +257,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get resetFailed => 'Не удалось завершить сброс';
 
   @override
+  String get resetPartialFailure =>
+      'Не удалось завершить сброс. Часть данных могла измениться.';
+
+  @override
   String get cancelAction => 'Отмена';
 
   @override
@@ -273,6 +284,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get backupSectionTitle => 'Полный бэкап';
+
+  @override
+  String get backupExportFailed => 'Не удалось создать бэкап.';
 
   @override
   String get backupHint =>

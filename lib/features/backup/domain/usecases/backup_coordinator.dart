@@ -1,3 +1,4 @@
+import '../../../../core/errors/app_failure.dart';
 import '../../../../core/result/result.dart';
 import '../../../ai_settings/domain/entities/llm_settings.dart';
 import '../../../ai_settings/domain/repositories/ai_settings_repository.dart';
@@ -7,7 +8,9 @@ import '../../../catalog/domain/repositories/catalog_transfer.dart';
 import '../../../chat_history/domain/repositories/chat_history_access.dart';
 import '../../../settings/domain/repositories/preferences_repository.dart';
 import '../../../training/domain/repositories/progress_repository.dart';
+import '../entities/backup_ai_configuration.dart';
 import '../entities/backup_document.dart';
+import '../entities/backup_failure.dart';
 import '../repositories/backup_codec.dart';
 import '../repositories/backup_repository.dart';
 
@@ -32,144 +35,225 @@ class BackupCoordinator implements BackupRepository {
   final ChatHistoryAccess? chatHistory;
 
   @override
-  String exportQuestions() =>
-      catalogCodec.encodeSnapshot(catalog.exportSnapshot());
+  Result<String> exportQuestions() {
+    try {
+      return Result.success(
+        catalogCodec.encodeSnapshot(catalog.exportSnapshot()),
+      );
+    } on FormatException {
+      return const Result.failure(BackupFailure.invalidDocument());
+    } on Exception {
+      return const Result.failure(BackupFailure.operationFailed());
+    }
+  }
 
   @override
-  Future<void> importQuestions(String source, {required bool replace}) async {
-    if (replace) {
-      await _requireProgress(progress.load());
-      await _requireCatalogSuccess(
-        catalog.replaceWithImport(catalogCodec.decodeImport(source)),
-      );
-      await progress.resetProgress();
-    } else {
-      await _requireCatalogSuccess(
-        catalog.mergeImport(catalogCodec.decodeImport(source)),
+  Future<Result<void>> importQuestions(
+    String source, {
+    required bool replace,
+  }) async {
+    var mutationStarted = false;
+    try {
+      final imported = catalogCodec.decodeImport(source);
+      if (!replace) {
+        mutationStarted = true;
+        final merged = await catalog.mergeImport(imported);
+        return merged.isFailure
+            ? _restoreFailure(merged, mutationStarted)
+            : merged;
+      }
+
+      final loaded = await progress.load();
+      if (loaded.isFailure) return loaded;
+      mutationStarted = true;
+      final replaced = await catalog.replaceWithImport(imported);
+      if (replaced.isFailure) return _restoreFailure(replaced, mutationStarted);
+      final reset = await progress.resetProgress();
+      if (reset.isFailure) {
+        return const Result.failure(BackupFailure.partialRestore());
+      }
+      return Result.voidSuccess();
+    } on FormatException {
+      return const Result.failure(BackupFailure.invalidDocument());
+    } on Exception {
+      return Result.failure(
+        mutationStarted
+            ? const BackupFailure.partialRestore()
+            : const BackupFailure.operationFailed(),
       );
     }
   }
 
   @override
-  Future<String> createBackup({
+  Future<Result<String>> createBackup({
     required bool includeChats,
     required DateTime now,
   }) async {
-    await _requireProgress(progress.load());
-    final aiResult = await aiSettings.load();
-    if (aiResult case Failure<LlmSettings>(:final failure)) throw failure;
-    final ai = (aiResult as Success<LlmSettings>).value;
-    final chatsResult = includeChats ? await chatHistory?.export() : null;
-    if (chatsResult?.failureOrNull case final failure?) throw failure;
-    final chats = chatsResult?.valueOrNull;
-    final preferencesResult = await preferences?.exportBackup();
-    if (preferencesResult?.failureOrNull case final failure?) {
-      throw failure;
+    try {
+      final progressResult = await progress.load();
+      if (progressResult case Failure<void>(:final failure)) {
+        return Result.failure(failure);
+      }
+      final aiResult = await aiSettings.load();
+      if (aiResult case Failure<LlmSettings>(:final failure)) {
+        return Result.failure(failure);
+      }
+      final ai = (aiResult as Success<LlmSettings>).value;
+      final chatsResult = includeChats ? await chatHistory?.export() : null;
+      if (chatsResult?.failureOrNull case final failure?) {
+        return Result.failure(failure);
+      }
+      final preferencesResult = await preferences?.exportBackup();
+      if (preferencesResult?.failureOrNull case final failure?) {
+        return Result.failure(failure);
+      }
+      return codec.encode(
+        BackupDocument(
+          catalog: catalog.exportSnapshot(),
+          scores: progress.progress.scores,
+          exportedAt: now.toUtc().toIso8601String(),
+          preferences: preferencesResult?.valueOrNull,
+          chats: chatsResult?.valueOrNull,
+          ai: BackupAiConfiguration(
+            baseUrl: ai.baseUrl.isEmpty ? null : ai.baseUrl,
+            model: ai.model.isEmpty ? null : ai.model,
+          ),
+        ),
+      );
+    } on Exception {
+      return const Result.failure(BackupFailure.operationFailed());
     }
-    return codec.encode(
-      BackupDocument(
-        catalog: catalog.exportSnapshot(),
-        scores: progress.progress.scores,
-        exportedAt: now.toUtc().toIso8601String(),
-        preferences: preferencesResult?.valueOrNull,
-        chats: chats,
-        ai: {
-          if (ai.baseUrl.isNotEmpty) 'baseUrl': ai.baseUrl,
-          if (ai.model.isNotEmpty) 'model': ai.model,
-        },
-      ),
-    );
   }
 
   @override
-  BackupDocument parseBackup(String source) {
-    final backup = codec.decode(source);
-    return backup;
-  }
+  Result<BackupDocument> parseBackup(String source) => codec.decode(source);
 
   @override
-  Future<void> restoreBackup(
+  Future<Result<void>> restoreBackup(
     BackupDocument backup, {
     required bool merge,
   }) async {
+    var mutationStarted = false;
     try {
-      await _requireProgress(progress.load());
+      final loaded = await progress.load();
+      if (loaded.isFailure) return loaded;
+
       if (merge) {
         if (backup.topicCount > 0) {
-          await _requireCatalogSuccess(
-            catalog.mergeImport(CatalogImport.fromSnapshot(backup.catalog)),
+          mutationStarted = true;
+          final imported = await catalog.mergeImport(
+            CatalogImport.fromSnapshot(backup.catalog),
           );
+          if (imported.isFailure) {
+            return _restoreFailure(imported, mutationStarted);
+          }
         }
-        await _requireProgress(
-          progress.restoreProgress(backup.scores, merge: true),
+        mutationStarted = true;
+        final restoredProgress = await progress.restoreProgress(
+          backup.scores,
+          merge: true,
         );
-        if (backup.chats != null) {
-          await _requireHistory(
-            chatHistory?.import(backup.chats!, merge: true),
-          );
+        if (restoredProgress.isFailure) {
+          return _restoreFailure(restoredProgress, mutationStarted);
         }
-        return;
+        if (backup.chats != null) {
+          final chats = await chatHistory?.import(backup.chats!, merge: true);
+          if (chats?.isFailure ?? false) {
+            return _restoreFailure(chats!, mutationStarted);
+          }
+        }
+        return Result.voidSuccess();
       }
-      await _requireCatalogSuccess(catalog.restoreSnapshot(backup.catalog));
-      await _requireProgress(progress.restoreProgress(backup.scores));
+
+      mutationStarted = true;
+      final catalogResult = await catalog.restoreSnapshot(backup.catalog);
+      if (catalogResult.isFailure) {
+        return _restoreFailure(catalogResult, mutationStarted);
+      }
+      final progressResult = await progress.restoreProgress(backup.scores);
+      if (progressResult.isFailure) {
+        return _restoreFailure(progressResult, mutationStarted);
+      }
       final preferencesResult = await preferences?.restoreBackup(
         backup.preferences,
       );
       if (preferencesResult?.isFailure ?? false) {
-        throw preferencesResult!.failureOrNull!;
+        return _restoreFailure(preferencesResult!, mutationStarted);
       }
       if (backup.chats != null) {
-        await _requireHistory(chatHistory?.import(backup.chats!, merge: false));
+        final chats = await chatHistory?.import(backup.chats!, merge: false);
+        if (chats?.isFailure ?? false) {
+          return _restoreFailure(chats!, mutationStarted);
+        }
       }
       final ai = backup.ai;
-      if (ai != null &&
-          (ai.containsKey('baseUrl') || ai.containsKey('model'))) {
+      if (ai != null && !ai.isEmpty) {
         final currentResult = await aiSettings.load();
         if (currentResult case Failure<LlmSettings>(:final failure)) {
-          throw failure;
+          return _partial(failure, mutationStarted);
         }
         final current = (currentResult as Success<LlmSettings>).value;
         final saveResult = await aiSettings.save(
           current.copyWith(
-            baseUrl: ai['baseUrl'] ?? current.baseUrl,
-            model: ai['model'] ?? current.model,
+            baseUrl: ai.baseUrl ?? current.baseUrl,
+            model: ai.model ?? current.model,
           ),
         );
-        if (saveResult case Failure<void>(:final failure)) throw failure;
+        if (saveResult.isFailure) return _restoreFailure(saveResult, true);
       }
-    } catch (_) {
-      throw const BackupRestoreException();
+      return Result.voidSuccess();
+    } on Exception {
+      return Result.failure(
+        mutationStarted
+            ? const BackupFailure.partialRestore()
+            : const BackupFailure.operationFailed(),
+      );
     }
   }
 
-  Future<void> _requireCatalogSuccess(Future<Result<void>> operation) async {
-    final result = await operation;
-    if (result case Failure<void>(:final failure)) throw failure;
-  }
+  Result<void> _restoreFailure<T>(Result<T> result, bool mutationStarted) =>
+      _partial(result.failureOrNull!, mutationStarted);
 
-  Future<void> _requireHistory(Future<Result<void>>? operation) async {
-    if (operation == null) return;
-    final result = await operation;
-    if (result case Failure<void>(:final failure)) throw failure;
-  }
+  Result<void> _partial(AppFailure failure, bool mutationStarted) =>
+      mutationStarted
+      ? const Result.failure(BackupFailure.partialRestore())
+      : Result.failure(failure);
 
-  Future<void> _requireProgress(Future<Result<void>> operation) async {
-    final result = await operation;
-    if (result case Failure<void>(:final failure)) throw failure;
+  @override
+  Future<Result<void>> resetProgress() async {
+    try {
+      final loaded = await progress.load();
+      if (loaded.isFailure) return loaded;
+      return await progress.resetProgress();
+    } on Exception {
+      return const Result.failure(BackupFailure.operationFailed());
+    }
   }
 
   @override
-  Future<void> resetProgress() async {
-    await _requireProgress(progress.load());
-    await _requireProgress(progress.resetProgress());
-  }
-
-  @override
-  Future<void> resetAll() async {
-    await progress.load();
-    await _requireCatalogSuccess(catalog.resetCatalog());
-    await _requireProgress(progress.resetProgress());
-    final clearResult = await aiSettings.clear();
-    if (clearResult case Failure<void>(:final failure)) throw failure;
+  Future<Result<void>> resetAll() async {
+    var mutated = false;
+    try {
+      final loaded = await progress.load();
+      if (loaded.isFailure) return loaded;
+      mutated = true;
+      final catalogResult = await catalog.resetCatalog();
+      if (catalogResult.isFailure) {
+        return _restoreFailure(catalogResult, mutated);
+      }
+      final progressResult = await progress.resetProgress();
+      if (progressResult.isFailure) {
+        return _restoreFailure(progressResult, mutated);
+      }
+      final clearResult = await aiSettings.clear();
+      if (clearResult.isFailure) return _restoreFailure(clearResult, mutated);
+      return Result.voidSuccess();
+    } on Exception {
+      return Result.failure(
+        mutated
+            ? const BackupFailure.partialRestore()
+            : const BackupFailure.operationFailed(),
+      );
+    }
   }
 }

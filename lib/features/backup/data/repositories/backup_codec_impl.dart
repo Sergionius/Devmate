@@ -2,11 +2,14 @@ import 'dart:convert';
 
 import 'package:injectable/injectable.dart';
 
+import '../../../../core/result/result.dart';
 import '../../../catalog/domain/repositories/catalog_codec.dart';
 import '../../../chat_history/domain/entities/chat_archive.dart';
 import '../../../chat_history/domain/entities/chat_summary.dart';
 import '../../../settings/domain/entities/app_preferences.dart';
+import '../../domain/entities/backup_ai_configuration.dart';
 import '../../domain/entities/backup_document.dart';
+import '../../domain/entities/backup_failure.dart';
 import '../../domain/repositories/backup_codec.dart';
 import '../datasources/data_transfer.dart';
 
@@ -18,30 +21,58 @@ class BackupCodecImpl implements BackupCodec {
   final CatalogCodec catalogCodec;
 
   @override
-  BackupDocument decode(String source) {
-    final backup = DevmateBackup.parse(source);
-    final catalog = catalogCodec.decodeSnapshot(jsonEncode(backup.catalog));
-    return BackupDocument(
-      catalog: catalog,
-      scores: backup.scores,
-      preferences: _preferencesFromJson(backup.preferences),
-      ai: backup.ai,
-      chats: backup.chats?.map(_toSnapshot).toList(),
-      exportedAt: backup.exportedAt,
-    );
+  Result<BackupDocument> decode(String source) {
+    try {
+      final backup = DevmateBackup.parse(source);
+      final catalog = catalogCodec.decodeSnapshot(jsonEncode(backup.catalog));
+      return Result.success(
+        BackupDocument(
+          catalog: catalog,
+          scores: backup.scores,
+          preferences: _preferencesFromJson(backup.preferences),
+          ai: _aiFromJson(backup.ai),
+          chats: backup.chats?.map(_toSnapshot).toList(),
+          exportedAt: backup.exportedAt,
+        ),
+      );
+    } on FormatException {
+      return const Result.failure(BackupFailure.invalidDocument());
+    }
   }
 
   @override
-  String encode(BackupDocument document) => DevmateBackup(
-    catalog: jsonDecode(
-      catalogCodec.encodeSnapshot(document.catalog),
-    ) as Map<String, dynamic>,
-    scores: document.scores,
-    preferences: _preferencesToJson(document.preferences),
-    ai: document.ai,
-    chats: document.chats?.map(_toBackup).toList(),
-    exportedAt: document.exportedAt,
-  ).encode();
+  Result<String> encode(BackupDocument document) {
+    try {
+      return Result.success(
+        DevmateBackup(
+          catalog: jsonDecode(
+            catalogCodec.encodeSnapshot(document.catalog),
+          ) as Map<String, dynamic>,
+          scores: document.scores,
+          preferences: _preferencesToJson(document.preferences),
+          ai: _aiToJson(document.ai),
+          chats: document.chats?.map(_toBackup).toList(),
+          exportedAt: document.exportedAt,
+        ).encode(),
+      );
+    } on FormatException {
+      return const Result.failure(BackupFailure.invalidDocument());
+    }
+  }
+
+  BackupAiConfiguration? _aiFromJson(Map<String, String>? json) {
+    if (json == null) return null;
+    final result = BackupAiConfiguration(
+      baseUrl: json['baseUrl'],
+      model: json['model'],
+    );
+    return result.isEmpty ? null : result;
+  }
+
+  Map<String, String>? _aiToJson(BackupAiConfiguration? settings) {
+    if (settings == null || settings.isEmpty) return null;
+    return {'baseUrl': ?settings.baseUrl, 'model': ?settings.model};
+  }
 
   AppPreferencesBackup? _preferencesFromJson(Map<String, dynamic>? json) {
     if (json == null) return null;
@@ -64,12 +95,11 @@ class BackupCodecImpl implements BackupCodec {
       };
     }
     final aiDisabled = json['aiDisabled'];
-    final result = AppPreferencesBackup(
+    return AppPreferencesBackup(
       language: language,
       theme: theme,
       aiDisabled: aiDisabled is bool ? aiDisabled : null,
     );
-    return result;
   }
 
   Map<String, dynamic>? _preferencesToJson(AppPreferencesBackup? preferences) {

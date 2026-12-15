@@ -4,6 +4,7 @@ import 'package:injectable/injectable.dart';
 import '../../core/platform/app_environment.dart';
 import '../../features/ai_settings/data/datasources/secure_storage_factory.dart';
 import '../../features/ai_settings/domain/repositories/ai_settings_repository.dart';
+import '../../features/ai_settings/domain/repositories/connection_tester.dart';
 import '../../features/backup/domain/repositories/backup_codec.dart';
 import '../../features/backup/domain/repositories/backup_repository.dart';
 import '../../features/backup/domain/usecases/backup_coordinator.dart';
@@ -12,6 +13,7 @@ import '../../features/catalog/domain/repositories/catalog_editor.dart';
 import '../../features/catalog/domain/repositories/catalog_reader.dart';
 import '../../features/catalog/domain/repositories/catalog_repository.dart';
 import '../../features/catalog/domain/repositories/catalog_transfer.dart';
+import '../../features/chat/data/repositories/connection_tester_impl.dart';
 import '../../features/chat_history/data/repositories/chat_history_repository.dart';
 import '../../features/chat_history/domain/repositories/chat_history_access.dart';
 import '../../features/settings/domain/repositories/preferences_repository.dart';
@@ -23,6 +25,9 @@ void disposeAppEnvironment(AppEnvironment environment) => environment.dispose();
 /// from application-owned implementation annotations.
 @module
 abstract class ExternalModule {
+  @lazySingleton
+  ConnectionTester connectionTester() => const ConnectionTesterImpl();
+
   @lazySingleton
   CatalogReader catalogReader(CatalogRepository repository) => repository;
 
