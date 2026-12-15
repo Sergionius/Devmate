@@ -9,6 +9,8 @@ import '../features/ai_settings/domain/repositories/ai_settings_repository.dart'
 import '../features/catalog/presentation/cubit/catalog_cubit.dart';
 import '../features/catalog/presentation/screens/edit_topic_screen.dart';
 import '../features/catalog/presentation/screens/topic_screen.dart';
+import '../features/chat_history/data/repositories/chat_history_access_impl.dart';
+import '../features/chat_history/presentation/screens/chat_history_screen.dart';
 import '../features/home/presentation/screens/home_screen.dart';
 import '../features/practice/presentation/screens/practice_screen.dart';
 import '../features/search/presentation/screens/search_screen.dart';
@@ -20,7 +22,6 @@ import '../features/settings/presentation/screens/settings_screen.dart';
 import '../features/training/presentation/cubit/training_cubit.dart';
 import '../l10n/l10n.dart';
 import '../ui/ai_settings_screen.dart';
-import '../ui/chat_history_screen.dart';
 import '../ui/chat_screen.dart';
 import '../ui/data_settings_screen.dart';
 import '../ui/vacancy_screen.dart';
@@ -149,7 +150,7 @@ GoRouter createRouter(
       _route(
         path: '/chat/free',
         builder: (context, state) =>
-            ChatHistoryScreen(repository: chatHistory!),
+            ChatHistoryScreen(repository: ChatHistoryAccessImpl(chatHistory!)),
         routes: [
           _route(
             path: ':chatId',
@@ -158,7 +159,7 @@ GoRouter createRouter(
               systemPrompt: context.l10n.freeSystemPrompt,
               intro: context.l10n.freeChatIntro,
               settingsRepository: llmSettings,
-              historyRepository: chatHistory,
+              historyRepository: ChatHistoryAccessImpl(chatHistory!),
               chatId: state.pathParameters['chatId'],
               catalog: catalog.repository,
               progress: training.repository,

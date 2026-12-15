@@ -1,6 +1,7 @@
 import 'package:devmate/core/design_system/design_system.dart';
 import 'package:devmate/data/chat_history_repository.dart';
 import 'package:devmate/data/llm_chat_provider.dart';
+import 'package:devmate/features/chat_history/data/repositories/chat_history_access_impl.dart';
 import 'package:devmate/l10n/app_localizations.dart';
 import 'package:devmate/ui/chat_history_screen.dart';
 import 'package:flutter/foundation.dart';
@@ -30,7 +31,8 @@ void main() {
         ),
         GoRoute(
           path: '/chat/free',
-          builder: (_, _) => ChatHistoryScreen(repository: history),
+          builder: (_, _) =>
+              ChatHistoryScreen(repository: ChatHistoryAccessImpl(history)),
         ),
         GoRoute(
           path: '/chat/free/:chatId',
@@ -92,7 +94,8 @@ void main() {
       routes: [
         GoRoute(
           path: '/',
-          builder: (_, _) => ChatHistoryScreen(repository: history),
+          builder: (_, _) =>
+              ChatHistoryScreen(repository: ChatHistoryAccessImpl(history)),
         ),
         GoRoute(
           path: '/chat/free/:chatId',
@@ -159,7 +162,8 @@ void main() {
         routes: [
           GoRoute(
             path: '/',
-            builder: (_, _) => ChatHistoryScreen(repository: history),
+            builder: (_, _) =>
+                ChatHistoryScreen(repository: ChatHistoryAccessImpl(history)),
           ),
           GoRoute(
             path: '/chat/free/:chatId',

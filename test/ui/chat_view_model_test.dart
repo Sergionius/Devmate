@@ -8,6 +8,7 @@ import 'package:devmate/data/llm_settings.dart';
 import 'package:devmate/data/topic_draft.dart';
 import 'package:devmate/features/catalog/data/datasources/user_topics_local_datasource.dart';
 import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
+import 'package:devmate/features/chat_history/data/repositories/chat_history_access_impl.dart';
 import 'package:devmate/ui/chat_view_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -279,7 +280,7 @@ void main() {
     final settings = await _configuredRepo();
     final model = ChatViewModel(
       settingsRepository: settings,
-      historyRepository: history,
+      historyRepository: ChatHistoryAccessImpl(history),
       chatId: chat.id,
     );
     await model.loadSettings();
@@ -292,7 +293,7 @@ void main() {
 
     final missing = ChatViewModel(
       settingsRepository: settings,
-      historyRepository: history,
+      historyRepository: ChatHistoryAccessImpl(history),
       chatId: 'unknown',
     );
     await missing.loadSettings();
@@ -326,7 +327,7 @@ void main() {
       final chat = await history.create();
       final model = ChatViewModel(
         settingsRepository: settings,
-        historyRepository: history,
+        historyRepository: ChatHistoryAccessImpl(history),
         chatId: chat.id,
       );
       await model.loadSettings();
@@ -343,7 +344,7 @@ void main() {
 
       final restored = ChatViewModel(
         settingsRepository: settings,
-        historyRepository: history,
+        historyRepository: ChatHistoryAccessImpl(history),
         chatId: chat.id,
       );
       await restored.loadSettings();
@@ -386,7 +387,7 @@ void main() {
     final chat = await history.create();
     final model = ChatViewModel(
       settingsRepository: settings,
-      historyRepository: history,
+      historyRepository: ChatHistoryAccessImpl(history),
       chatId: chat.id,
     );
     await model.loadSettings();
@@ -442,7 +443,7 @@ void main() {
       final chat = await history.create();
       final model = ChatViewModel(
         settingsRepository: settings,
-        historyRepository: history,
+        historyRepository: ChatHistoryAccessImpl(history),
         chatId: chat.id,
       );
       addTearDown(model.dispose);
@@ -481,7 +482,7 @@ void main() {
     final chat = await history.create();
     final first = ChatViewModel(
       settingsRepository: settings,
-      historyRepository: history,
+      historyRepository: ChatHistoryAccessImpl(history),
       chatId: chat.id,
     );
     await first.loadSettings();
@@ -494,7 +495,7 @@ void main() {
 
     final reopened = ChatViewModel(
       settingsRepository: settings,
-      historyRepository: history,
+      historyRepository: ChatHistoryAccessImpl(history),
       chatId: chat.id,
     );
     await reopened.loadSettings();
@@ -517,7 +518,7 @@ void main() {
     final chat = await history.create();
     final model = ChatViewModel(
       settingsRepository: await _configuredRepo(),
-      historyRepository: history,
+      historyRepository: ChatHistoryAccessImpl(history),
       chatId: chat.id,
     );
     addTearDown(model.dispose);

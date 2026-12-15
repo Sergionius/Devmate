@@ -14,12 +14,12 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/design_system/design_system.dart';
 import '../core/widgets/platform_ui.dart';
-import '../data/chat_history_repository.dart';
 import '../data/llm_chat_provider.dart';
 import '../data/topic_draft.dart';
 import '../features/ai_settings/domain/entities/llm_settings.dart';
 import '../features/ai_settings/domain/repositories/ai_settings_repository.dart';
 import '../features/catalog/domain/repositories/catalog_repository.dart';
+import '../features/chat_history/domain/repositories/chat_history_access.dart';
 import '../features/training/domain/repositories/progress_repository.dart';
 import '../l10n/l10n.dart';
 import 'chat_view_model.dart';
@@ -63,7 +63,7 @@ class ChatScreen extends StatefulWidget {
 
   final ChatSession Function(LlmSettings settings, String systemPrompt)?
   sessionFactory;
-  final ChatHistoryRepository? historyRepository;
+  final ChatHistoryAccess? historyRepository;
   final String? chatId;
 
   @override

@@ -397,15 +397,15 @@ Create only the layers and directories each feature actually needs. Avoid empty 
 - Modify: `lib/app/di/`, `lib/app/router.dart`
 - Adapt: `test/data/chat_history_repository_test.dart`, `test/ui/chat_history_screen_test.dart`, `test/ui/chat_view_model_test.dart`
 
-- [ ] Extract independent Domain entities for messages, saved conversations, and chat archives.
-- [ ] Separate mutable internal streaming provider data from immutable message snapshots consumed by history and the UI.
-- [ ] Extract Sembast DTOs and mappings while preserving existing field names, identifiers, database paths, and date formats.
-- [ ] Preserve conditional selection of IO and Web database implementations.
-- [ ] Move chat creation, retrieval, deletion, and listing into repositories and corresponding use cases.
-- [ ] Preserve transactions, `saveInterruptedIfPending`, protection against overwriting newer responses, and imported conversation merge rules.
-- [ ] Implement ChatHistoryCubit and migrate the history screen.
-- [ ] Adapt the existing chat implementation through explicit message conversion without changing streaming behavior.
-- [ ] Verify loading existing conversations, deletion, reopening, and duplicate-free imports.
+- [x] Extract independent Domain entities for messages, saved conversations, and chat archives.
+- [x] Separate mutable internal streaming provider data from immutable message snapshots consumed by history and the UI.
+- [x] Extract Sembast DTOs and mappings while preserving existing field names, identifiers, database paths, and date formats.
+- [x] Preserve conditional selection of IO and Web database implementations.
+- [x] Move chat creation, retrieval, deletion, and listing into repositories and corresponding use cases.
+- [x] Preserve transactions, `saveInterruptedIfPending`, protection against overwriting newer responses, and imported conversation merge rules.
+- [x] Implement ChatHistoryCubit and migrate the history screen.
+- [x] Adapt the existing chat implementation through explicit message conversion without changing streaming behavior.
+- [x] Verify loading existing conversations, deletion, reopening, and duplicate-free imports.
 
 ### Task 9: Migrate AI chat and tools to ChatCubit
 

@@ -7,6 +7,7 @@ import 'package:devmate/data/llm_chat_provider.dart';
 import 'package:devmate/data/llm_settings.dart';
 import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
 import 'package:devmate/features/catalog/presentation/cubit/catalog_cubit.dart';
+import 'package:devmate/features/chat_history/data/repositories/chat_history_access_impl.dart';
 import 'package:devmate/features/training/presentation/cubit/training_cubit.dart';
 import 'package:devmate/l10n/app_localizations.dart';
 import 'package:devmate/ui/chat_screen.dart';
@@ -538,7 +539,7 @@ void main() {
           systemPrompt: 'sys',
           intro: 'Intro',
           settingsRepository: repoWith(configuredStorage),
-          historyRepository: history,
+          historyRepository: ChatHistoryAccessImpl(history),
           chatId: 'chat',
         ),
       ),

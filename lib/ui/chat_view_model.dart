@@ -1,12 +1,13 @@
 import 'package:flutter/foundation.dart';
 
-import '../data/chat_history_repository.dart';
 import '../data/chat_tools.dart';
 import '../data/llm_chat_provider.dart';
 import '../data/topic_draft.dart';
 import '../features/ai_settings/domain/entities/llm_settings.dart';
 import '../features/ai_settings/domain/repositories/ai_settings_repository.dart';
 import '../features/catalog/domain/repositories/catalog_repository.dart';
+import '../features/chat/presentation/chat_message_mapping.dart';
+import '../features/chat_history/domain/repositories/chat_history_access.dart';
 import '../features/training/domain/repositories/progress_repository.dart';
 
 enum ChatSaveOutcome { contentAdded, answerReplaced, saveFailed }
@@ -50,7 +51,7 @@ class ChatViewModel extends ChangeNotifier {
   final ProgressRepository? progress;
 
   final void Function(ChatSession session)? onSessionDetached;
-  final ChatHistoryRepository? historyRepository;
+  final ChatHistoryAccess? historyRepository;
   final String? chatId;
   List<LlmChatMessage> _savedMessages = const [];
   Object? persistenceError;
@@ -108,7 +109,9 @@ class ChatViewModel extends ChangeNotifier {
         if (await historyRepository!.get(chatId!) == null) {
           throw StateError('Conversation not found');
         }
-        _savedMessages = await historyRepository!.loadMessages(chatId!);
+        _savedMessages = (await historyRepository!.loadMessages(chatId!))
+            .map(fromHistoryMessage)
+            .toList();
       }
       historyLoadFailed = false;
       _settingsError = null;
@@ -240,7 +243,10 @@ class ChatViewModel extends ChangeNotifier {
           ..errorKind = LlmErrorKind.interrupted,
       ];
       try {
-        await historyRepository!.saveMessages(chatId!, pending);
+        await historyRepository!.saveMessages(
+          chatId!,
+          pending.map(toHistoryMessage).toList(),
+        );
         persistenceError = null;
         _savedMessages = pending;
       } catch (error) {
@@ -282,10 +288,13 @@ class ChatViewModel extends ChangeNotifier {
         if (_streamInterrupted) {
           saved = await historyRepository!.saveInterruptedIfPending(
             chatId!,
-            session.history,
+            session.history.map(toHistoryMessage).toList(),
           );
         } else {
-          await historyRepository!.saveMessages(chatId!, session.history);
+          await historyRepository!.saveMessages(
+            chatId!,
+            session.history.map(toHistoryMessage).toList(),
+          );
         }
         if (saved) {
           persistenceError = null;
