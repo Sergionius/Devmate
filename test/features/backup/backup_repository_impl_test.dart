@@ -112,6 +112,21 @@ void main() {
     expect((decoded['chats'] as List).single['messages'], hasLength(1));
   });
 
+  test('restore loads progress before changing the catalog', () async {
+    progress.failLoad = true;
+    const source =
+        '{"format":"devmate-backup","version":1,'
+        '"catalog":{"version":1,"topics":[{"id":"topic-1",'
+        '"title":"Restored","description":"","questions":[]}]},'
+        '"progress":{"scores":{}}}';
+
+    await expectLater(
+      repository.restoreBackup(repository.parseBackup(source), merge: false),
+      throwsA(isA<BackupRestoreException>()),
+    );
+    expect(catalog.topicById('topic-1'), isNull);
+  });
+
   test(
     'failed progress restore reports that data may already have changed',
     () async {

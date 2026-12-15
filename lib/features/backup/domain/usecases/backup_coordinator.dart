@@ -31,6 +31,7 @@ class BackupCoordinator implements BackupRepository {
   @override
   Future<void> importQuestions(String source, {required bool replace}) async {
     if (replace) {
+      await progress.load();
       await catalog.importJson(source);
       await progress.resetProgress();
     } else {
@@ -43,6 +44,7 @@ class BackupCoordinator implements BackupRepository {
     required bool includeChats,
     required DateTime now,
   }) async {
+    await progress.load();
     final ai = await aiSettings.load();
     final chats = includeChats ? await chatHistory?.export() : null;
     return codec.encode(
@@ -74,6 +76,7 @@ class BackupCoordinator implements BackupRepository {
     required bool merge,
   }) async {
     try {
+      await progress.load();
       if (merge) {
         if (backup.topicCount > 0) await catalog.addJson(backup.catalogPayload);
         await progress.restoreProgress(backup.scores, merge: true);
@@ -105,10 +108,14 @@ class BackupCoordinator implements BackupRepository {
   }
 
   @override
-  Future<void> resetProgress() => progress.resetProgress();
+  Future<void> resetProgress() async {
+    await progress.load();
+    await progress.resetProgress();
+  }
 
   @override
   Future<void> resetAll() async {
+    await progress.load();
     await catalog.reset();
     await progress.resetProgress();
     await aiSettings.clear();

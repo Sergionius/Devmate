@@ -19,6 +19,18 @@ class DelayedProgressDatasource extends FakeProgressDatasource {
   }
 }
 
+class PausedLoadDatasource extends FakeProgressDatasource {
+  final loadStarted = Completer<void>();
+  final resumeLoad = Completer<void>();
+
+  @override
+  Future<Map<String, int>> load() async {
+    loadStarted.complete();
+    await resumeLoad.future;
+    return super.load();
+  }
+}
+
 class PausedResetDatasource extends FakeProgressDatasource {
   final resume = Completer<void>();
   bool pauseEmpty = true;
@@ -59,6 +71,61 @@ void main() {
     expect(cubit.state.progress.completed, 1);
     expect(datasource.stored[question.id], 10);
   });
+
+  test(
+    'mutations wait for initial load and preserve historical scores',
+    () async {
+      final datasource = PausedLoadDatasource()
+        ..stored = {'historical-question': 5};
+      final cubit = cubitOver(datasource);
+      final loading = cubit.load();
+      await datasource.loadStarted.future;
+
+      final recording = cubit.record(question, knewAnswer: true);
+      datasource.resumeLoad.complete();
+      await loading;
+      expect(await recording, isTrue);
+      expect(datasource.stored, {'historical-question': 5, question.id: 10});
+      expect(cubit.state.progress.scores, datasource.stored);
+    },
+  );
+
+  test('a queued record reports failure when its initial load fails', () async {
+    final datasource = PausedLoadDatasource()
+      ..stored = {'historical-question': 5}
+      ..failLoad = true;
+    final cubit = cubitOver(datasource);
+    final loading = cubit.load();
+    await datasource.loadStarted.future;
+
+    final recording = cubit.record(question, knewAnswer: true);
+    datasource.resumeLoad.complete();
+    await loading;
+
+    expect(await recording, isFalse);
+    expect(cubit.state.error, TrainingError.answerSave);
+    expect(datasource.stored, {'historical-question': 5});
+  });
+
+  test(
+    'failed initial load blocks destructive writes until retry succeeds',
+    () async {
+      final datasource = FakeProgressDatasource()
+        ..stored = {'historical-question': 5}
+        ..failLoad = true;
+      final repository = ProgressRepositoryImpl(localDatasource: datasource);
+      final cubit = TrainingCubit(repository);
+      await cubit.load();
+
+      await expectLater(repository.resetProgress(), throwsStateError);
+      expect(datasource.stored, {'historical-question': 5});
+
+      datasource.failLoad = false;
+      await cubit.load();
+      await repository.resetProgress();
+      expect(datasource.stored, isEmpty);
+    },
+  );
 
   test('reset waits for in-flight score save and clears it', () async {
     final datasource = DelayedProgressDatasource();

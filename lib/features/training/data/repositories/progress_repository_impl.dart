@@ -34,6 +34,7 @@ class ProgressRepositoryImpl implements ProgressRepository {
 
   TrainingProgress _progress = TrainingProgress.empty;
   Future<void> _pendingWrite = Future<void>.value();
+  bool _loaded = false;
 
   final StreamController<TrainingProgress> _updates =
       StreamController<TrainingProgress>.broadcast(sync: true);
@@ -66,13 +67,20 @@ class ProgressRepositoryImpl implements ProgressRepository {
   }
 
   @override
-  Future<void> load() async {
+  Future<void> load() => _enqueueWrite(() async {
     final stored = await _datasource.load();
     final updated = TrainingProgress(
       initialScores: sanitizeRestoredScores(stored, knownIds: _knownIds),
     );
+    _loaded = true;
     if (_sameScores(_progress.scores, updated.scores)) return;
     _publish(updated);
+  });
+
+  void _requireLoaded() {
+    if (!_loaded) {
+      throw StateError('Progress must load successfully before mutations');
+    }
   }
 
   @override
@@ -80,6 +88,7 @@ class ProgressRepositoryImpl implements ProgressRepository {
     InterviewQuestion question, {
     required bool knewAnswer,
   }) => _enqueueWrite(() async {
+    _requireLoaded();
     final known = _knownIds;
     if (known != null && !known.contains(question.id)) return false;
     final updated = TrainingProgress(
@@ -98,6 +107,7 @@ class ProgressRepositoryImpl implements ProgressRepository {
   @override
   Future<void> resetTopicProgress(InterviewTopic topic) =>
       _enqueueWrite(() async {
+        _requireLoaded();
         final updated = TrainingProgress(
           initialScores: clearTopicProgress(
             _progress.scores,
@@ -111,6 +121,7 @@ class ProgressRepositoryImpl implements ProgressRepository {
 
   @override
   Future<void> resetProgress() => _enqueueWrite(() async {
+    _requireLoaded();
     const updated = TrainingProgress.empty;
     await _datasource.save(updated.scores);
     _publish(updated);
@@ -119,6 +130,7 @@ class ProgressRepositoryImpl implements ProgressRepository {
   @override
   Future<void> restoreProgress(Map<String, int> scores, {bool merge = false}) =>
       _enqueueWrite(() async {
+        _requireLoaded();
         final incoming = sanitizeRestoredScores(scores, knownIds: _knownIds);
         final updated = TrainingProgress(
           initialScores: merge
