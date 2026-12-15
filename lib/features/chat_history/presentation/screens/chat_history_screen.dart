@@ -44,27 +44,33 @@ class _ChatHistoryScreenState extends State<ChatHistoryScreen> {
     if (_cubit.state.busy) return;
     try {
       final chat = await _cubit.create();
-      if (!mounted || chat == null) return;
+      if (!mounted) return;
+      if (chat == null) {
+        if (_cubit.state.writeError) _showWriteError();
+        return;
+      }
       await context.push('/chat/free/${chat.id}');
       final isEmpty = await _cubit.removeIfEmpty(chat.id);
       if (!mounted) return;
+      final writeFailed = _cubit.state.writeError;
+      if (writeFailed) _showWriteError();
       if (fromEmptyHistory && isEmpty && context.canPop()) {
         context.pop();
       } else {
         _reload();
       }
     } catch (_) {
-      if (mounted) {
-        showDevmateNotice(
-          context,
-          context.l10n.chatHistoryWriteError,
-          kind: DevmateNoticeKind.error,
-        );
-      }
+      if (mounted) _showWriteError();
     } finally {
       _cubit.finishCreation();
     }
   }
+
+  void _showWriteError() => showDevmateNotice(
+    context,
+    context.l10n.chatHistoryWriteError,
+    kind: DevmateNoticeKind.error,
+  );
 
   Future<void> _open(ChatSummary chat) async {
     await context.push('/chat/free/${chat.id}');
@@ -83,6 +89,7 @@ class _ChatHistoryScreenState extends State<ChatHistoryScreen> {
     if (confirmed != true || !mounted) return;
     try {
       await _cubit.delete(chat.id);
+      if (mounted && _cubit.state.writeError) _showWriteError();
     } catch (_) {
       if (mounted) {
         showDevmateNotice(

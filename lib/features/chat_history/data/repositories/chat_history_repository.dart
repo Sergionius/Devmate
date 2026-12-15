@@ -3,18 +3,25 @@ import 'dart:convert';
 import 'package:injectable/injectable.dart';
 import 'package:sembast/sembast.dart';
 
-import '../../../chat/data/datasources/llm_chat_provider.dart';
+import '../../../../core/errors/app_failure.dart';
+import '../../../../core/result/result.dart';
+import '../../../ai_settings/domain/entities/llm_error_kind.dart';
+import '../../domain/entities/chat_archive.dart';
+import '../../domain/entities/chat_message.dart';
+import '../../domain/entities/chat_summary.dart';
+import '../../domain/repositories/chat_history_access.dart';
 import '../datasources/chat_history_factory_io.dart'
     if (dart.library.js_interop) '../datasources/chat_history_factory_web.dart'
     as platform;
 
-class SavedChat {
-  const SavedChat({
+class _MissingConversationException implements Exception {}
+
+class _SavedChat {
+  const _SavedChat({
     required this.id,
     required this.title,
     required this.updatedAt,
   });
-
   final String id;
   final String title;
   final DateTime updatedAt;
@@ -25,7 +32,7 @@ class SavedChat {
     'updatedAt': updatedAt.toUtc().toIso8601String(),
   };
 
-  static SavedChat parse(Object? raw) {
+  static _SavedChat parse(Object? raw) {
     if (raw is! Map) throw const FormatException('Invalid chat');
     final id = raw['id'];
     final title = raw['title'];
@@ -37,36 +44,16 @@ class SavedChat {
         DateTime.tryParse(date) == null) {
       throw const FormatException('Invalid chat metadata');
     }
-    return SavedChat(id: id, title: title, updatedAt: DateTime.parse(date));
+    return _SavedChat(id: id, title: title, updatedAt: DateTime.parse(date));
   }
 }
 
-class ChatArchive {
-  const ChatArchive(this.chat, this.messages);
+typedef OpenChatHistoryDatabase = Future<Database> Function();
 
-  final SavedChat chat;
-  final List<LlmChatMessage> messages;
-
-  Map<String, Object?> toJson() => {
-    ...chat.toJson(),
-    // Provider diagnostics may contain sensitive URLs or request details.
-    'messages': [for (final message in messages) _backupMessage(message)],
-  };
-
-  static ChatArchive parse(Object? raw) {
-    final chat = SavedChat.parse(raw);
-    final messages = (raw as Map)['messages'];
-    if (messages is! List) throw const FormatException('Invalid messages');
-    return ChatArchive(chat, [
-      for (final item in messages) messageFromJson(item),
-    ]);
-  }
-}
-
-Map<String, Object?> _backupMessage(LlmChatMessage message) =>
+Map<String, Object?> _backupMessage(ChatMessage message) =>
     {...messageToJson(message)}..remove('errorDetail');
 
-Map<String, Object?> messageToJson(LlmChatMessage message) => {
+Map<String, Object?> messageToJson(ChatMessage message) => {
   'role': message.role.name,
   'text': message.text,
   if (message.failed) 'failed': true,
@@ -74,7 +61,7 @@ Map<String, Object?> messageToJson(LlmChatMessage message) => {
   if (message.errorDetail != null) 'errorDetail': message.errorDetail,
 };
 
-LlmChatMessage messageFromJson(Object? raw) {
+ChatMessage messageFromJson(Object? raw) {
   if (raw is! Map ||
       raw['text'] is! String ||
       (raw['role'] != 'user' && raw['role'] != 'assistant') ||
@@ -84,21 +71,23 @@ LlmChatMessage messageFromJson(Object? raw) {
     throw const FormatException('Invalid chat message');
   }
   final kind = raw['errorKind'];
-  return LlmChatMessage(
-      raw['role'] == 'user' ? LlmRole.user : LlmRole.assistant,
-      raw['text'] as String,
-      failed: raw['failed'] == true,
-    )
-    ..errorKind = kind == null
+  return ChatMessage(
+    role: raw['role'] == 'user'
+        ? ChatMessageRole.user
+        : ChatMessageRole.assistant,
+    text: raw['text'] as String,
+    failed: raw['failed'] == true,
+    errorKind: kind == null
         ? null
-        : LlmErrorKind.values.where((value) => value.name == kind).firstOrNull
-    ..errorDetail = raw['errorDetail'] as String?;
+        : LlmErrorKind.values.where((value) => value.name == kind).firstOrNull,
+    errorDetail: raw['errorDetail'] as String?,
+  );
 }
 
-/// One metadata record and individual message records per conversation.
-/// The same Sembast API uses a local file on native and IndexedDB on web.
-class ChatHistoryRepository {
-  ChatHistoryRepository({Future<Database> Function()? openDatabase})
+/// Sembast adapter for the Chat History Domain contract. Database names, stores,
+/// record keys, and payload fields intentionally retain their v1 schema.
+class ChatHistoryRepository implements ChatHistoryAccess {
+  ChatHistoryRepository({OpenChatHistoryDatabase? openDatabase})
     : _open = openDatabase ?? platform.openChatHistoryDatabase;
 
   final Future<Database> Function() _open;
@@ -108,41 +97,91 @@ class ChatHistoryRepository {
   int _nextId = 0;
 
   Future<Database> get database => _database ??= _open();
+  ChatSummary _summary(_SavedChat chat) =>
+      ChatSummary(id: chat.id, title: chat.title, updatedAt: chat.updatedAt);
 
-  Future<List<SavedChat>> list() async {
+  Future<Result<T>> _capture<T>(
+    Future<T> Function() action, {
+    required bool writing,
+  }) async {
+    try {
+      return Result.success(await action());
+    } on _MissingConversationException {
+      return const Result.failure(StorageFailure.write());
+    } on Exception {
+      return Result.failure(
+        writing ? const StorageFailure.write() : const StorageFailure.read(),
+      );
+    }
+  }
+
+  @override
+  Future<Result<List<ChatSummary>>> list() => _capture(_list, writing: false);
+  @override
+  Future<Result<ChatSummary>> create() => _capture(_create, writing: true);
+  @override
+  Future<Result<ChatSummary?>> get(String id) =>
+      _capture(() => _get(id), writing: false);
+  @override
+  Future<Result<List<ChatMessage>>> loadMessages(String id) =>
+      _capture(() => _loadMessages(id), writing: false);
+  @override
+  Future<Result<void>> saveMessages(String id, List<ChatMessage> messages) =>
+      _capture(() => _saveMessages(id, messages), writing: true);
+  @override
+  Future<Result<bool>> saveInterruptedIfPending(
+    String id,
+    List<ChatMessage> messages,
+  ) => _capture(() => _saveInterruptedIfPending(id, messages), writing: true);
+  @override
+  Future<Result<List<ChatArchiveSnapshot>>> export() =>
+      _capture(_export, writing: false);
+  @override
+  Future<Result<void>> import(
+    List<ChatArchiveSnapshot> chats, {
+    required bool merge,
+  }) => _capture(() => _import(chats, merge: merge), writing: true);
+  @override
+  Future<Result<void>> delete(String id) =>
+      _capture(() => _delete(id), writing: true);
+  @override
+  Future<Result<bool>> hasMessages(String id) =>
+      _capture(() => _hasMessages(id), writing: false);
+
+  Future<List<ChatSummary>> _list() async {
     final records = await _chats.find(await database);
-    final chats = <SavedChat>[];
+    final chats = <_SavedChat>[];
     for (final record in records) {
       try {
-        final chat = SavedChat.parse(record.value);
+        final chat = _SavedChat.parse(record.value);
         if (chat.title.isNotEmpty) chats.add(chat);
       } on FormatException {
         // A corrupt record must not hide the other conversations.
       }
     }
     chats.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-    return chats;
+    return chats.map(_summary).toList(growable: false);
   }
 
-  Future<SavedChat?> get(String id) async {
+  Future<ChatSummary?> _get(String id) async {
     final value = await _chats.record(id).get(await database);
-    return value == null ? null : SavedChat.parse(value);
+    return value == null ? null : _summary(_SavedChat.parse(value));
   }
 
-  Future<SavedChat> create() async {
+  Future<ChatSummary> _create() async {
     final db = await database;
-    late SavedChat chat;
+    late _SavedChat chat;
     await db.transaction((transaction) async {
       do {
         final id = '${DateTime.now().microsecondsSinceEpoch}-${_nextId++}';
-        chat = SavedChat(id: id, title: '', updatedAt: DateTime.now());
+        chat = _SavedChat(id: id, title: '', updatedAt: DateTime.now());
       } while (await _chats.record(chat.id).exists(transaction));
       await _chats.record(chat.id).put(transaction, chat.toJson());
     });
-    return chat;
+    return _summary(chat);
   }
 
-  Future<List<LlmChatMessage>> loadMessages(String id) async {
+  Future<List<ChatMessage>> _loadMessages(String id) async {
     final records = await _messages.find(
       await database,
       finder: Finder(
@@ -150,20 +189,21 @@ class ChatHistoryRepository {
         sortOrders: [SortOrder('index')],
       ),
     );
-    return [for (final record in records) messageFromJson(record.value)];
+    return List.unmodifiable([
+      for (final record in records) messageFromJson(record.value),
+    ]);
   }
 
-  Future<void> saveMessages(String id, List<LlmChatMessage> messages) async {
+  Future<void> _saveMessages(String id, List<ChatMessage> messages) async {
     final db = await database;
     await db.transaction(
       (transaction) => _writeMessages(transaction, id, messages),
     );
   }
 
-  /// Only replace an interrupted placeholder if no newer turn has been saved.
-  Future<bool> saveInterruptedIfPending(
+  Future<bool> _saveInterruptedIfPending(
     String id,
-    List<LlmChatMessage> messages,
+    List<ChatMessage> messages,
   ) async {
     if (messages.isEmpty) return false;
     final db = await database;
@@ -191,11 +231,11 @@ class ChatHistoryRepository {
   Future<void> _writeMessages(
     Transaction transaction,
     String id,
-    List<LlmChatMessage> messages,
+    List<ChatMessage> messages,
   ) async {
     final existing = await _chats.record(id).get(transaction);
     if (existing == null) {
-      throw StateError('This conversation was deleted or does not exist');
+      throw _MissingConversationException();
     }
     final previous = await _messages.find(
       transaction,
@@ -214,24 +254,28 @@ class ChatHistoryRepository {
         ...messageToJson(messages[index]),
       });
     }
-    final original = SavedChat.parse(existing);
+    final original = _SavedChat.parse(existing);
     final first = messages
-        .where((message) => message.role == LlmRole.user)
+        .where((message) => message.role == ChatMessageRole.user)
         .firstOrNull;
     final title = first == null
         ? original.title
         : first.text.trim().replaceAll(RegExp(r'\s+'), ' ');
-    final updated = SavedChat(
-      id: id,
-      title: title.runes.length > 60
-          ? '${String.fromCharCodes(title.runes.take(60))}…'
-          : title,
-      updatedAt: DateTime.now(),
-    );
-    await _chats.record(id).put(transaction, updated.toJson());
+    await _chats
+        .record(id)
+        .put(
+          transaction,
+          _SavedChat(
+            id: id,
+            title: title.runes.length > 60
+                ? '${String.fromCharCodes(title.runes.take(60))}…'
+                : title,
+            updatedAt: DateTime.now(),
+          ).toJson(),
+        );
   }
 
-  Future<void> delete(String id) async {
+  Future<void> _delete(String id) async {
     final db = await database;
     await db.transaction((transaction) async {
       await _messages.delete(
@@ -242,13 +286,15 @@ class ChatHistoryRepository {
     });
   }
 
-  Future<List<ChatArchive>> export() async {
+  Future<bool> _hasMessages(String id) async =>
+      (await _loadMessages(id)).isNotEmpty;
+
+  Future<List<ChatArchiveSnapshot>> _export() async {
     final db = await database;
     return db.transaction((transaction) async {
-      final result = <ChatArchive>[];
-      final chats = await _chats.find(transaction);
-      for (final record in chats) {
-        final chat = SavedChat.parse(record.value);
+      final result = <ChatArchiveSnapshot>[];
+      for (final record in await _chats.find(transaction)) {
+        final chat = _SavedChat.parse(record.value);
         if (chat.title.isEmpty) continue;
         final messages = await _messages.find(
           transaction,
@@ -258,9 +304,12 @@ class ChatHistoryRepository {
           ),
         );
         result.add(
-          ChatArchive(chat, [
-            for (final message in messages) messageFromJson(message.value),
-          ]),
+          ChatArchiveSnapshot(
+            chat: _summary(chat),
+            messages: [
+              for (final message in messages) messageFromJson(message.value),
+            ],
+          ),
         );
       }
       return result;
@@ -268,9 +317,9 @@ class ChatHistoryRepository {
   }
 
   bool _sameArchive(
-    SavedChat candidate,
+    _SavedChat candidate,
     List<RecordSnapshot<String, Map<String, Object?>>> records,
-    ChatArchive archive,
+    ChatArchiveSnapshot archive,
   ) =>
       candidate.title == archive.chat.title &&
       candidate.updatedAt.isAtSameMomentAs(archive.chat.updatedAt) &&
@@ -282,9 +331,10 @@ class ChatHistoryRepository {
             jsonEncode(_backupMessage(archive.messages[index])),
       ).every((same) => same);
 
-  /// Replace only when the backup explicitly contains a chats field.
-  /// Merge preserves matching IDs and reassigns IDs for different collisions.
-  Future<void> import(List<ChatArchive> incoming, {required bool merge}) async {
+  Future<void> _import(
+    List<ChatArchiveSnapshot> incoming, {
+    required bool merge,
+  }) async {
     final db = await database;
     await db.transaction((transaction) async {
       if (!merge) {
@@ -292,7 +342,11 @@ class ChatHistoryRepository {
         await _chats.delete(transaction);
       }
       for (final archive in incoming) {
-        var chat = archive.chat;
+        var chat = _SavedChat(
+          id: archive.chat.id,
+          title: archive.chat.title,
+          updatedAt: archive.chat.updatedAt,
+        );
         final existing = await _chats.record(chat.id).get(transaction);
         if (existing != null) {
           final existingMessages = await _messages.find(
@@ -302,18 +356,16 @@ class ChatHistoryRepository {
               sortOrders: [SortOrder('index')],
             ),
           );
-          final same = _sameArchive(
-            SavedChat.parse(existing),
+          if (_sameArchive(
+            _SavedChat.parse(existing),
             existingMessages,
             archive,
-          );
-          if (same) continue;
-          // A previous merge may have reassigned this archive's ID. Avoid
-          // creating another copy when the same backup is imported again.
-          final allRecords = await _chats.find(transaction);
+          )) {
+            continue;
+          }
           var alreadyImported = false;
-          for (final record in allRecords) {
-            final candidate = SavedChat.parse(record.value);
+          for (final record in await _chats.find(transaction)) {
+            final candidate = _SavedChat.parse(record.value);
             if (candidate.id == chat.id || candidate.title != chat.title) {
               continue;
             }
@@ -334,7 +386,7 @@ class ChatHistoryRepository {
           do {
             newId = '${DateTime.now().microsecondsSinceEpoch}-${_nextId++}';
           } while (await _chats.record(newId).exists(transaction));
-          chat = SavedChat(
+          chat = _SavedChat(
             id: newId,
             title: chat.title,
             updatedAt: chat.updatedAt,
@@ -352,7 +404,6 @@ class ChatHistoryRepository {
     });
   }
 
-  /// Closes the lazily opened database when the owning GetIt container resets.
   @disposeMethod
   Future<void> close() async {
     final opened = _database;

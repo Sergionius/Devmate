@@ -6,6 +6,7 @@ import 'package:devmate/features/ai_settings/data/repositories/llm_settings_repo
 import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
 import 'package:devmate/features/catalog/presentation/cubit/catalog_cubit.dart';
 import 'package:devmate/features/chat/data/datasources/llm_chat_provider.dart';
+import 'package:devmate/features/chat/data/mappers/chat_message_mapper.dart';
 import 'package:devmate/features/chat_history/data/repositories/chat_history_repository.dart';
 import 'package:devmate/features/training/presentation/cubit/training_cubit.dart';
 import 'package:devmate/l10n/app_localizations.dart';
@@ -16,6 +17,7 @@ import 'package:sembast/sembast_memory.dart';
 
 import '../support/fake_progress_repository.dart';
 import '../support/memory_secure_storage.dart';
+import '../support/result_helpers.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -39,9 +41,9 @@ void main() {
             databaseFactoryMemory.openDatabase('swipe-back-test'),
       );
       await tester.runAsync(() async {
-        final chat = await history.create();
+        final chat = await requireSuccess(history.create());
         await history.saveMessages(chat.id, [
-          LlmChatMessage(LlmRole.user, 'Existing conversation'),
+          toChatMessage(LlmChatMessage(LlmRole.user, 'Existing conversation')),
         ]);
       });
       final router = createRouter(

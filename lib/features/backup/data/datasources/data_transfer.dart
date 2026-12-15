@@ -1,8 +1,81 @@
 import 'dart:convert';
 
-import '../../../chat_history/data/repositories/chat_history_repository.dart';
+import '../../../ai_settings/domain/entities/llm_error_kind.dart';
+import '../../../chat_history/domain/entities/chat_message.dart';
 
 export '../../domain/entities/backup_filename.dart';
+
+class BackupChatArchive {
+  const BackupChatArchive({
+    required this.id,
+    required this.title,
+    required this.updatedAt,
+    required this.messages,
+  });
+
+  final String id;
+  final String title;
+  final DateTime updatedAt;
+  final List<ChatMessage> messages;
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'title': title,
+    'updatedAt': updatedAt.toUtc().toIso8601String(),
+    'messages': [
+      for (final message in messages)
+        {
+          'role': message.role.name,
+          'text': message.text,
+          if (message.failed) 'failed': true,
+          if (message.errorKind != null) 'errorKind': message.errorKind!.name,
+        },
+    ],
+  };
+
+  static BackupChatArchive parse(Object? raw) {
+    if (raw is! Map ||
+        raw['id'] is! String ||
+        (raw['id'] as String).isEmpty ||
+        raw['title'] is! String ||
+        raw['updatedAt'] is! String ||
+        DateTime.tryParse(raw['updatedAt'] as String) == null ||
+        raw['messages'] is! List) {
+      throw const FormatException('Invalid chat');
+    }
+    final parsed = <ChatMessage>[];
+    for (final item in raw['messages'] as List) {
+      if (item is! Map ||
+          item['text'] is! String ||
+          (item['role'] != 'user' && item['role'] != 'assistant') ||
+          (item['failed'] != null && item['failed'] is! bool) ||
+          (item['errorKind'] != null && item['errorKind'] is! String)) {
+        throw const FormatException('Invalid chat message');
+      }
+      final kind = item['errorKind'];
+      parsed.add(
+        ChatMessage(
+          role: item['role'] == 'user'
+              ? ChatMessageRole.user
+              : ChatMessageRole.assistant,
+          text: item['text'] as String,
+          failed: item['failed'] == true,
+          errorKind: kind == null
+              ? null
+              : LlmErrorKind.values
+                    .where((value) => value.name == kind)
+                    .firstOrNull,
+        ),
+      );
+    }
+    return BackupChatArchive(
+      id: raw['id'] as String,
+      title: raw['title'] as String,
+      updatedAt: DateTime.parse(raw['updatedAt'] as String),
+      messages: List.unmodifiable(parsed),
+    );
+  }
+}
 
 /// Envelope format for a full Devmate backup file: the user topic catalog,
 /// training progress, preferences, and optionally general chat history.
@@ -49,7 +122,7 @@ class DevmateBackup {
   final Map<String, String>? ai;
 
   /// Null means the export excluded history; an empty list explicitly replaces it.
-  final List<ChatArchive>? chats;
+  final List<BackupChatArchive>? chats;
 
   static T? _nonEmpty<T extends Map>(T? map) =>
       map == null || map.isEmpty ? null : map;
@@ -103,10 +176,10 @@ class DevmateBackup {
     );
   }
 
-  static List<ChatArchive> _parseChats(Object? raw) {
+  static List<BackupChatArchive> _parseChats(Object? raw) {
     if (raw is! List) throw const FormatException('Invalid chat history');
-    final chats = [for (final item in raw) ChatArchive.parse(item)];
-    if (chats.map((chat) => chat.chat.id).toSet().length != chats.length) {
+    final chats = [for (final item in raw) BackupChatArchive.parse(item)];
+    if (chats.map((chat) => chat.id).toSet().length != chats.length) {
       throw const FormatException('Duplicate chat IDs');
     }
     return chats;

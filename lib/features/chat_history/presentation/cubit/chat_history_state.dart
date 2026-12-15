@@ -10,6 +10,7 @@ abstract class ChatHistoryState with _$ChatHistoryState {
     @Default(true) bool loading,
     @Default(false) bool busy,
     @Default(false) bool readError,
+    @Default(false) bool writeError,
     @Default(<ChatSummary>[]) List<ChatSummary> chats,
   }) = _ChatHistoryState;
 }

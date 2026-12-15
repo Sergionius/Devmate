@@ -16,7 +16,7 @@ import 'package:devmate/features/chat/data/repositories/chat_reply_parser_impl.d
 import 'package:devmate/features/chat/data/repositories/chat_session_factory_impl.dart';
 import 'package:devmate/features/chat/domain/repositories/chat_reply_parser.dart';
 import 'package:devmate/features/chat/domain/repositories/chat_session_factory.dart';
-import 'package:devmate/features/chat_history/data/repositories/chat_history_access_impl.dart';
+import 'package:devmate/features/chat_history/data/repositories/chat_history_repository.dart';
 import 'package:devmate/features/chat_history/domain/repositories/chat_history_access.dart';
 import 'package:devmate/features/settings/data/repositories/preferences_repository_impl.dart';
 import 'package:devmate/features/settings/domain/repositories/preferences_repository.dart';
@@ -45,7 +45,7 @@ void main() {
       expect(dependencies<BackupRepository>(), isA<BackupCoordinator>());
       expect(dependencies<ChatReplyParser>(), isA<ChatReplyParserImpl>());
       expect(dependencies<ChatSessionFactory>(), isA<ChatSessionFactoryImpl>());
-      expect(dependencies<ChatHistoryAccess>(), isA<ChatHistoryAccessImpl>());
+      expect(dependencies<ChatHistoryAccess>(), isA<ChatHistoryRepository>());
       expect(
         dependencies<PreferencesRepository>(),
         isA<PreferencesRepositoryImpl>(),

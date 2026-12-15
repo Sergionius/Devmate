@@ -2,7 +2,7 @@ import '../../../ai_settings/domain/entities/llm_error_kind.dart';
 
 enum ChatMessageRole { user, assistant }
 
-/// Immutable snapshot of a message persisted in chat history.
+/// Immutable message snapshot shared by live chat and persisted history.
 class ChatMessage {
   const ChatMessage({
     required this.role,

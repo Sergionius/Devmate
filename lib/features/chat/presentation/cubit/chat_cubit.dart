@@ -4,15 +4,14 @@ import 'package:bloc/bloc.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../core/errors/app_failure.dart';
-
 import '../../../ai_settings/domain/entities/llm_error_kind.dart';
 import '../../../ai_settings/domain/entities/llm_settings.dart';
 import '../../../ai_settings/domain/repositories/ai_settings_repository.dart';
 import '../../../catalog/domain/repositories/catalog_editor.dart';
 import '../../../catalog/domain/repositories/catalog_reader.dart';
+import '../../../chat_history/domain/entities/chat_message.dart';
 import '../../../chat_history/domain/repositories/chat_history_access.dart';
 import '../../../training/domain/repositories/progress_repository.dart';
-import '../../domain/entities/chat_message.dart';
 import '../../domain/entities/topic_draft.dart';
 import '../../domain/repositories/chat_reply_parser.dart';
 import '../../domain/repositories/chat_session.dart';
@@ -104,10 +103,21 @@ class ChatCubit extends Cubit<ChatState> {
       final provider = await settingsRepository.loadSearchProvider();
       if (historyRepository != null && chatId != null) {
         historyFailed = true;
-        if (await historyRepository!.get(chatId!) == null) {
-          throw StateError('Conversation not found');
+        final conversation = await historyRepository!.get(chatId!);
+        if (conversation.isFailure || conversation.valueOrNull == null) {
+          _emit(
+            state.copyWith(phase: ChatPhase.error, historyLoadFailed: true),
+          );
+          return;
         }
-        _savedMessages = await historyRepository!.loadMessages(chatId!);
+        final messages = await historyRepository!.loadMessages(chatId!);
+        if (messages.isFailure) {
+          _emit(
+            state.copyWith(phase: ChatPhase.error, historyLoadFailed: true),
+          );
+          return;
+        }
+        _savedMessages = messages.valueOrNull!;
         historyFailed = false;
       }
       if (_disposed) return;
@@ -220,7 +230,11 @@ class ChatCubit extends Cubit<ChatState> {
         ),
       ];
       try {
-        await historyRepository!.saveMessages(chatId!, pending);
+        final result = await historyRepository!.saveMessages(chatId!, pending);
+        if (result.isFailure) {
+          _emit(state.copyWith(streaming: false, persistenceError: true));
+          return;
+        }
         _savedMessages = pending;
       } catch (_) {
         _emit(state.copyWith(streaming: false, persistenceError: true));
@@ -260,12 +274,23 @@ class ChatCubit extends Cubit<ChatState> {
       try {
         var saved = true;
         if (_streamInterrupted) {
-          saved = await historyRepository!.saveInterruptedIfPending(
+          final result = await historyRepository!.saveInterruptedIfPending(
             chatId!,
             messages,
           );
+          saved = result.valueOrNull ?? false;
+          if (result.isFailure) {
+            _emit(state.copyWith(persistenceError: true));
+          }
         } else {
-          await historyRepository!.saveMessages(chatId!, messages);
+          final result = await historyRepository!.saveMessages(
+            chatId!,
+            messages,
+          );
+          saved = result.isSuccess;
+          if (result.isFailure) {
+            _emit(state.copyWith(persistenceError: true));
+          }
         }
         if (saved) {
           _savedMessages = messages;

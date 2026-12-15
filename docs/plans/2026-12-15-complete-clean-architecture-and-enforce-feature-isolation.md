@@ -445,20 +445,20 @@ Neither direct imports nor indirect callbacks may be used to connect one feature
 - Modify: `test/features/chat/provider_chat_session_test.dart`
 - Modify: affected chat message imports in `test/` and `integration_test/`
 
-- [ ] Establish a single immutable Domain message representation shared by current chat sessions and persisted history.
-- [ ] Place the shared message contract in Chat History Domain so Chat History no longer depends on Chat.
-- [ ] Restrict mutable provider-specific message objects to Chat Data.
-- [ ] Move provider-to-Domain message conversion into Chat Data.
-- [ ] Remove `toLegacyMessage` and cross-feature mapper imports once their callers use the appropriate Domain objects.
-- [ ] Make Chat History persistence operate on its own Domain messages and internal storage mapping rather than LLM provider objects.
-- [ ] Consolidate the existing concrete repository and compatibility adapter where the adapter no longer provides a distinct responsibility.
-- [ ] Preserve Sembast database names, stores, record shapes, timestamps, role encoding, ordering, and existing conversations.
-- [ ] Return typed results from fallible history operations while retaining meaningful nullable values for genuinely absent conversations.
-- [ ] Preserve pending-message persistence and conditional interrupted-message replacement.
-- [ ] Preserve the distinction between missing chat history and an explicitly empty chat archive.
-- [ ] Update backup conversion to use Domain snapshots rather than removed legacy message types.
-- [ ] Update Chat, Chat History, application composition, and all test callers atomically.
-- [ ] Verify there is no remaining dependency from Chat History to Chat or between their Data implementations.
+- [x] Establish a single immutable Domain message representation shared by current chat sessions and persisted history.
+- [x] Place the shared message contract in Chat History Domain so Chat History no longer depends on Chat.
+- [x] Restrict mutable provider-specific message objects to Chat Data.
+- [x] Move provider-to-Domain message conversion into Chat Data.
+- [x] Remove `toLegacyMessage` and cross-feature mapper imports once their callers use the appropriate Domain objects.
+- [x] Make Chat History persistence operate on its own Domain messages and internal storage mapping rather than LLM provider objects.
+- [x] Consolidate the existing concrete repository and compatibility adapter where the adapter no longer provides a distinct responsibility.
+- [x] Preserve Sembast database names, stores, record shapes, timestamps, role encoding, ordering, and existing conversations.
+- [x] Return typed results from fallible history operations while retaining meaningful nullable values for genuinely absent conversations.
+- [x] Preserve pending-message persistence and conditional interrupted-message replacement.
+- [x] Preserve the distinction between missing chat history and an explicitly empty chat archive.
+- [x] Update backup conversion to use Domain snapshots rather than removed legacy message types.
+- [x] Update Chat, Chat History, application composition, and all test callers atomically.
+- [x] Verify there is no remaining dependency from Chat History to Chat or between their Data implementations.
 
 ### Task 10: Decouple AI configuration and connection testing from Chat internals
 

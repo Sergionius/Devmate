@@ -2,12 +2,12 @@ import 'dart:async';
 
 import 'package:devmate/features/ai_settings/domain/entities/llm_settings.dart';
 import 'package:devmate/features/chat/data/datasources/llm_chat_provider.dart';
+import 'package:devmate/features/chat/data/mappers/chat_message_mapper.dart';
 import 'package:devmate/features/chat/data/repositories/provider_chat_session.dart';
-import 'package:devmate/features/chat/domain/entities/chat_message.dart';
 import 'package:devmate/features/chat/domain/entities/topic_draft.dart';
 import 'package:devmate/features/chat/domain/repositories/chat_session.dart';
 import 'package:devmate/features/chat/domain/repositories/chat_session_factory.dart';
-import 'package:devmate/features/chat_history/data/mappers/chat_message_mapper.dart';
+import 'package:devmate/features/chat_history/domain/entities/chat_message.dart';
 import 'package:flutter/foundation.dart';
 
 /// Test-only compatibility for notifier-backed fakes used by older tests.

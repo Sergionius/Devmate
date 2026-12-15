@@ -1,4 +1,4 @@
-import '../../../chat/domain/entities/chat_message.dart';
+import 'chat_message.dart';
 import 'chat_summary.dart';
 
 /// Snapshot of one conversation for export and restore.

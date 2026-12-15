@@ -23,7 +23,6 @@ import '../features/chat/data/repositories/chat_session_factory_impl.dart';
 import '../features/chat/domain/repositories/chat_reply_parser.dart';
 import '../features/chat/domain/repositories/chat_session_factory.dart';
 import '../features/chat/presentation/screens/chat_screen.dart';
-import '../features/chat_history/data/repositories/chat_history_access_impl.dart';
 import '../features/chat_history/data/repositories/chat_history_repository.dart';
 import '../features/chat_history/presentation/screens/chat_history_screen.dart';
 import '../features/home/presentation/screens/home_screen.dart';
@@ -137,7 +136,7 @@ GoRouter createRouter(
         catalog: catalog.repository,
         progress: sharedProgress,
         preferences: preferencesRepository,
-        chatHistory: ChatHistoryAccessImpl(chatHistory),
+        chatHistory: chatHistory,
       );
   GoRouter.optionURLReflectsImperativeAPIs = true;
   return GoRouter(
@@ -196,7 +195,7 @@ GoRouter createRouter(
       _route(
         path: '/chat/free',
         builder: (context, state) =>
-            ChatHistoryScreen(repository: ChatHistoryAccessImpl(chatHistory!)),
+            ChatHistoryScreen(repository: chatHistory!),
         routes: [
           _route(
             path: ':chatId',
@@ -207,7 +206,7 @@ GoRouter createRouter(
               systemPrompt: context.l10n.freeSystemPrompt,
               intro: context.l10n.freeChatIntro,
               settingsRepository: llmSettings,
-              historyRepository: ChatHistoryAccessImpl(chatHistory!),
+              historyRepository: chatHistory!,
               chatId: state.pathParameters['chatId'],
               catalog: catalog.repository,
               catalogEditor: catalog.repository,

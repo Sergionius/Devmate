@@ -56,7 +56,9 @@ class BackupCoordinator implements BackupRepository {
   }) async {
     await _requireProgress(progress.load());
     final ai = await aiSettings.load();
-    final chats = includeChats ? await chatHistory?.export() : null;
+    final chatsResult = includeChats ? await chatHistory?.export() : null;
+    if (chatsResult?.failureOrNull case final failure?) throw failure;
+    final chats = chatsResult?.valueOrNull;
     final preferencesResult = await preferences?.exportBackup();
     if (preferencesResult?.failureOrNull case final failure?) {
       throw failure;
@@ -99,7 +101,9 @@ class BackupCoordinator implements BackupRepository {
           progress.restoreProgress(backup.scores, merge: true),
         );
         if (backup.chats != null) {
-          await chatHistory?.import(backup.chats!, merge: true);
+          await _requireHistory(
+            chatHistory?.import(backup.chats!, merge: true),
+          );
         }
         return;
       }
@@ -112,7 +116,7 @@ class BackupCoordinator implements BackupRepository {
         throw preferencesResult!.failureOrNull!;
       }
       if (backup.chats != null) {
-        await chatHistory?.import(backup.chats!, merge: false);
+        await _requireHistory(chatHistory?.import(backup.chats!, merge: false));
       }
       final ai = backup.ai;
       if (ai != null &&
@@ -131,6 +135,12 @@ class BackupCoordinator implements BackupRepository {
   }
 
   Future<void> _requireCatalogSuccess(Future<Result<void>> operation) async {
+    final result = await operation;
+    if (result case Failure<void>(:final failure)) throw failure;
+  }
+
+  Future<void> _requireHistory(Future<Result<void>>? operation) async {
+    if (operation == null) return;
     final result = await operation;
     if (result case Failure<void>(:final failure)) throw failure;
   }

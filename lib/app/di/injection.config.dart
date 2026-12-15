@@ -48,8 +48,6 @@ import '../../features/chat/domain/repositories/chat_reply_parser.dart'
     as _i1072;
 import '../../features/chat/domain/repositories/chat_session_factory.dart'
     as _i1002;
-import '../../features/chat_history/data/repositories/chat_history_access_impl.dart'
-    as _i343;
 import '../../features/chat_history/data/repositories/chat_history_repository.dart'
     as _i123;
 import '../../features/chat_history/domain/repositories/chat_history_access.dart'
@@ -132,7 +130,7 @@ extension GetItInjectableX on _i174.GetIt {
       dispose: (i) => i.close(),
     );
     gh.lazySingleton<_i274.ChatHistoryAccess>(
-      () => _i343.ChatHistoryAccessImpl(gh<_i123.ChatHistoryRepository>()),
+      () => externalModule.chatHistoryAccess(gh<_i123.ChatHistoryRepository>()),
     );
     gh.lazySingleton<_i979.BackupRepository>(
       () => externalModule.backupRepository(

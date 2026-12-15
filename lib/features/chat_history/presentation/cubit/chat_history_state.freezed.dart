@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$ChatHistoryState {
 
- bool get loading; bool get busy; bool get readError; List<ChatSummary> get chats;
+ bool get loading; bool get busy; bool get readError; bool get writeError; List<ChatSummary> get chats;
 /// Create a copy of ChatHistoryState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -27,20 +27,20 @@ $ChatHistoryStateCopyWith<ChatHistoryState> get copyWith => _$ChatHistoryStateCo
 @override
 bool operator ==(Object other) {
   final _this = this as ChatHistoryState;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ChatHistoryState&&(identical(other.loading, _this.loading) || other.loading == _this.loading)&&(identical(other.busy, _this.busy) || other.busy == _this.busy)&&(identical(other.readError, _this.readError) || other.readError == _this.readError)&&const DeepCollectionEquality().equals(other.chats, _this.chats));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ChatHistoryState&&(identical(other.loading, _this.loading) || other.loading == _this.loading)&&(identical(other.busy, _this.busy) || other.busy == _this.busy)&&(identical(other.readError, _this.readError) || other.readError == _this.readError)&&(identical(other.writeError, _this.writeError) || other.writeError == _this.writeError)&&const DeepCollectionEquality().equals(other.chats, _this.chats));
 }
 
 
 @override
 int get hashCode {
   final _this = this as ChatHistoryState;
-  return Object.hash(runtimeType,_this.loading,_this.busy,_this.readError,const DeepCollectionEquality().hash(_this.chats));
+  return Object.hash(runtimeType,_this.loading,_this.busy,_this.readError,_this.writeError,const DeepCollectionEquality().hash(_this.chats));
 }
 
 @override
 String toString() {
   final _this = this as ChatHistoryState;
-  return 'ChatHistoryState(loading: ${_this.loading}, busy: ${_this.busy}, readError: ${_this.readError}, chats: ${_this.chats})';
+  return 'ChatHistoryState(loading: ${_this.loading}, busy: ${_this.busy}, readError: ${_this.readError}, writeError: ${_this.writeError}, chats: ${_this.chats})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $ChatHistoryStateCopyWith<$Res>  {
   factory $ChatHistoryStateCopyWith(ChatHistoryState value, $Res Function(ChatHistoryState) _then) = _$ChatHistoryStateCopyWithImpl;
 @useResult
 $Res call({
- bool loading, bool busy, bool readError, List<ChatSummary> chats
+ bool loading, bool busy, bool readError, bool writeError, List<ChatSummary> chats
 });
 
 
@@ -68,11 +68,12 @@ class _$ChatHistoryStateCopyWithImpl<$Res>
 
 /// Create a copy of ChatHistoryState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? loading = null,Object? busy = null,Object? readError = null,Object? chats = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? loading = null,Object? busy = null,Object? readError = null,Object? writeError = null,Object? chats = null,}) {
   return _then(ChatHistoryState(
 loading: null == loading ? _self.loading : loading // ignore: cast_nullable_to_non_nullable
 as bool,busy: null == busy ? _self.busy : busy // ignore: cast_nullable_to_non_nullable
 as bool,readError: null == readError ? _self.readError : readError // ignore: cast_nullable_to_non_nullable
+as bool,writeError: null == writeError ? _self.writeError : writeError // ignore: cast_nullable_to_non_nullable
 as bool,chats: null == chats ? _self.chats : chats // ignore: cast_nullable_to_non_nullable
 as List<ChatSummary>,
   ));
@@ -159,10 +160,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool loading,  bool busy,  bool readError,  List<ChatSummary> chats)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool loading,  bool busy,  bool readError,  bool writeError,  List<ChatSummary> chats)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ChatHistoryState() when $default != null:
-return $default(_that.loading,_that.busy,_that.readError,_that.chats);case _:
+return $default(_that.loading,_that.busy,_that.readError,_that.writeError,_that.chats);case _:
   return orElse();
 
 }
@@ -180,10 +181,10 @@ return $default(_that.loading,_that.busy,_that.readError,_that.chats);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool loading,  bool busy,  bool readError,  List<ChatSummary> chats)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool loading,  bool busy,  bool readError,  bool writeError,  List<ChatSummary> chats)  $default,) {final _that = this;
 switch (_that) {
 case _ChatHistoryState():
-return $default(_that.loading,_that.busy,_that.readError,_that.chats);case _:
+return $default(_that.loading,_that.busy,_that.readError,_that.writeError,_that.chats);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -200,10 +201,10 @@ return $default(_that.loading,_that.busy,_that.readError,_that.chats);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool loading,  bool busy,  bool readError,  List<ChatSummary> chats)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool loading,  bool busy,  bool readError,  bool writeError,  List<ChatSummary> chats)?  $default,) {final _that = this;
 switch (_that) {
 case _ChatHistoryState() when $default != null:
-return $default(_that.loading,_that.busy,_that.readError,_that.chats);case _:
+return $default(_that.loading,_that.busy,_that.readError,_that.writeError,_that.chats);case _:
   return null;
 
 }
@@ -215,12 +216,13 @@ return $default(_that.loading,_that.busy,_that.readError,_that.chats);case _:
 
 
 class _ChatHistoryState implements ChatHistoryState {
-  const _ChatHistoryState({this.loading = true, this.busy = false, this.readError = false,  List<ChatSummary> chats = const <ChatSummary>[]}): _chats = chats;
+  const _ChatHistoryState({this.loading = true, this.busy = false, this.readError = false, this.writeError = false,  List<ChatSummary> chats = const <ChatSummary>[]}): _chats = chats;
   
 
 @override@JsonKey() final  bool loading;
 @override@JsonKey() final  bool busy;
 @override@JsonKey() final  bool readError;
+@override@JsonKey() final  bool writeError;
  final  List<ChatSummary> _chats;
 @override@JsonKey() List<ChatSummary> get chats {
   if (_chats is EqualUnmodifiableListView) return _chats;
@@ -239,18 +241,18 @@ _$ChatHistoryStateCopyWith<_ChatHistoryState> get copyWith => __$ChatHistoryStat
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ChatHistoryState&&(identical(other.loading, loading) || other.loading == loading)&&(identical(other.busy, busy) || other.busy == busy)&&(identical(other.readError, readError) || other.readError == readError)&&const DeepCollectionEquality().equals(other.chats, _chats));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ChatHistoryState&&(identical(other.loading, loading) || other.loading == loading)&&(identical(other.busy, busy) || other.busy == busy)&&(identical(other.readError, readError) || other.readError == readError)&&(identical(other.writeError, writeError) || other.writeError == writeError)&&const DeepCollectionEquality().equals(other.chats, _chats));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,loading,busy,readError,const DeepCollectionEquality().hash(_chats));
+    return Object.hash(runtimeType,loading,busy,readError,writeError,const DeepCollectionEquality().hash(_chats));
 }
 
 @override
 String toString() {
-    return 'ChatHistoryState(loading: $loading, busy: $busy, readError: $readError, chats: $chats)';
+    return 'ChatHistoryState(loading: $loading, busy: $busy, readError: $readError, writeError: $writeError, chats: $chats)';
 }
 
 
@@ -261,7 +263,7 @@ abstract mixin class _$ChatHistoryStateCopyWith<$Res> implements $ChatHistorySta
   factory _$ChatHistoryStateCopyWith(_ChatHistoryState value, $Res Function(_ChatHistoryState) _then) = __$ChatHistoryStateCopyWithImpl;
 @override @useResult
 $Res call({
- bool loading, bool busy, bool readError, List<ChatSummary> chats
+ bool loading, bool busy, bool readError, bool writeError, List<ChatSummary> chats
 });
 
 
@@ -278,11 +280,12 @@ class __$ChatHistoryStateCopyWithImpl<$Res>
 
 /// Create a copy of ChatHistoryState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? loading = null,Object? busy = null,Object? readError = null,Object? chats = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? loading = null,Object? busy = null,Object? readError = null,Object? writeError = null,Object? chats = null,}) {
   return _then(_ChatHistoryState(
 loading: null == loading ? _self.loading : loading // ignore: cast_nullable_to_non_nullable
 as bool,busy: null == busy ? _self.busy : busy // ignore: cast_nullable_to_non_nullable
 as bool,readError: null == readError ? _self.readError : readError // ignore: cast_nullable_to_non_nullable
+as bool,writeError: null == writeError ? _self.writeError : writeError // ignore: cast_nullable_to_non_nullable
 as bool,chats: null == chats ? _self._chats : chats // ignore: cast_nullable_to_non_nullable
 as List<ChatSummary>,
   ));

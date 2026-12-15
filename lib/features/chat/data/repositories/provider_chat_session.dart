@@ -1,10 +1,10 @@
 import 'dart:async';
 
-import '../../../chat_history/data/mappers/chat_message_mapper.dart';
-import '../../domain/entities/chat_message.dart';
+import '../../../chat_history/domain/entities/chat_message.dart';
 import '../../domain/entities/topic_draft.dart';
 import '../../domain/repositories/chat_session.dart';
 import '../datasources/llm_chat_provider.dart';
+import '../mappers/chat_message_mapper.dart';
 
 /// Adapts the provider's streaming updates to immutable domain events.
 class ProviderChatSession implements ChatSessionPort {

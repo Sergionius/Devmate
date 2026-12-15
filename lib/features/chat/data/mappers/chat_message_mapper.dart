@@ -1,5 +1,5 @@
-import '../../../chat/data/datasources/llm_chat_provider.dart';
-import '../../../chat/domain/entities/chat_message.dart';
+import '../../../chat_history/domain/entities/chat_message.dart';
+import '../datasources/llm_chat_provider.dart';
 
 ChatMessage toChatMessage(LlmChatMessage message) => ChatMessage(
   role: message.role == LlmRole.user
@@ -11,7 +11,7 @@ ChatMessage toChatMessage(LlmChatMessage message) => ChatMessage(
   errorDetail: message.errorDetail,
 );
 
-LlmChatMessage toLegacyMessage(ChatMessage message) =>
+LlmChatMessage toProviderMessage(ChatMessage message) =>
     LlmChatMessage(
         message.role == ChatMessageRole.user ? LlmRole.user : LlmRole.assistant,
         message.text,

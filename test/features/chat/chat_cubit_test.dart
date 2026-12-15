@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:devmate/core/errors/app_failure.dart';
+import 'package:devmate/core/result/result.dart';
 import 'package:devmate/features/ai_settings/data/repositories/llm_settings_repository.dart';
 import 'package:devmate/features/ai_settings/domain/entities/llm_error_kind.dart';
 import 'package:devmate/features/ai_settings/domain/entities/llm_settings.dart';
@@ -7,13 +9,13 @@ import 'package:devmate/features/catalog/data/repositories/catalog_repository_im
 import 'package:devmate/features/catalog/domain/entities/interview_question.dart';
 import 'package:devmate/features/catalog/domain/entities/interview_topic.dart';
 import 'package:devmate/features/chat/data/repositories/chat_reply_parser_impl.dart';
-import 'package:devmate/features/chat/domain/entities/chat_message.dart';
 import 'package:devmate/features/chat/domain/entities/topic_draft.dart';
 import 'package:devmate/features/chat/domain/repositories/chat_reply_parser.dart';
 import 'package:devmate/features/chat/domain/repositories/chat_session.dart';
 import 'package:devmate/features/chat/domain/repositories/chat_session_factory.dart';
 import 'package:devmate/features/chat/presentation/cubit/chat_cubit.dart';
 import 'package:devmate/features/chat/presentation/cubit/chat_state.dart';
+import 'package:devmate/features/chat_history/domain/entities/chat_message.dart';
 import 'package:devmate/features/chat_history/domain/entities/chat_summary.dart';
 import 'package:devmate/features/chat_history/domain/repositories/chat_history_access.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -85,23 +87,29 @@ class _History implements ChatHistoryAccess {
   List<ChatMessage>? interrupted;
   bool failSave = false;
   @override
-  Future<ChatSummary?> get(String id) async =>
-      ChatSummary(id: id, title: '', updatedAt: DateTime.utc(2025));
+  Future<Result<ChatSummary?>> get(String id) async => Result.success(
+    ChatSummary(id: id, title: '', updatedAt: DateTime.utc(2025)),
+  );
   @override
-  Future<List<ChatMessage>> loadMessages(String id) async => [];
+  Future<Result<List<ChatMessage>>> loadMessages(String id) async =>
+      const Result.success([]);
   @override
-  Future<void> saveMessages(String id, List<ChatMessage> messages) async {
-    if (failSave) throw StateError('failed');
+  Future<Result<void>> saveMessages(
+    String id,
+    List<ChatMessage> messages,
+  ) async {
+    if (failSave) return const Result.failure(StorageFailure.write());
     saves.add(List.of(messages));
+    return Result.voidSuccess();
   }
 
   @override
-  Future<bool> saveInterruptedIfPending(
+  Future<Result<bool>> saveInterruptedIfPending(
     String id,
     List<ChatMessage> messages,
   ) async {
     interrupted = List.of(messages);
-    return true;
+    return const Result.success(true);
   }
 
   @override
@@ -189,6 +197,21 @@ void main() {
       await cubit.close();
     },
   );
+
+  test('failed final history save reports a persistence error', () async {
+    final session = _Session();
+    final history = _History();
+    final cubit = await _makeCubit(session, history: history);
+    final sending = cubit.send('question');
+    await Future<void>.delayed(Duration.zero);
+    history.failSave = true;
+    session.update('response');
+    await session._response.close();
+    await sending;
+    expect(cubit.state.persistenceError, isTrue);
+    expect(cubit.state.streaming, isFalse);
+    await cubit.close();
+  });
 
   test('failed pending history save prevents sending', () async {
     final session = _Session();

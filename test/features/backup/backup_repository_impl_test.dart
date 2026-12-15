@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:devmate/core/result/result.dart';
 import 'package:devmate/features/ai_settings/data/repositories/llm_settings_repository.dart';
 import 'package:devmate/features/ai_settings/domain/entities/llm_settings.dart';
 import 'package:devmate/features/backup/data/repositories/backup_codec_impl.dart';
@@ -9,8 +10,8 @@ import 'package:devmate/features/backup/domain/usecases/backup_coordinator.dart'
 import 'package:devmate/features/catalog/data/repositories/catalog_codec_impl.dart';
 import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
 import 'package:devmate/features/catalog/domain/entities/catalog_snapshot.dart';
-import 'package:devmate/features/chat/domain/entities/chat_message.dart';
 import 'package:devmate/features/chat_history/domain/entities/chat_archive.dart';
+import 'package:devmate/features/chat_history/domain/entities/chat_message.dart';
 import 'package:devmate/features/chat_history/domain/entities/chat_summary.dart';
 import 'package:devmate/features/chat_history/domain/repositories/chat_history_access.dart';
 import 'package:devmate/features/settings/domain/entities/app_preferences.dart';
@@ -25,16 +26,18 @@ class _History implements ChatHistoryAccess {
   bool? lastMerge;
 
   @override
-  Future<List<ChatArchiveSnapshot>> export() async => records;
+  Future<Result<List<ChatArchiveSnapshot>>> export() async =>
+      Result.success(records);
 
   @override
-  Future<void> import(
+  Future<Result<void>> import(
     List<ChatArchiveSnapshot> chats, {
     required bool merge,
   }) async {
     imports++;
     lastMerge = merge;
     records = chats;
+    return Result.voidSuccess();
   }
 
   @override

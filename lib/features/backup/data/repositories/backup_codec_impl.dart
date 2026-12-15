@@ -3,8 +3,6 @@ import 'dart:convert';
 import 'package:injectable/injectable.dart';
 
 import '../../../catalog/domain/repositories/catalog_codec.dart';
-import '../../../chat_history/data/mappers/chat_message_mapper.dart';
-import '../../../chat_history/data/repositories/chat_history_repository.dart';
 import '../../../chat_history/domain/entities/chat_archive.dart';
 import '../../../chat_history/domain/entities/chat_summary.dart';
 import '../../../settings/domain/entities/app_preferences.dart';
@@ -41,7 +39,7 @@ class BackupCodecImpl implements BackupCodec {
     scores: document.scores,
     preferences: _preferencesToJson(document.preferences),
     ai: document.ai,
-    chats: document.chats?.map(_toLegacy).toList(),
+    chats: document.chats?.map(_toBackup).toList(),
     exportedAt: document.exportedAt,
   ).encode();
 
@@ -93,21 +91,20 @@ class BackupCodecImpl implements BackupCodec {
   Map<String, bool>? _optionalAiDisabled(bool? value) =>
       value == null ? null : {'aiDisabled': value};
 
-  ChatArchive _toLegacy(ChatArchiveSnapshot archive) => ChatArchive(
-    SavedChat(
-      id: archive.chat.id,
-      title: archive.chat.title,
-      updatedAt: archive.chat.updatedAt,
-    ),
-    archive.messages.map(toLegacyMessage).toList(),
+  BackupChatArchive _toBackup(ChatArchiveSnapshot archive) => BackupChatArchive(
+    id: archive.chat.id,
+    title: archive.chat.title,
+    updatedAt: archive.chat.updatedAt,
+    messages: archive.messages,
   );
 
-  ChatArchiveSnapshot _toSnapshot(ChatArchive archive) => ChatArchiveSnapshot(
-    chat: ChatSummary(
-      id: archive.chat.id,
-      title: archive.chat.title,
-      updatedAt: archive.chat.updatedAt,
-    ),
-    messages: archive.messages.map(toChatMessage),
-  );
+  ChatArchiveSnapshot _toSnapshot(BackupChatArchive archive) =>
+      ChatArchiveSnapshot(
+        chat: ChatSummary(
+          id: archive.id,
+          title: archive.title,
+          updatedAt: archive.updatedAt,
+        ),
+        messages: archive.messages,
+      );
 }

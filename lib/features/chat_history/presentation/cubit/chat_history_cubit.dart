@@ -12,11 +12,25 @@ class ChatHistoryCubit extends Cubit<ChatHistoryState> {
 
   Future<void> load() async {
     final version = ++_loadVersion;
-    emit(state.copyWith(loading: state.chats.isEmpty, readError: false));
+    emit(
+      state.copyWith(
+        loading: state.chats.isEmpty,
+        readError: false,
+        writeError: false,
+      ),
+    );
     try {
-      final chats = await _repository.list();
+      final result = await _repository.list();
       if (!isClosed && version == _loadVersion) {
-        emit(state.copyWith(loading: false, chats: List.unmodifiable(chats)));
+        emit(
+          state.copyWith(
+            loading: false,
+            readError: result.isFailure,
+            chats: result.valueOrNull == null
+                ? state.chats
+                : List.unmodifiable(result.valueOrNull!),
+          ),
+        );
       }
     } catch (_) {
       if (!isClosed && version == _loadVersion) {
@@ -27,19 +41,38 @@ class ChatHistoryCubit extends Cubit<ChatHistoryState> {
 
   Future<ChatSummary?> create() async {
     if (state.busy) return null;
-    emit(state.copyWith(busy: true));
+    emit(state.copyWith(busy: true, writeError: false));
     try {
-      return await _repository.create();
+      final result = await _repository.create();
+      if (result.isFailure) {
+        if (!isClosed) {
+          emit(state.copyWith(busy: false, readError: false, writeError: true));
+        }
+        return null;
+      }
+      return result.valueOrNull;
     } catch (_) {
-      if (!isClosed) emit(state.copyWith(busy: false));
+      if (!isClosed) emit(state.copyWith(busy: false, writeError: true));
       rethrow;
     }
   }
 
   Future<bool> removeIfEmpty(String id) async {
-    final empty = !await _repository.hasMessages(id);
-    if (empty) await _repository.delete(id);
-    return empty;
+    if (!isClosed) emit(state.copyWith(writeError: false));
+    final messages = await _repository.hasMessages(id);
+    if (messages.isFailure) {
+      if (!isClosed) emit(state.copyWith(writeError: true));
+      return false;
+    }
+    final empty = messages.valueOrNull == false;
+    if (!empty) return false;
+
+    final deletion = await _repository.delete(id);
+    if (deletion.isFailure) {
+      if (!isClosed) emit(state.copyWith(writeError: true));
+      return false;
+    }
+    return true;
   }
 
   void finishCreation() {
@@ -47,7 +80,12 @@ class ChatHistoryCubit extends Cubit<ChatHistoryState> {
   }
 
   Future<void> delete(String id) async {
-    await _repository.delete(id);
+    if (!isClosed) emit(state.copyWith(writeError: false));
+    final result = await _repository.delete(id);
+    if (result.isFailure) {
+      if (!isClosed) emit(state.copyWith(writeError: true));
+      return;
+    }
     if (!isClosed) await load();
   }
 }

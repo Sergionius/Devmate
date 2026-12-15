@@ -1,4 +1,4 @@
-import '../entities/chat_message.dart';
+import '../../../chat_history/domain/entities/chat_message.dart';
 import '../entities/topic_draft.dart';
 
 /// Session events are immutable snapshots; provider-specific types stay in Data.

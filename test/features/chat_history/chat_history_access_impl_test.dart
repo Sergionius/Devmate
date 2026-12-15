@@ -1,36 +1,36 @@
-import 'package:devmate/features/chat/data/datasources/llm_chat_provider.dart';
-import 'package:devmate/features/chat/domain/entities/chat_message.dart';
-import 'package:devmate/features/chat_history/data/repositories/chat_history_access_impl.dart';
+import 'package:devmate/features/ai_settings/domain/entities/llm_error_kind.dart';
 import 'package:devmate/features/chat_history/data/repositories/chat_history_repository.dart';
+import 'package:devmate/features/chat_history/domain/entities/chat_message.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sembast/sembast_memory.dart';
 
+import '../../support/result_helpers.dart';
+
 void main() {
-  test('reads and writes legacy history through immutable snapshots', () async {
-    final legacy = ChatHistoryRepository(
+  test('repository persists immutable Domain message snapshots', () async {
+    final history = ChatHistoryRepository(
       openDatabase: () => databaseFactoryMemory.openDatabase('snapshot-test'),
     );
-    final adapter = ChatHistoryAccessImpl(legacy);
-    final original = await legacy.create();
-    final legacyMessage =
-        LlmChatMessage(LlmRole.assistant, 'interrupted', failed: true)
-          ..errorKind = LlmErrorKind.interrupted
-          ..errorDetail = 'detail';
-    await legacy.saveMessages(original.id, [
-      LlmChatMessage(LlmRole.user, 'question'),
-      legacyMessage,
+    final chat = await requireSuccess(history.create());
+    const message = ChatMessage(
+      role: ChatMessageRole.assistant,
+      text: 'interrupted',
+      failed: true,
+      errorKind: LlmErrorKind.interrupted,
+      errorDetail: 'detail',
+    );
+    await history.saveMessages(chat.id, [
+      const ChatMessage(role: ChatMessageRole.user, text: 'question'),
+      message,
     ]);
-    final messages = await adapter.loadMessages(original.id);
+    final messages = await requireSuccess(history.loadMessages(chat.id));
     expect(messages.last.role, ChatMessageRole.assistant);
     expect(messages.last.errorKind, LlmErrorKind.interrupted);
     expect(messages.last.errorDetail, 'detail');
-    legacyMessage.text = 'mutated';
-    expect(messages.last.text, 'interrupted');
-    await adapter.saveMessages(original.id, messages);
-    expect((await legacy.loadMessages(original.id)).last.text, 'interrupted');
-    final archive = (await adapter.export()).single;
-    expect(archive.chat.id, original.id);
-    expect(archive.messages.last.text, 'interrupted');
-    expect(archive.messages.clear, throwsUnsupportedError);
+    expect(
+      (await requireSuccess(history.export())).single.messages.last.text,
+      'interrupted',
+    );
+    expect(() => messages.add(message), throwsUnsupportedError);
   });
 }

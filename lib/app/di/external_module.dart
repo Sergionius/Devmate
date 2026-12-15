@@ -51,6 +51,10 @@ abstract class ExternalModule {
   @lazySingleton
   ChatHistoryRepository get chatHistoryRepository => ChatHistoryRepository();
 
+  @lazySingleton
+  ChatHistoryAccess chatHistoryAccess(ChatHistoryRepository repository) =>
+      repository;
+
   /// Backup orchestration is a pure Domain use case but depends on runtime
   /// catalog and progress instances, so its composition belongs here.
   @lazySingleton

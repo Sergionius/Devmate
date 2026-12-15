@@ -1,6 +1,6 @@
 import 'package:devmate/core/design_system/design_system.dart';
 import 'package:devmate/features/chat/data/datasources/llm_chat_provider.dart';
-import 'package:devmate/features/chat_history/data/repositories/chat_history_access_impl.dart';
+import 'package:devmate/features/chat/data/mappers/chat_message_mapper.dart';
 import 'package:devmate/features/chat_history/data/repositories/chat_history_repository.dart';
 import 'package:devmate/features/chat_history/presentation/screens/chat_history_screen.dart';
 import 'package:devmate/l10n/app_localizations.dart';
@@ -9,6 +9,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sembast/sembast_memory.dart';
+
+import '../support/result_helpers.dart';
 
 void main() {
   testWidgets('empty history opens a new chat and back does not loop', (
@@ -31,8 +33,7 @@ void main() {
         ),
         GoRoute(
           path: '/chat/free',
-          builder: (_, _) =>
-              ChatHistoryScreen(repository: ChatHistoryAccessImpl(history)),
+          builder: (_, _) => ChatHistoryScreen(repository: history),
         ),
         GoRoute(
           path: '/chat/free/:chatId',
@@ -63,7 +64,10 @@ void main() {
     expect(find.text('Conversation'), findsOneWidget);
     final id = GoRouterState.of(tester.element(find.text('Conversation')))
         .pathParameters['chatId']!;
-    expect(await tester.runAsync(() => history.get(id)), isNotNull);
+    expect(
+      await tester.runAsync(() => requireSuccess(history.get(id))),
+      isNotNull,
+    );
 
     router.pop();
     await tester.runAsync(
@@ -71,7 +75,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Open chats'), findsOneWidget);
-    expect(await tester.runAsync(history.list), isEmpty);
+    expect(
+      await tester.runAsync(() => requireSuccess(history.list())),
+      isEmpty,
+    );
   });
 
   testWidgets('lists conversations and confirms deletion on Android', (
@@ -83,9 +90,9 @@ void main() {
       openDatabase: () => databaseFactoryMemory.openDatabase('history-widget'),
     );
     final chat = await tester.runAsync(() async {
-      final created = await history.create();
+      final created = await requireSuccess(history.create());
       await history.saveMessages(created.id, [
-        LlmChatMessage(LlmRole.user, 'Interview prep'),
+        toChatMessage(LlmChatMessage(LlmRole.user, 'Interview prep')),
       ]);
       return created;
     });
@@ -94,8 +101,7 @@ void main() {
       routes: [
         GoRoute(
           path: '/',
-          builder: (_, _) =>
-              ChatHistoryScreen(repository: ChatHistoryAccessImpl(history)),
+          builder: (_, _) => ChatHistoryScreen(repository: history),
         ),
         GoRoute(
           path: '/chat/free/:chatId',
@@ -129,13 +135,19 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Delete conversation'));
     await tester.pumpAndSettle();
-    expect(await tester.runAsync(history.list), hasLength(1));
+    expect(
+      await tester.runAsync(() => requireSuccess(history.list())),
+      hasLength(1),
+    );
     await tester.tap(find.text('Delete conversation').last);
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 50)),
     );
     await tester.pumpAndSettle();
-    expect(await tester.runAsync(history.list), isEmpty);
+    expect(
+      await tester.runAsync(() => requireSuccess(history.list())),
+      isEmpty,
+    );
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 50)),
     );
@@ -153,17 +165,16 @@ void main() {
             databaseFactoryMemory.openDatabase('history-ios-widget'),
       );
       await tester.runAsync(() async {
-        final chat = await history.create();
+        final chat = await requireSuccess(history.create());
         await history.saveMessages(chat.id, [
-          LlmChatMessage(LlmRole.user, 'Interview prep'),
+          toChatMessage(LlmChatMessage(LlmRole.user, 'Interview prep')),
         ]);
       });
       final router = GoRouter(
         routes: [
           GoRoute(
             path: '/',
-            builder: (_, _) =>
-                ChatHistoryScreen(repository: ChatHistoryAccessImpl(history)),
+            builder: (_, _) => ChatHistoryScreen(repository: history),
           ),
           GoRoute(
             path: '/chat/free/:chatId',
@@ -195,7 +206,10 @@ void main() {
       expect(find.text('Delete conversation'), findsWidgets);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
-      expect(await tester.runAsync(history.list), hasLength(1));
+      expect(
+        await tester.runAsync(() => requireSuccess(history.list())),
+        hasLength(1),
+      );
 
       await tester.drag(find.text('Interview prep'), const Offset(-550, 0));
       await tester.pumpAndSettle();
@@ -204,7 +218,10 @@ void main() {
         () => Future<void>.delayed(const Duration(milliseconds: 50)),
       );
       await tester.pumpAndSettle();
-      expect(await tester.runAsync(history.list), isEmpty);
+      expect(
+        await tester.runAsync(() => requireSuccess(history.list())),
+        isEmpty,
+      );
     },
   );
 }

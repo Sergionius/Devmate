@@ -21,7 +21,7 @@ import 'package:devmate/features/catalog/domain/entities/interview_topic.dart';
 import 'package:devmate/features/catalog/domain/repositories/catalog_repository.dart';
 import 'package:devmate/features/catalog/presentation/cubit/catalog_cubit.dart';
 import 'package:devmate/features/chat/data/datasources/llm_chat_provider.dart';
-import 'package:devmate/features/chat_history/data/repositories/chat_history_access_impl.dart';
+import 'package:devmate/features/chat/data/mappers/chat_message_mapper.dart';
 import 'package:devmate/features/chat_history/data/repositories/chat_history_repository.dart';
 import 'package:devmate/features/settings/data/datasources/preferences_local_datasource.dart';
 import 'package:devmate/features/settings/data/repositories/preferences_repository_impl.dart';
@@ -46,6 +46,7 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 
 import '../support/fake_progress_repository.dart';
 import '../support/memory_secure_storage.dart';
+import '../support/result_helpers.dart';
 
 MaterialApp _routerApp(GoRouter router) => MaterialApp.router(
   theme: devmateTheme(),
@@ -71,9 +72,7 @@ DataSettingsScreen testDataSettingsScreen({
     catalog: catalog,
     progress: training.repository,
     preferences: appPreferences,
-    chatHistory: chatHistory == null
-        ? null
-        : ChatHistoryAccessImpl(chatHistory),
+    chatHistory: chatHistory,
   ),
   pickJsonFile: pickJsonFile,
   shareJsonFile: shareJsonFile,
@@ -1241,9 +1240,9 @@ void main() {
             databaseFactoryMemory.openDatabase('settings-export-history'),
       );
       await tester.runAsync(() async {
-        final chat = await history.create();
+        final chat = await requireSuccess(history.create());
         await history.saveMessages(chat.id, [
-          LlmChatMessage(LlmRole.user, 'Private note'),
+          toChatMessage(LlmChatMessage(LlmRole.user, 'Private note')),
         ]);
       });
       final shared = <String>[];

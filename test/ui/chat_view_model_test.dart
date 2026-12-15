@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:devmate/core/errors/app_failure.dart';
+import 'package:devmate/core/result/result.dart';
 import 'package:devmate/features/ai_settings/data/repositories/llm_settings_repository.dart';
 import 'package:devmate/features/ai_settings/domain/entities/llm_settings.dart';
 import 'package:devmate/features/ai_settings/domain/repositories/ai_settings_repository.dart';
@@ -10,12 +11,13 @@ import 'package:devmate/features/catalog/data/datasources/user_topics_local_data
 import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
 import 'package:devmate/features/chat/data/datasources/llm_chat_provider.dart';
 import 'package:devmate/features/chat/data/datasources/topic_draft_parser.dart';
+import 'package:devmate/features/chat/data/mappers/chat_message_mapper.dart';
 import 'package:devmate/features/chat/data/repositories/chat_reply_parser_impl.dart';
 import 'package:devmate/features/chat/data/repositories/chat_session_factory_impl.dart';
 import 'package:devmate/features/chat/presentation/cubit/chat_cubit.dart';
 import 'package:devmate/features/chat/presentation/cubit/chat_state.dart';
-import 'package:devmate/features/chat_history/data/repositories/chat_history_access_impl.dart';
 import 'package:devmate/features/chat_history/data/repositories/chat_history_repository.dart';
+import 'package:devmate/features/chat_history/domain/entities/chat_message.dart';
 import 'package:devmate/features/chat_history/domain/repositories/chat_history_access.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -24,6 +26,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sembast/sembast_memory.dart';
 
 import '../support/memory_secure_storage.dart';
+import '../support/result_helpers.dart';
 import '../support/test_chat_session.dart';
 
 LlmSettingsRepository _settingsRepo() =>
@@ -197,9 +200,10 @@ class _FailingChatHistoryRepository extends ChatHistoryRepository {
       );
 
   @override
-  Future<void> saveMessages(String id, List<LlmChatMessage> messages) async {
-    throw StateError('Storage unavailable');
-  }
+  Future<Result<void>> saveMessages(
+    String id,
+    List<ChatMessage> messages,
+  ) async => const Result.failure(StorageFailure.write());
 }
 
 class _DelayedFinalSaveRepository extends ChatHistoryRepository {
@@ -213,13 +217,16 @@ class _DelayedFinalSaveRepository extends ChatHistoryRepository {
   int writes = 0;
 
   @override
-  Future<void> saveMessages(String id, List<LlmChatMessage> messages) async {
+  Future<Result<void>> saveMessages(
+    String id,
+    List<ChatMessage> messages,
+  ) async {
     writes++;
     if (writes == 2) {
       started.complete();
       await release.future;
     }
-    await super.saveMessages(id, messages);
+    return super.saveMessages(id, messages);
   }
 }
 
@@ -234,9 +241,9 @@ class _DelayedInterruptedSaveRepository extends ChatHistoryRepository {
   final release = Completer<void>();
 
   @override
-  Future<bool> saveInterruptedIfPending(
+  Future<Result<bool>> saveInterruptedIfPending(
     String id,
-    List<LlmChatMessage> messages,
+    List<ChatMessage> messages,
   ) async {
     started.complete();
     await release.future;
@@ -311,15 +318,15 @@ void main() {
       openDatabase: () =>
           databaseFactoryMemory.openDatabase('view-model-history'),
     );
-    final chat = await history.create();
+    final chat = await requireSuccess(history.create());
     await history.saveMessages(chat.id, [
-      LlmChatMessage(LlmRole.user, 'Saved prompt'),
-      LlmChatMessage(LlmRole.assistant, 'Saved answer'),
+      toChatMessage(LlmChatMessage(LlmRole.user, 'Saved prompt')),
+      toChatMessage(LlmChatMessage(LlmRole.assistant, 'Saved answer')),
     ]);
     final settings = await _configuredRepo();
     final model = _newCubit(
       settingsRepository: settings,
-      historyRepository: ChatHistoryAccessImpl(history),
+      historyRepository: history,
       chatId: chat.id,
     );
     await model.loadSettings();
@@ -332,7 +339,7 @@ void main() {
 
     final missing = _newCubit(
       settingsRepository: settings,
-      historyRepository: ChatHistoryAccessImpl(history),
+      historyRepository: history,
       chatId: 'unknown',
     );
     await missing.loadSettings();
@@ -363,10 +370,10 @@ void main() {
         openDatabase: () =>
             databaseFactoryMemory.openDatabase('pending-history'),
       );
-      final chat = await history.create();
+      final chat = await requireSuccess(history.create());
       final model = _newCubit(
         settingsRepository: settings,
-        historyRepository: ChatHistoryAccessImpl(history),
+        historyRepository: history,
         chatId: chat.id,
       );
       await model.loadSettings();
@@ -375,14 +382,14 @@ void main() {
       final sending = model.send('Question', onAccepted: () => accepted = true);
       await started.future.timeout(const Duration(seconds: 3));
       expect(accepted, isTrue);
-      final pending = await history.loadMessages(chat.id);
+      final pending = await requireSuccess(history.loadMessages(chat.id));
       expect(pending.map((m) => m.text), ['Question', '']);
       expect(pending.last.failed, isTrue);
       expect(pending.last.errorKind, LlmErrorKind.interrupted);
 
       final restored = _newCubit(
         settingsRepository: settings,
-        historyRepository: ChatHistoryAccessImpl(history),
+        historyRepository: history,
         chatId: chat.id,
       );
       await restored.loadSettings();
@@ -392,7 +399,7 @@ void main() {
       unawaited(model.close());
       release.complete();
       await sending.timeout(const Duration(seconds: 3));
-      final interrupted = await history.loadMessages(chat.id);
+      final interrupted = await requireSuccess(history.loadMessages(chat.id));
       expect(interrupted, hasLength(2));
       expect(interrupted.last.errorKind, LlmErrorKind.interrupted);
 
@@ -422,10 +429,10 @@ void main() {
     final history = ChatHistoryRepository(
       openDatabase: () => databaseFactoryMemory.openDatabase('partial-history'),
     );
-    final chat = await history.create();
+    final chat = await requireSuccess(history.create());
     final model = _newCubit(
       settingsRepository: settings,
-      historyRepository: ChatHistoryAccessImpl(history),
+      historyRepository: history,
       chatId: chat.id,
     );
     await model.loadSettings();
@@ -453,7 +460,7 @@ void main() {
     unawaited(model.close());
     release.complete();
     await sending.timeout(const Duration(seconds: 3));
-    final saved = await history.loadMessages(chat.id);
+    final saved = await requireSuccess(history.loadMessages(chat.id));
     expect(saved, hasLength(2));
     expect(saved.last.text, startsWith('Partial'));
     expect(saved.last.failed, isTrue);
@@ -479,10 +486,10 @@ void main() {
         ),
       );
       final history = _DelayedFinalSaveRepository('delayed-final-save');
-      final chat = await history.create();
+      final chat = await requireSuccess(history.create());
       final model = _newCubit(
         settingsRepository: settings,
-        historyRepository: ChatHistoryAccessImpl(history),
+        historyRepository: history,
         chatId: chat.id,
       );
       addTearDown(model.close);
@@ -495,8 +502,11 @@ void main() {
       expect(history.writes, 2);
       history.release.complete();
       await sending.timeout(const Duration(seconds: 3));
-      expect((await history.loadMessages(chat.id)).first.text, 'First');
-      expect(await history.loadMessages(chat.id), hasLength(2));
+      expect(
+        (await requireSuccess(history.loadMessages(chat.id))).first.text,
+        'First',
+      );
+      expect(await requireSuccess(history.loadMessages(chat.id)), hasLength(2));
     },
   );
 
@@ -517,10 +527,10 @@ void main() {
       ),
     );
     final history = _DelayedInterruptedSaveRepository();
-    final chat = await history.create();
+    final chat = await requireSuccess(history.create());
     final first = _newCubit(
       settingsRepository: settings,
-      historyRepository: ChatHistoryAccessImpl(history),
+      historyRepository: history,
       chatId: chat.id,
     );
     await first.loadSettings();
@@ -533,19 +543,19 @@ void main() {
 
     final reopened = _newCubit(
       settingsRepository: settings,
-      historyRepository: ChatHistoryAccessImpl(history),
+      historyRepository: history,
       chatId: chat.id,
     );
     await reopened.loadSettings();
 
     expect(reopened.retryPrompt, 'Question');
     await reopened.retry().timeout(const Duration(seconds: 3));
-    final current = await history.loadMessages(chat.id);
+    final current = await requireSuccess(history.loadMessages(chat.id));
     expect(current.last.failed, isFalse);
 
     history.release.complete();
     await sending.timeout(const Duration(seconds: 3));
-    final afterOldSave = await history.loadMessages(chat.id);
+    final afterOldSave = await requireSuccess(history.loadMessages(chat.id));
     expect(afterOldSave.last.text, current.last.text);
     expect(afterOldSave.last.failed, current.last.failed);
     unawaited(reopened.close());
@@ -553,10 +563,10 @@ void main() {
 
   test('failed pre-save does not send or accept the input', () async {
     final history = _FailingChatHistoryRepository();
-    final chat = await history.create();
+    final chat = await requireSuccess(history.create());
     final model = _newCubit(
       settingsRepository: await _configuredRepo(),
-      historyRepository: ChatHistoryAccessImpl(history),
+      historyRepository: history,
       chatId: chat.id,
     );
     addTearDown(model.close);

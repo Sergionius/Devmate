@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:devmate/app/router.dart';
 import 'package:devmate/core/design_system/design_system.dart';
+import 'package:devmate/core/errors/app_failure.dart';
+import 'package:devmate/core/result/result.dart';
 import 'package:devmate/features/ai_settings/data/repositories/llm_settings_repository.dart';
 import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
 import 'package:devmate/features/catalog/presentation/cubit/catalog_cubit.dart';
@@ -9,8 +11,9 @@ import 'package:devmate/features/chat/data/datasources/llm_chat_provider.dart';
 import 'package:devmate/features/chat/data/repositories/chat_reply_parser_impl.dart';
 import 'package:devmate/features/chat/data/repositories/chat_session_factory_impl.dart';
 import 'package:devmate/features/chat/presentation/screens/chat_screen.dart';
-import 'package:devmate/features/chat_history/data/repositories/chat_history_access_impl.dart';
 import 'package:devmate/features/chat_history/data/repositories/chat_history_repository.dart';
+import 'package:devmate/features/chat_history/domain/entities/chat_message.dart';
+import 'package:devmate/features/chat_history/domain/entities/chat_summary.dart';
 import 'package:devmate/features/training/presentation/cubit/training_cubit.dart';
 import 'package:devmate/l10n/app_localizations.dart';
 import 'package:flutter/foundation.dart';
@@ -590,7 +593,7 @@ void main() {
           systemPrompt: 'sys',
           intro: 'Intro',
           settingsRepository: repoWith(configuredStorage),
-          historyRepository: ChatHistoryAccessImpl(history),
+          historyRepository: history,
           sessionFactory: const ChatSessionFactoryImpl(),
           chatId: 'chat',
         ),
@@ -1209,16 +1212,18 @@ class _ThrowingSettingsStorage extends MemorySecureStorage {
 
 class _FailingChatHistoryRepository extends ChatHistoryRepository {
   @override
-  Future<SavedChat?> get(String id) async =>
-      SavedChat(id: id, title: '', updatedAt: DateTime.now());
+  Future<Result<ChatSummary?>> get(String id) async =>
+      Result.success(ChatSummary(id: id, title: '', updatedAt: DateTime.now()));
 
   @override
-  Future<List<LlmChatMessage>> loadMessages(String id) async => [];
+  Future<Result<List<ChatMessage>>> loadMessages(String id) async =>
+      const Result.success([]);
 
   @override
-  Future<void> saveMessages(String id, List<LlmChatMessage> messages) async {
-    throw StateError('Storage unavailable');
-  }
+  Future<Result<void>> saveMessages(
+    String id,
+    List<ChatMessage> messages,
+  ) async => const Result.failure(StorageFailure.write());
 }
 
 class _FakeSession extends ChangeNotifier implements TestLegacySession {

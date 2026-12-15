@@ -1,10 +1,10 @@
 import 'package:injectable/injectable.dart';
 
-import '../../../chat_history/data/mappers/chat_message_mapper.dart';
 import '../../domain/repositories/chat_session.dart';
 import '../../domain/repositories/chat_session_factory.dart';
 import '../datasources/chat_tools.dart';
 import '../datasources/llm_chat_provider.dart';
+import '../mappers/chat_message_mapper.dart';
 import 'provider_chat_session.dart';
 
 @LazySingleton(as: ChatSessionFactory)
@@ -16,7 +16,7 @@ class ChatSessionFactoryImpl implements ChatSessionFactory {
     final provider = OpenAiCompatibleProvider(
       settings: request.settings,
       systemPrompt: request.systemPrompt,
-      initialHistory: request.initialMessages.map(toLegacyMessage).toList(),
+      initialHistory: request.initialMessages.map(toProviderMessage).toList(),
       tools: ChatTools(
         catalog: request.catalog,
         progress: request.progress,

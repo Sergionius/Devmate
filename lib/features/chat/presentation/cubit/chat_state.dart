@@ -2,7 +2,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../../../../core/errors/app_failure.dart';
 
-import '../../domain/entities/chat_message.dart';
+import '../../../chat_history/domain/entities/chat_message.dart';
 import '../../domain/entities/topic_draft.dart';
 
 part 'chat_state.freezed.dart';
