@@ -2,7 +2,9 @@ import 'package:devmate/features/ai_settings/data/repositories/llm_settings_repo
 import 'package:devmate/features/ai_settings/domain/repositories/ai_settings_repository.dart';
 import 'package:devmate/features/ai_settings/domain/repositories/connection_tester.dart';
 import 'package:devmate/features/backup/data/repositories/backup_codec_impl.dart';
+import 'package:devmate/features/backup/data/repositories/backup_file_transfer_impl.dart';
 import 'package:devmate/features/backup/domain/repositories/backup_codec.dart';
+import 'package:devmate/features/backup/domain/repositories/backup_file_transfer.dart';
 import 'package:devmate/features/backup/domain/repositories/backup_repository.dart';
 import 'package:devmate/features/backup/domain/usecases/backup_coordinator.dart';
 import 'package:devmate/features/catalog/data/datasources/user_topics_local_datasource.dart';
@@ -49,6 +51,7 @@ void main() {
       );
       expect(dependencies<ConnectionTester>(), isA<ConnectionTesterImpl>());
       expect(dependencies<BackupCodec>(), isA<BackupCodecImpl>());
+      expect(dependencies<BackupFileTransfer>(), isA<BackupFileTransferImpl>());
       expect(dependencies.isRegistered<BackupRepository>(), isTrue);
       expect(dependencies<BackupRepository>(), isA<BackupCoordinator>());
       expect(dependencies<ChatReplyParser>(), isA<ChatReplyParserImpl>());

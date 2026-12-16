@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:devmate/app/router.dart';
 import 'package:devmate/core/design_system/design_system.dart';
 import 'package:devmate/core/widgets/platform_ui.dart';
 import 'package:devmate/features/ai_settings/data/repositories/llm_settings_repository.dart';
@@ -12,8 +11,8 @@ import 'package:devmate/features/ai_settings/domain/repositories/connection_test
 import 'package:devmate/features/ai_settings/presentation/cubit/ai_settings_cubit.dart';
 import 'package:devmate/features/ai_settings/presentation/screens/ai_settings_screen.dart';
 import 'package:devmate/features/backup/data/datasources/data_transfer.dart';
-import 'package:devmate/features/backup/data/datasources/transfer_defaults.dart';
 import 'package:devmate/features/backup/data/repositories/backup_codec_impl.dart';
+import 'package:devmate/features/backup/domain/repositories/backup_file_transfer.dart';
 import 'package:devmate/features/backup/domain/usecases/backup_coordinator.dart';
 import 'package:devmate/features/backup/presentation/cubit/backup_cubit.dart';
 import 'package:devmate/features/backup/presentation/screens/data_settings_screen.dart';
@@ -49,6 +48,7 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 import '../support/fake_progress_repository.dart';
 import '../support/memory_secure_storage.dart';
 import '../support/result_helpers.dart';
+import '../support/test_app.dart';
 
 MaterialApp _routerApp(GoRouter router) => MaterialApp.router(
   theme: devmateTheme(),
@@ -64,8 +64,8 @@ Widget testDataSettingsScreen({
   required ProgressRepository progressRepository,
   PreferencesRepository? appPreferences,
   ChatHistoryRepository? chatHistory,
-  Future<String?> Function() pickJsonFile = defaultPickJsonFile,
-  Future<void> Function(String, String) shareJsonFile = defaultShareJsonFile,
+  Future<String?> Function()? pickJsonFile,
+  Future<void> Function(String, String)? shareJsonFile,
 }) {
   final repository = BackupCoordinator(
     codec: const BackupCodecImpl(catalogCodec: CatalogCodecImpl()),
@@ -77,12 +77,29 @@ Widget testDataSettingsScreen({
     chatHistory: chatHistory,
   );
   return BlocProvider(
-    create: (_) => BackupCubit(repository),
-    child: DataSettingsScreen(
-      pickJsonFile: pickJsonFile,
-      shareJsonFile: shareJsonFile,
+    create: (_) => BackupCubit(
+      repository,
+      _CallbackBackupFileTransfer(
+        pickJsonFile ?? () async => null,
+        shareJsonFile ?? (_, _) async {},
+      ),
     ),
+    child: const DataSettingsScreen(),
   );
+}
+
+class _CallbackBackupFileTransfer implements BackupFileTransfer {
+  const _CallbackBackupFileTransfer(this._pickJsonFile, this._shareJsonFile);
+
+  final Future<String?> Function() _pickJsonFile;
+  final Future<void> Function(String, String) _shareJsonFile;
+
+  @override
+  Future<String?> pickJsonFile() => _pickJsonFile();
+
+  @override
+  Future<void> shareJsonFile(String fileName, String content) =>
+      _shareJsonFile(fileName, content);
 }
 
 Widget _aiSettingsScreen({
@@ -595,14 +612,16 @@ void main() {
     tester,
   ) async {
     final model = FakeProgressRepository();
-
-    unawaited(model.load().then<void>((_) {}));
-    final router = createRouter(
-      model,
-      LlmSettingsRepository(storage: MemorySecureStorage()),
-      CatalogRepositoryImpl(),
+    await model.load();
+    final harness = await createTestApp(
+      progressRepository: model,
+      aiSettingsRepository: LlmSettingsRepository(
+        storage: MemorySecureStorage(),
+      ),
+      catalog: CatalogRepositoryImpl(),
     );
-    addTearDown(router.dispose);
+    addTearDown(harness.dispose);
+    final router = harness.app.router;
     await tester.pumpWidget(_routerApp(router));
     await tester.pumpAndSettle();
 

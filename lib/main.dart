@@ -12,5 +12,5 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final app = await bootstrap();
   runApp(app);
-  WidgetsBinding.instance.addPostFrameCallback((_) => app.environment?.ready());
+  WidgetsBinding.instance.addPostFrameCallback((_) => app.environment.ready());
 }

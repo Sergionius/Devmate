@@ -195,17 +195,7 @@ class _ImportDialogState extends State<_ImportDialog> {
 }
 
 class DataSettingsScreen extends StatefulWidget {
-  const DataSettingsScreen({
-    super.key,
-    required this.pickJsonFile,
-    required this.shareJsonFile,
-  });
-
-  /// Reads JSON from a user-picked file; `null` means the user canceled.
-  final Future<String?> Function() pickJsonFile;
-
-  /// Exports a JSON file (Save As on Windows, sharing elsewhere).
-  final Future<void> Function(String fileName, String content) shareJsonFile;
+  const DataSettingsScreen({super.key});
 
   @override
   State<DataSettingsScreen> createState() => _DataSettingsScreenState();
@@ -247,7 +237,7 @@ class _DataSettingsScreenState extends State<DataSettingsScreen> {
       return;
     }
     try {
-      await widget.shareJsonFile(
+      await _cubit.shareJsonFile(
         transferFileName('devmate-questions', DateTime.now()),
         result.valueOrNull!,
       );
@@ -285,7 +275,7 @@ class _DataSettingsScreenState extends State<DataSettingsScreen> {
   /// `null` on cancel; shows an error notice when the file can't be read.
   Future<String?> _readPickedFile() async {
     try {
-      return await widget.pickJsonFile();
+      return await _cubit.pickJsonFile();
     } catch (_) {
       if (!mounted) return null;
       showDevmateNotice(
@@ -384,7 +374,7 @@ class _DataSettingsScreenState extends State<DataSettingsScreen> {
       return;
     }
     try {
-      await widget.shareJsonFile(
+      await _cubit.shareJsonFile(
         transferFileName('devmate-backup', now),
         result.valueOrNull!,
       );

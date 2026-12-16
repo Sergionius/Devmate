@@ -4,14 +4,22 @@ import 'package:injectable/injectable.dart';
 import '../../../../core/result/result.dart';
 import '../../domain/entities/backup_document.dart';
 import '../../domain/entities/backup_failure.dart';
+import '../../domain/repositories/backup_file_transfer.dart';
 import '../../domain/repositories/backup_repository.dart';
 import 'backup_state.dart';
 
 @injectable
 class BackupCubit extends Cubit<BackupState> {
-  BackupCubit(this._repository) : super(const BackupState());
+  BackupCubit(this._repository, this._fileTransfer)
+    : super(const BackupState());
 
   final BackupRepository _repository;
+  final BackupFileTransfer _fileTransfer;
+
+  Future<String?> pickJsonFile() => _fileTransfer.pickJsonFile();
+
+  Future<void> shareJsonFile(String fileName, String content) =>
+      _fileTransfer.shareJsonFile(fileName, content);
 
   bool get isWorking => state.operation != BackupOperation.idle;
 

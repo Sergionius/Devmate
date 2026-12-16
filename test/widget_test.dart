@@ -1,19 +1,21 @@
-import 'package:devmate/app/app.dart';
-import 'package:devmate/app/router.dart';
 import 'package:devmate/core/design_system/design_system.dart';
 import 'package:devmate/core/result/result.dart';
 import 'package:devmate/core/widgets/platform_ui.dart';
 import 'package:devmate/features/ai_settings/data/repositories/llm_settings_repository.dart';
+import 'package:devmate/features/ai_settings/domain/repositories/ai_settings_repository.dart';
 import 'package:devmate/features/catalog/data/datasources/question_catalog.dart';
 import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
+import 'package:devmate/features/catalog/domain/repositories/catalog_repository.dart';
 import 'package:devmate/features/settings/domain/entities/app_preferences.dart';
 import 'package:devmate/features/settings/domain/repositories/preferences_repository.dart';
 import 'package:devmate/features/settings/presentation/cubit/settings_cubit.dart';
+import 'package:devmate/features/training/domain/repositories/progress_repository.dart';
 import 'package:devmate/l10n/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'support/fake_progress_repository.dart';
+import 'support/test_app.dart';
 
 /// Preferences stub for tests that never touch storage: fixed defaults,
 /// writes are discarded.
@@ -65,32 +67,30 @@ class StaticPreferences implements PreferencesRepository {
   Future<void> dispose() async {}
 }
 
-void main() {
-  test(
-    'router rejects a preferences repository not bound to settings',
-    () async {
-      final settingsPreferences = StaticPreferences();
-      final otherPreferences = StaticPreferences();
-      final settings = SettingsCubit(settingsPreferences);
-      final progress = FakeProgressRepository();
-      final catalog = CatalogRepositoryImpl(baseTopics: []);
-      addTearDown(settings.close);
-      addTearDown(settingsPreferences.dispose);
-      addTearDown(otherPreferences.dispose);
-
-      expect(
-        () => createRouter(
-          progress,
-          LlmSettingsRepository(),
-          catalog,
-          settings: settings,
-          preferences: otherPreferences,
-        ),
-        throwsArgumentError,
-      );
-    },
+Future<TestAppHarness> _pumpApp(
+  WidgetTester tester, {
+  required CatalogRepository catalog,
+  required ProgressRepository progress,
+  required AiSettingsRepository aiSettings,
+  SettingsCubit? settings,
+  PreferencesRepository? preferences,
+  Locale? locale,
+}) async {
+  final harness = await createTestApp(
+    catalog: catalog,
+    progressRepository: progress,
+    aiSettingsRepository: aiSettings,
+    preferencesRepository: preferences,
+    settingsCubit: settings,
+    locale: locale,
   );
+  addTearDown(harness.dispose);
+  await tester.pumpWidget(harness.app);
+  await tester.pumpAndSettle();
+  return harness;
+}
 
+void main() {
   testWidgets(
     'home app bar exposes brand actions and enables status-bar scroll-to-top',
     (tester) async {
@@ -100,14 +100,14 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       final progress = FakeProgressRepository();
       await progress.load();
-      final app = DevmateApp(
-        progressRepository: progress,
-        llmSettings: LlmSettingsRepository(),
+      final harness = await _pumpApp(
+        tester,
+        progress: progress,
+        aiSettings: LlmSettingsRepository(),
         catalog: CatalogRepositoryImpl(baseTopics: questionCatalogFor('en')),
         locale: const Locale('en'),
       );
-      await tester.pumpWidget(app);
-      await tester.pumpAndSettle();
+      final app = harness.app;
 
       expect(find.byType(SliverAppBar), findsOneWidget);
       expect(find.byType(Image), findsOneWidget);
@@ -149,14 +149,13 @@ void main() {
       addTearDown(() => debugDevmateSimulateWeb = false);
       final progress = FakeProgressRepository();
       await progress.load();
-      final app = DevmateApp(
-        progressRepository: progress,
-        llmSettings: LlmSettingsRepository(),
+      await _pumpApp(
+        tester,
+        progress: progress,
+        aiSettings: LlmSettingsRepository(),
         catalog: CatalogRepositoryImpl(baseTopics: questionCatalogFor('en')),
         locale: const Locale('en'),
       );
-      await tester.pumpWidget(app);
-      await tester.pumpAndSettle();
 
       expect(find.byType(SliverAppBar), findsNothing);
       expect(find.byType(Image), findsOneWidget);
@@ -174,13 +173,14 @@ void main() {
     await progress.load();
     final catalog = CatalogRepositoryImpl(baseTopics: []);
     final topic = await catalog.addUserTopic('Empty topic', '', []);
-    final app = DevmateApp(
-      progressRepository: progress,
-      llmSettings: LlmSettingsRepository(),
+    final harness = await _pumpApp(
+      tester,
+      progress: progress,
+      aiSettings: LlmSettingsRepository(),
       catalog: catalog,
       locale: const Locale('en'),
     );
-    await tester.pumpWidget(app);
+    final app = harness.app;
     app.router.go('/topic/${topic.id}/practice/0');
     await tester.pumpAndSettle();
     expect(find.text('This page does not exist.'), findsOneWidget);
@@ -198,17 +198,15 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final preferences = StaticPreferences();
-    await tester.pumpWidget(
-      DevmateApp(
-        progressRepository: progress,
-        llmSettings: LlmSettingsRepository(),
-        catalog: catalog,
-        locale: const Locale('en'),
-        settings: SettingsCubit(preferences, aiDisabled: true),
-        preferences: preferences,
-      ),
+    await _pumpApp(
+      tester,
+      progress: progress,
+      aiSettings: LlmSettingsRepository(),
+      catalog: catalog,
+      locale: const Locale('en'),
+      preferences: preferences,
+      settings: SettingsCubit(preferences, aiDisabled: true),
     );
-    await tester.pumpAndSettle();
 
     final grid = tester.widget<SliverGrid>(find.byType(SliverGrid));
     expect(grid.delegate.estimatedChildCount, catalog.topics.length + 1);
@@ -247,15 +245,13 @@ void main() {
   ) async {
     final repository = FakeProgressRepository();
     await repository.load();
-    await tester.pumpWidget(
-      DevmateApp(
-        progressRepository: repository,
-        llmSettings: LlmSettingsRepository(),
-        catalog: CatalogRepositoryImpl(baseTopics: questionCatalogFor('en')),
-        locale: const Locale('en'),
-      ),
+    await _pumpApp(
+      tester,
+      progress: repository,
+      aiSettings: LlmSettingsRepository(),
+      catalog: CatalogRepositoryImpl(baseTopics: questionCatalogFor('en')),
+      locale: const Locale('en'),
     );
-    await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(
       find.text('Pick a topic'),
@@ -321,16 +317,14 @@ void main() {
     await repository.load();
     final preferences = StaticPreferences();
     final settings = SettingsCubit(preferences, language: AppLanguage.english);
-    await tester.pumpWidget(
-      DevmateApp(
-        progressRepository: repository,
-        llmSettings: LlmSettingsRepository(),
-        catalog: CatalogRepositoryImpl(baseTopics: questionCatalogFor('en')),
-        settings: settings,
-        preferences: preferences,
-      ),
+    await _pumpApp(
+      tester,
+      progress: repository,
+      aiSettings: LlmSettingsRepository(),
+      catalog: CatalogRepositoryImpl(baseTopics: questionCatalogFor('en')),
+      settings: settings,
+      preferences: preferences,
     );
-    await tester.pumpAndSettle();
 
     expect(find.text('TECH INTERVIEW PREP'), findsOneWidget);
 
@@ -349,16 +343,14 @@ void main() {
     await repository.load();
     final preferences = StaticPreferences();
     final settings = SettingsCubit(preferences);
-    await tester.pumpWidget(
-      DevmateApp(
-        progressRepository: repository,
-        llmSettings: LlmSettingsRepository(),
-        catalog: CatalogRepositoryImpl(baseTopics: questionCatalogFor('en')),
-        settings: settings,
-        preferences: preferences,
-      ),
+    await _pumpApp(
+      tester,
+      progress: repository,
+      aiSettings: LlmSettingsRepository(),
+      catalog: CatalogRepositoryImpl(baseTopics: questionCatalogFor('en')),
+      settings: settings,
+      preferences: preferences,
     );
-    await tester.pumpAndSettle();
 
     final context = tester.element(find.byType(Scaffold).first);
     expect(Theme.of(context).brightness, Brightness.dark);

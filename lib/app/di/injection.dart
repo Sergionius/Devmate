@@ -5,9 +5,8 @@ import 'injection.config.dart';
 
 /// Application-wide dependency container.
 ///
-/// `get_it` is only used at composition boundaries (bootstrap, the router,
-/// screens creating their scoped dependencies); business logic and Cubits
-/// receive every dependency through constructors.
+/// `get_it` is only used at application composition boundaries (bootstrap and
+/// router); business logic and Cubits receive dependencies through constructors.
 final GetIt getIt = GetIt.instance;
 
 /// Registers application dependencies into [container], defaulting to the

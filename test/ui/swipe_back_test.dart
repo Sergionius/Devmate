@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:devmate/app/router.dart';
 import 'package:devmate/core/design_system/design_system.dart';
 import 'package:devmate/features/ai_settings/data/repositories/llm_settings_repository.dart';
 import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
@@ -16,6 +15,7 @@ import 'package:sembast/sembast_memory.dart';
 import '../support/fake_progress_repository.dart';
 import '../support/memory_secure_storage.dart';
 import '../support/result_helpers.dart';
+import '../support/test_app.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -32,8 +32,7 @@ void main() {
     try {
       final catalog = CatalogRepositoryImpl();
       final progress = FakeProgressRepository();
-
-      unawaited(progress.load());
+      await progress.load();
       final history = ChatHistoryRepository(
         openDatabase: () =>
             databaseFactoryMemory.openDatabase('swipe-back-test'),
@@ -44,13 +43,14 @@ void main() {
           toChatMessage(LlmChatMessage(LlmRole.user, 'Existing conversation')),
         ]);
       });
-      final router = createRouter(
-        progress,
-        LlmSettingsRepository(storage: storage),
-        catalog,
-        chatHistory: history,
+      final harness = await createTestApp(
+        catalog: catalog,
+        progressRepository: progress,
+        aiSettingsRepository: LlmSettingsRepository(storage: storage),
+        chatHistoryRepository: history,
       );
-      addTearDown(router.dispose);
+      addTearDown(harness.dispose);
+      final router = harness.app.router;
       await tester.pumpWidget(
         MaterialApp.router(
           theme: devmateTheme(),

@@ -25,7 +25,11 @@ import '../../features/ai_settings/presentation/cubit/ai_settings_cubit.dart'
     as _i508;
 import '../../features/backup/data/repositories/backup_codec_impl.dart'
     as _i1061;
+import '../../features/backup/data/repositories/backup_file_transfer_impl.dart'
+    as _i207;
 import '../../features/backup/domain/repositories/backup_codec.dart' as _i185;
+import '../../features/backup/domain/repositories/backup_file_transfer.dart'
+    as _i855;
 import '../../features/backup/domain/repositories/backup_repository.dart'
     as _i979;
 import '../../features/backup/presentation/cubit/backup_cubit.dart' as _i144;
@@ -116,6 +120,9 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i6.CatalogEditor>(),
         topicId,
       ),
+    );
+    gh.lazySingleton<_i855.BackupFileTransfer>(
+      () => const _i207.BackupFileTransferImpl(),
     );
     gh.lazySingleton<_i58.UserTopicsDataSource>(
       () => _i58.LocalUserTopicsDataSource(),
@@ -240,7 +247,10 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i916.ChatHistoryCubit(gh<_i274.ChatHistoryAccess>()),
     );
     gh.factory<_i144.BackupCubit>(
-      () => _i144.BackupCubit(gh<_i979.BackupRepository>()),
+      () => _i144.BackupCubit(
+        gh<_i979.BackupRepository>(),
+        gh<_i855.BackupFileTransfer>(),
+      ),
     );
     return this;
   }

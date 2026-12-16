@@ -3,10 +3,19 @@ import 'dart:async';
 import 'package:devmate/core/result/result.dart';
 import 'package:devmate/features/backup/domain/entities/backup_document.dart';
 import 'package:devmate/features/backup/domain/entities/backup_failure.dart';
+import 'package:devmate/features/backup/domain/repositories/backup_file_transfer.dart';
 import 'package:devmate/features/backup/domain/repositories/backup_repository.dart';
 import 'package:devmate/features/backup/presentation/cubit/backup_cubit.dart';
 import 'package:devmate/features/backup/presentation/cubit/backup_state.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+class _BackupFileTransfer implements BackupFileTransfer {
+  @override
+  Future<String?> pickJsonFile() async => null;
+
+  @override
+  Future<void> shareJsonFile(String fileName, String content) async {}
+}
 
 void main() {
   late _BackupRepository repository;
@@ -14,7 +23,7 @@ void main() {
 
   setUp(() {
     repository = _BackupRepository();
-    cubit = BackupCubit(repository);
+    cubit = BackupCubit(repository, _BackupFileTransfer());
   });
 
   tearDown(() async => cubit.close());

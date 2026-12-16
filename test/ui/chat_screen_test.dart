@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:devmate/app/router.dart';
 import 'package:devmate/core/design_system/design_system.dart';
 import 'package:devmate/core/errors/app_failure.dart';
 import 'package:devmate/core/result/result.dart';
@@ -33,6 +32,7 @@ import 'package:url_launcher_platform_interface/url_launcher_platform_interface.
 
 import '../support/fake_progress_repository.dart';
 import '../support/memory_secure_storage.dart';
+import '../support/test_app.dart';
 import '../support/test_chat_session.dart';
 
 class _UnusedChatHistory implements ChatHistoryAccess {
@@ -122,17 +122,19 @@ void main() {
   ) async {
     final catalog = CatalogRepositoryImpl();
     final progress = FakeProgressRepository();
-
-    unawaited(progress.load());
-    final router = createRouter(
-      progress,
-      LlmSettingsRepository(storage: MemorySecureStorage()),
-      catalog,
-      chatHistory: ChatHistoryRepository(
+    await progress.load();
+    final harness = await createTestApp(
+      catalog: catalog,
+      progressRepository: progress,
+      aiSettingsRepository: LlmSettingsRepository(
+        storage: MemorySecureStorage(),
+      ),
+      chatHistoryRepository: ChatHistoryRepository(
         openDatabase: () => databaseFactoryMemory.openDatabase('chat-cta-test'),
       ),
     );
-    addTearDown(router.dispose);
+    addTearDown(harness.dispose);
+    final router = harness.app.router;
     await tester.pumpWidget(
       MaterialApp.router(
         theme: devmateTheme(),
@@ -143,7 +145,13 @@ void main() {
       ),
     );
     unawaited(router.push('/chat/free'));
-    await tester.pumpAndSettle();
+    // Let history load before settling: an empty history automatically creates
+    // a chat, and its in-flight spinner intentionally keeps scheduling frames.
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pump();
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 100)),
     );

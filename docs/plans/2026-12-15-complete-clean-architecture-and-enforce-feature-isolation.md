@@ -744,19 +744,21 @@ Neither direct imports nor indirect callbacks may be used to connect one feature
 - Modify: `test/ui/settings_screen_test.dart`
 - Modify: `integration_test/app_smoke_test.dart`
 
-- [ ] Remove concrete Data implementation defaults from `DevmateApp` and `createRouter`.
-- [ ] Remove hidden construction of `ChatHistoryRepository`, `PreferencesLocalDatasource`, `PreferencesRepositoryImpl`, and fallback settings Cubits.
-- [ ] Remove the long chain of repository, codec, parser, tester, and session-factory constructor parameters.
-- [ ] Resolve dependencies only at application composition boundaries.
-- [ ] Move localized chat prompt, introduction, title, suggestion, and draft-content construction into Chat Presentation.
-- [ ] Keep route parsing, parameter validation, not-found handling, transitions, navigation, and provider composition in the router.
-- [ ] Remove business callbacks, backup coordination, storage adapters, and manual repository construction from route definitions.
-- [ ] Ensure the application composition root creates a single router and attaches the host environment exactly once.
-- [ ] Preserve existing startup order, catalog-language selection, host initialization, and Telegram `ready()` behavior.
-- [ ] Preserve the existing route paths, nested navigation, deep links, browser URL behavior, back gestures, and unknown-route responses.
-- [ ] Ensure root theme and locale rebuilds reuse the existing router and active route state.
-- [ ] Remove remaining manual registrations that duplicate Injectable-generated dependencies.
-- [ ] Verify container initialization, application teardown, test isolation, and resource disposal without double-closing shared dependencies.
+- [x] Remove concrete Data implementation defaults from `DevmateApp` and `createRouter`.
+- [x] Remove hidden construction of `ChatHistoryRepository`, `PreferencesLocalDatasource`, `PreferencesRepositoryImpl`, and fallback settings Cubits.
+- [x] Remove the long chain of repository, codec, parser, tester, and session-factory constructor parameters.
+- [x] Resolve dependencies only at application composition boundaries.
+- [x] Move localized chat prompt, introduction, title, suggestion, and draft-content construction into Chat Presentation.
+- [x] Keep route parsing, parameter validation, not-found handling, transitions, navigation, and provider composition in the router.
+- [x] Remove business callbacks, backup coordination, storage adapters, and manual repository construction from route definitions.
+- [x] Ensure the application composition root creates a single router and attaches the host environment exactly once.
+- [x] Preserve existing startup order, catalog-language selection, host initialization, and Telegram `ready()` behavior.
+- [x] Preserve the existing route paths, nested navigation, deep links, browser URL behavior, back gestures, and unknown-route responses.
+- [x] Ensure root theme and locale rebuilds reuse the existing router and active route state.
+- [x] Remove remaining manual registrations that duplicate Injectable-generated dependencies.
+- [x] Verify container initialization, application teardown, test isolation, and resource disposal without double-closing shared dependencies.
+
+**Validation:** `flutter analyze --no-pub` and `git diff --check` passed. Tests were not run at the user's request.
 
 ### Task 18: Enforce architectural boundaries automatically
 
