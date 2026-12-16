@@ -727,26 +727,26 @@ Treat these results as a baseline for comparison, not as proof that the remainin
 - Modify: `test/ui/settings_screen_test.dart`
 - Modify: `integration_test/app_smoke_test.dart`
 
-- [ ] Keep `DevmateApp` responsible for application-level state provision, theme selection, localization, startup gating, and router hosting.
-- [ ] Remove obsolete repository imports, constructor parameters, and duplicate providers left after the Practice migration.
-- [ ] Remove redundant explicit `bloc: settings` usage where the ancestor SettingsCubit provider already establishes the intended scope.
-- [ ] Remove unnecessary route-level SettingsCubit providers where the application-level provider is sufficient, while preserving standalone test composition.
-- [ ] Extract common route-page construction and transition behavior into `route_page.dart`.
-- [ ] Preserve the existing platform-specific transition duration, page keys, restoration IDs, arguments, and custom transition behavior.
-- [ ] Group Home, Search, and Vacancy route declarations in `home_routes.dart`.
-- [ ] Group Chat History, free chat, topic creation, topic extension, topic discussion, and question discussion routes in `chat_routes.dart`.
-- [ ] Group Settings, AI Settings, and Data Settings routes in `settings_routes.dart`.
-- [ ] Group Topic, topic editing, question editing, and Practice routes in `training_routes.dart`.
-- [ ] Preserve existing nested route relationships, including question-editing Chat routes nested under Topic.
-- [ ] Keep `router.dart` as the central GoRouter factory responsible for global routing configuration, route assembly, and unknown-route handling.
-- [ ] Keep dependency resolution inside explicitly approved application composition files.
-- [ ] Prefer narrow typed factory callbacks or application-owned route composition helpers where they avoid exposing GetIt unnecessarily.
-- [ ] Do not introduce feature-to-feature Presentation imports by moving composition logic into feature implementations.
-- [ ] Avoid barrel exports whose sole purpose is hiding import counts or concealing dependency direction.
-- [ ] Preserve AI availability observation without recreating route-scoped Cubits or losing active screen state.
-- [ ] Preserve existing route paths, deep links, route parameters, browser URL reflection, platform back behavior, and navigation results.
-- [ ] Verify theme, locale, and AI availability changes reuse the existing router and active Cubit instances.
-- [ ] Verify startup failure recovery creates or activates only one normal application router.
+- [x] Keep `DevmateApp` responsible for application-level state provision, theme selection, localization, startup gating, and router hosting.
+- [x] Remove obsolete repository imports, constructor parameters, and duplicate providers left after the Practice migration.
+- [x] Remove redundant explicit `bloc: settings` usage where the ancestor SettingsCubit provider already establishes the intended scope.
+- [x] Remove unnecessary route-level SettingsCubit providers where the application-level provider is sufficient, while preserving standalone test composition.
+- [x] Extract common route-page construction and transition behavior into `route_page.dart`.
+- [x] Preserve the existing platform-specific transition duration, page keys, restoration IDs, arguments, and custom transition behavior.
+- [x] Group Home, Search, and Vacancy route declarations in `home_routes.dart`.
+- [x] Group Chat History, free chat, topic creation, topic extension, topic discussion, and question discussion routes in `chat_routes.dart`.
+- [x] Group Settings, AI Settings, and Data Settings routes in `settings_routes.dart`.
+- [x] Group Topic, topic editing, question editing, and Practice routes in `training_routes.dart`.
+- [x] Preserve existing nested route relationships, including question-editing Chat routes nested under Topic.
+- [x] Keep `router.dart` as the central GoRouter factory responsible for global routing configuration, route assembly, and unknown-route handling.
+- [x] Keep dependency resolution inside explicitly approved application composition files.
+- [x] Prefer narrow typed factory callbacks or application-owned route composition helpers where they avoid exposing GetIt unnecessarily.
+- [x] Do not introduce feature-to-feature Presentation imports by moving composition logic into feature implementations.
+- [x] Avoid barrel exports whose sole purpose is hiding import counts or concealing dependency direction.
+- [x] Preserve AI availability observation without recreating route-scoped Cubits or losing active screen state.
+- [x] Preserve existing route paths, deep links, route parameters, browser URL reflection, platform back behavior, and navigation results.
+- [x] Verify theme, locale, and AI availability changes reuse the existing router and active Cubit instances.
+- [x] Verify startup failure recovery creates or activates only one normal application router.
 
 ### Task 16: Strengthen architecture enforcement using semantic Dart analysis
 
@@ -1348,3 +1348,11 @@ Interfaces must change together with their consumers; the inventory above fixes 
 - Kept `Navigator.pop` for Flutter-managed modals/forms. Replaced redundant assertions in Vacancy state handling, route extras, chat send result extraction, and backup restoration result/payload handling with local promotions or typed pattern matching. Route path parameters and `_transitionPage`'s `ModalRoute` assertion remain tied to GoRouter/framework invariants; existing unknown-route behavior is unchanged.
 - Validation passed: focused practice/navigation suites (`practice_discuss_test.dart`, `swipe_back_test.dart`, `chat_screen_test.dart`, `vacancy_screen_test.dart`, `widget_test.dart`); `dart format --output=none --set-exit-if-changed lib test tools integration_test`; `flutter analyze --no-pub`; `dart run tools/check_architecture.dart` (142 Dart files); `git diff --check`.
 - Limitations: no device or manual browser URL/platform-back run was performed. Automated coverage exercised direct URL vs pushed practice entry, GoRouter swipe-back, and modal flows.
+
+
+### Task 15 verification
+
+- Simplified `DevmateApp`'s application state ownership by removing the obsolete progress/repository plumbing (already removed during Practice migration) and retaining its startup gate, theme, locale, settings, and single router hosting. Extracted shared route-page transitions into `lib/app/routes/route_page.dart`; organized route declarations into Home/Search/Vacancy, Chat, Settings, and Training route modules while keeping global GoRouter setup and unknown-route handling in `router.dart`. Factory callbacks keep GetIt resolution at the router composition boundary; no feature-to-feature Presentation imports or barrels were added.
+- Settings provider inspection: the provider and explicit Bloc instance at the GoRouter boundary were retained because tests showed GoRouter route pages do not inherit `DevmateApp`'s SettingsCubit provider in this setup. The Settings route provider likewise remains necessary for SettingsScreen. These are not redundant providers; they preserve standalone route/test composition and AI availability observation.
+- Validation: `dart format --output=none --set-exit-if-changed lib test tools integration_test` passed; `flutter analyze --no-pub` passed; `dart run tools/check_architecture.dart` verified 147 Dart files; `git diff --check` passed; focused composition/navigation/UI suite (`flutter test test/app/di/injection_test.dart test/widget_test.dart test/ui/swipe_back_test.dart test/ui/chat_screen_test.dart test/ui/practice_discuss_test.dart test/ui/settings_screen_test.dart`) passed (78 tests). The first focused run demonstrated the Settings provider scope requirement; after restoring explicit router-scope provision and Bloc selection, the rerun passed.
+- Limitations: device integration smoke test and manual browser/platform navigation checks were not run; existing route and navigation regression tests passed.
