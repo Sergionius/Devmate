@@ -1,4 +1,5 @@
 import 'package:bloc/bloc.dart';
+import 'package:injectable/injectable.dart';
 
 import '../../../../core/result/result.dart';
 import '../../../catalog/domain/entities/interview_question.dart';
@@ -12,22 +13,24 @@ import 'practice_state.dart';
 /// Answer submissions use the narrow answer-recording capability backed by
 /// the same shared repository observed by the application training Cubit.
 /// The finished stage is published only after the durable write succeeds.
+@injectable
 class PracticeCubit extends Cubit<PracticeState> {
-  PracticeCubit({
-    required InterviewTopic topic,
-    required int initialIndex,
-    required this.answerRecorder,
-  }) : _topic = topic,
-       super(
-         PracticeState(
-           index: initialIndex.clamp(0, topic.questions.length - 1),
-         ),
-       );
+  PracticeCubit(
+    @factoryParam InterviewTopic topic,
+    @factoryParam int initialIndex,
+    QuestionAnswerRecorder answerRecorder,
+  ) : _topic = topic,
+      _answerRecorder = answerRecorder,
+      super(
+        PracticeState(index: initialIndex.clamp(0, topic.questions.length - 1)),
+      );
 
   final InterviewTopic _topic;
-  final QuestionAnswerRecorder answerRecorder;
+  final QuestionAnswerRecorder _answerRecorder;
 
   bool _recording = false;
+
+  InterviewTopic get topic => _topic;
 
   /// The question the session currently shows.
   InterviewQuestion get question => _topic.questions[state.index];
@@ -61,7 +64,7 @@ class PracticeCubit extends Cubit<PracticeState> {
     _recording = true;
     emit(state.copyWith(saving: true));
     try {
-      final result = await answerRecorder.recordAnswer(
+      final result = await _answerRecorder.recordAnswer(
         _topic.questions[state.index],
         knewAnswer: knewAnswer,
       );

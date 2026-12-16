@@ -7,6 +7,7 @@ import 'package:devmate/features/chat/data/repositories/chat_session_factory_imp
 import 'package:devmate/features/chat/presentation/screens/chat_screen.dart';
 import 'package:devmate/features/home/presentation/cubit/home_cubit.dart';
 import 'package:devmate/features/home/presentation/screens/home_screen.dart';
+import 'package:devmate/features/practice/presentation/cubit/practice_cubit.dart';
 import 'package:devmate/features/practice/presentation/screens/practice_screen.dart';
 import 'package:devmate/features/training/presentation/cubit/topic_cubit.dart';
 import 'package:devmate/features/training/presentation/cubit/training_cubit.dart';
@@ -55,10 +56,8 @@ void main() {
     await pumpCompactAtLargerText(
       tester,
       PracticeScreen(
-        topic: questionCatalog.first,
-        initialIndex: 0,
-        training: model,
-        answerRecorder: progress,
+        createCubit: () => PracticeCubit(questionCatalog.first, 0, progress),
+        progress: progress,
       ),
     );
     expect(find.byKey(const Key('answer-field')), findsOneWidget);
@@ -73,10 +72,8 @@ void main() {
     await pumpCompactAtLargerText(
       tester,
       PracticeScreen(
-        topic: questionCatalog.first,
-        initialIndex: 0,
-        training: model,
-        answerRecorder: progress,
+        createCubit: () => PracticeCubit(questionCatalog.first, 0, progress),
+        progress: progress,
       ),
     );
     final field = find.byKey(const Key('answer-field'));

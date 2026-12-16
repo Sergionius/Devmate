@@ -7,6 +7,8 @@ import 'package:devmate/features/backup/domain/repositories/backup_repository.da
 import 'package:devmate/features/backup/domain/usecases/backup_coordinator.dart';
 import 'package:devmate/features/catalog/data/datasources/user_topics_local_datasource.dart';
 import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
+import 'package:devmate/features/catalog/domain/entities/interview_question.dart';
+import 'package:devmate/features/catalog/domain/entities/interview_topic.dart';
 import 'package:devmate/features/catalog/domain/repositories/catalog_editor.dart';
 import 'package:devmate/features/catalog/domain/repositories/catalog_reader.dart';
 import 'package:devmate/features/catalog/domain/repositories/catalog_repository.dart';
@@ -20,12 +22,15 @@ import 'package:devmate/features/chat/domain/repositories/chat_session_factory.d
 import 'package:devmate/features/chat_history/data/repositories/chat_history_repository.dart';
 import 'package:devmate/features/chat_history/domain/repositories/chat_history_access.dart';
 import 'package:devmate/features/home/presentation/cubit/home_cubit.dart';
+import 'package:devmate/features/practice/presentation/cubit/practice_cubit.dart';
+import 'package:devmate/features/search/presentation/cubit/search_cubit.dart';
 import 'package:devmate/features/settings/data/repositories/preferences_repository_impl.dart';
 import 'package:devmate/features/settings/domain/repositories/preferences_repository.dart';
 import 'package:devmate/features/training/data/datasources/progress_local_datasource.dart';
 import 'package:devmate/features/training/data/repositories/progress_repository_impl.dart';
 import 'package:devmate/features/training/domain/repositories/progress_repository.dart';
 import 'package:devmate/features/training/presentation/cubit/topic_cubit.dart';
+import 'package:devmate/features/vacancy/presentation/cubit/vacancy_cubit.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/test_dependencies.dart';
@@ -86,6 +91,25 @@ void main() {
       final topicCubit = dependencies<TopicCubit>(param1: topic.id);
       expect(topicCubit.state.topic?.id, topic.id);
       await topicCubit.close();
+
+      final practiceTopic = InterviewTopic('practice', 'Practice', '', [
+        const InterviewQuestion('q', 'Question?', 'Answer.'),
+      ]);
+      final practice = dependencies<PracticeCubit>(
+        param1: practiceTopic,
+        param2: 0,
+      );
+      expect(practice.topic.id, practiceTopic.id);
+      await practice.close();
+
+      final searchOne = dependencies<SearchCubit>();
+      final searchTwo = dependencies<SearchCubit>();
+      expect(identical(searchOne, searchTwo), isFalse);
+      await searchOne.close();
+      await searchTwo.close();
+
+      final vacancy = dependencies<VacancyCubit>();
+      await vacancy.close();
     },
   );
 

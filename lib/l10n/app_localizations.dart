@@ -350,6 +350,12 @@ abstract class AppLocalizations {
   /// **'Не удалось сохранить вопросы. Проверьте тему и повторите попытку.'**
   String get vacancySaveError;
 
+  /// No description provided for @vacancyDestinationMissing.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выбранная тема больше недоступна. Выберите другое место сохранения.'**
+  String get vacancyDestinationMissing;
+
   /// No description provided for @vacancyInstruction.
   ///
   /// In ru, this message translates to:

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bloc/bloc.dart';
+import 'package:injectable/injectable.dart';
 
 import '../../../catalog/domain/repositories/catalog_reader.dart';
 import '../../domain/usecases/search_catalog.dart';
@@ -14,6 +15,7 @@ import 'search_state.dart';
 /// current search when the catalog changes while the screen is open
 /// (matching the previous rebuild-on-notify behavior). Search matching is
 /// pure Domain logic; this cubit only keeps the inputs and the results.
+@injectable
 class SearchCubit extends Cubit<SearchState> {
   SearchCubit(this._catalog) : super(const SearchState()) {
     _subscription = _catalog.updates.listen((_) => _search());

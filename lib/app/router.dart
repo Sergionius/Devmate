@@ -13,6 +13,7 @@ import '../features/backup/domain/repositories/backup_repository.dart';
 import '../features/backup/domain/usecases/backup_coordinator.dart';
 import '../features/backup/presentation/screens/data_settings_screen.dart';
 import '../features/catalog/data/repositories/catalog_codec_impl.dart';
+import '../features/catalog/domain/entities/interview_topic.dart';
 import '../features/catalog/domain/repositories/catalog_codec.dart';
 import '../features/catalog/presentation/cubit/catalog_cubit.dart';
 import '../features/catalog/presentation/cubit/edit_topic_cubit.dart';
@@ -28,7 +29,9 @@ import '../features/chat_history/data/repositories/chat_history_repository.dart'
 import '../features/chat_history/presentation/screens/chat_history_screen.dart';
 import '../features/home/presentation/cubit/home_cubit.dart';
 import '../features/home/presentation/screens/home_screen.dart';
+import '../features/practice/presentation/cubit/practice_cubit.dart';
 import '../features/practice/presentation/screens/practice_screen.dart';
+import '../features/search/presentation/cubit/search_cubit.dart';
 import '../features/search/presentation/screens/search_screen.dart';
 import '../features/settings/data/datasources/preferences_local_datasource.dart';
 import '../features/settings/data/repositories/preferences_repository_impl.dart';
@@ -40,6 +43,8 @@ import '../features/training/domain/repositories/progress_repository.dart';
 import '../features/training/presentation/cubit/topic_cubit.dart';
 import '../features/training/presentation/cubit/training_cubit.dart';
 import '../features/training/presentation/screens/topic_screen.dart';
+import '../features/vacancy/domain/usecases/generate_vacancy_questions.dart';
+import '../features/vacancy/presentation/cubit/vacancy_cubit.dart';
 import '../features/vacancy/presentation/screens/vacancy_screen.dart';
 import '../l10n/l10n.dart';
 
@@ -115,6 +120,10 @@ GoRouter createRouter(
   EditTopicCubit Function(String topicId)? editTopicCubitFactory,
   HomeCubit Function()? homeCubitFactory,
   TopicCubit Function(String topicId)? topicCubitFactory,
+  PracticeCubit Function(InterviewTopic topic, int initialIndex)?
+  practiceCubitFactory,
+  SearchCubit Function()? searchCubitFactory,
+  VacancyCubit Function()? vacancyCubitFactory,
 }) {
   chatHistory ??= ChatHistoryRepository();
   if (settings != null &&
@@ -149,6 +158,20 @@ GoRouter createRouter(
         sharedProgress,
         topicId,
       );
+  final createSearchCubit =
+      searchCubitFactory ?? () => SearchCubit(catalog.repository);
+  final createVacancyCubit =
+      vacancyCubitFactory ??
+      () => VacancyCubit(
+        settings: llmSettings,
+        catalog: catalog.repository,
+        catalogEditor: catalog.repository,
+        sessionFactory: sessionFactory,
+        generateQuestions: GenerateVacancyQuestions(replyParser),
+      );
+  final createPracticeCubit =
+      practiceCubitFactory ??
+      (topic, index) => PracticeCubit(topic, index, sharedProgress);
   final backupRepo =
       backupRepository ??
       BackupCoordinator(
@@ -180,17 +203,15 @@ GoRouter createRouter(
         builder: (context, state) => _aiAware(
           settingsCubit,
           (aiDisabled) => VacancyScreen(
-            sessionFactory: sessionFactory,
-            replyParser: replyParser,
-            catalog: catalog,
-            settings: llmSettings,
+            createCubit: createVacancyCubit,
             aiDisabled: aiDisabled,
           ),
         ),
       ),
       _route(
         path: '/search',
-        builder: (context, state) => SearchScreen(catalog: catalog.repository),
+        builder: (context, state) =>
+            SearchScreen(createCubit: createSearchCubit),
       ),
       _route(
         path: '/settings',
@@ -430,10 +451,11 @@ GoRouter createRouter(
               return _aiAware(
                 settingsCubit,
                 (aiDisabled) => PracticeScreen(
-                  topic: topic,
-                  initialIndex: index.clamp(0, topic.questions.length - 1),
-                  training: training,
-                  answerRecorder: sharedProgress,
+                  createCubit: () => createPracticeCubit(
+                    topic,
+                    index.clamp(0, topic.questions.length - 1),
+                  ),
+                  progress: sharedProgress,
                   aiDisabled: aiDisabled,
                 ),
               );

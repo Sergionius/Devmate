@@ -17,6 +17,8 @@ import '../features/chat/domain/repositories/chat_reply_parser.dart';
 import '../features/chat/domain/repositories/chat_session_factory.dart';
 import '../features/chat_history/data/repositories/chat_history_repository.dart';
 import '../features/home/presentation/cubit/home_cubit.dart';
+import '../features/practice/presentation/cubit/practice_cubit.dart';
+import '../features/search/presentation/cubit/search_cubit.dart';
 import '../features/settings/domain/repositories/preferences_repository.dart';
 import '../features/settings/presentation/cubit/settings_cubit.dart';
 import '../features/settings/presentation/preferences_locale.dart';
@@ -25,6 +27,7 @@ import '../features/training/data/repositories/progress_repository_impl.dart';
 import '../features/training/domain/repositories/progress_repository.dart';
 import '../features/training/presentation/cubit/topic_cubit.dart';
 import '../features/training/presentation/cubit/training_cubit.dart';
+import '../features/vacancy/presentation/cubit/vacancy_cubit.dart';
 import 'app.dart';
 import 'di/injection.dart';
 
@@ -121,5 +124,9 @@ Future<DevmateApp> bootstrap() async {
     editTopicCubitFactory: (topicId) => getIt<EditTopicCubit>(param1: topicId),
     homeCubitFactory: getIt.call<HomeCubit>,
     topicCubitFactory: (topicId) => getIt<TopicCubit>(param1: topicId),
+    practiceCubitFactory: (topic, index) =>
+        getIt<PracticeCubit>(param1: topic, param2: index),
+    searchCubitFactory: getIt.call<SearchCubit>,
+    vacancyCubitFactory: getIt.call<VacancyCubit>,
   );
 }

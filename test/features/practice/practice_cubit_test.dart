@@ -18,11 +18,7 @@ void main() {
   PracticeCubit cubitOver(
     FakeProgressRepository repo, {
     int initialIndex = 0,
-  }) => PracticeCubit(
-    topic: topic,
-    initialIndex: initialIndex,
-    answerRecorder: repo,
-  );
+  }) => PracticeCubit(topic, initialIndex, repo);
 
   group('PracticeCubit stage transitions', () {
     blocTest<PracticeCubit, PracticeState>(

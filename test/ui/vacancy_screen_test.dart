@@ -5,6 +5,7 @@ import 'package:devmate/core/design_system/design_system.dart';
 import 'package:devmate/core/widgets/platform_ui.dart';
 import 'package:devmate/features/ai_settings/data/repositories/llm_settings_repository.dart';
 import 'package:devmate/features/ai_settings/domain/entities/llm_settings.dart';
+import 'package:devmate/features/ai_settings/domain/repositories/ai_settings_repository.dart';
 import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
 import 'package:devmate/features/catalog/domain/entities/interview_question.dart';
 import 'package:devmate/features/catalog/domain/entities/interview_topic.dart';
@@ -12,6 +13,10 @@ import 'package:devmate/features/catalog/presentation/cubit/catalog_cubit.dart';
 import 'package:devmate/features/chat/data/datasources/llm_chat_provider.dart';
 import 'package:devmate/features/chat/data/repositories/chat_reply_parser_impl.dart';
 import 'package:devmate/features/chat/data/repositories/chat_session_factory_impl.dart';
+import 'package:devmate/features/chat/domain/repositories/chat_reply_parser.dart';
+import 'package:devmate/features/chat/domain/repositories/chat_session_factory.dart';
+import 'package:devmate/features/vacancy/domain/usecases/generate_vacancy_questions.dart';
+import 'package:devmate/features/vacancy/presentation/cubit/vacancy_cubit.dart';
 import 'package:devmate/features/vacancy/presentation/screens/vacancy_screen.dart';
 import 'package:devmate/l10n/app_localizations.dart';
 import 'package:flutter/foundation.dart';
@@ -21,6 +26,23 @@ import 'package:material_ui/material_ui.dart';
 import '../support/memory_secure_storage.dart';
 import '../support/test_chat_session.dart';
 
+VacancyScreen _vacancyScreen({
+  required ChatReplyParser replyParser,
+  required CatalogCubit catalog,
+  required AiSettingsRepository settings,
+  required ChatSessionFactory sessionFactory,
+  bool aiDisabled = false,
+}) => VacancyScreen(
+  createCubit: () => VacancyCubit(
+    settings: settings,
+    catalog: catalog.repository,
+    catalogEditor: catalog.repository,
+    sessionFactory: sessionFactory,
+    generateQuestions: GenerateVacancyQuestions(replyParser),
+  ),
+  aiDisabled: aiDisabled,
+);
+
 void main() {
   testWidgets('disabling AI hides vacancy import even on an open screen', (
     tester,
@@ -29,7 +51,7 @@ void main() {
       locale: const Locale('en'),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      home: VacancyScreen(
+      home: _vacancyScreen(
         replyParser: const ChatReplyParserImpl(),
         catalog: CatalogCubit(CatalogRepositoryImpl()),
         settings: LlmSettingsRepository(storage: MemorySecureStorage()),
@@ -73,7 +95,7 @@ void main() {
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: VacancyScreen(
+        home: _vacancyScreen(
           replyParser: const ChatReplyParserImpl(),
           catalog: CatalogCubit(
             CatalogRepositoryImpl(
@@ -132,7 +154,7 @@ void main() {
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: VacancyScreen(
+        home: _vacancyScreen(
           replyParser: const ChatReplyParserImpl(),
           catalog: CatalogCubit(CatalogRepositoryImpl()),
           settings: settings,
@@ -182,7 +204,7 @@ void main() {
           locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: VacancyScreen(
+          home: _vacancyScreen(
             replyParser: const ChatReplyParserImpl(),
             catalog: CatalogCubit(CatalogRepositoryImpl()),
             settings: settings,
@@ -227,7 +249,7 @@ void main() {
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: VacancyScreen(
+        home: _vacancyScreen(
           replyParser: const ChatReplyParserImpl(),
           catalog: CatalogCubit(CatalogRepositoryImpl()),
           settings: settings,
@@ -272,7 +294,7 @@ void main() {
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: VacancyScreen(
+        home: _vacancyScreen(
           replyParser: const ChatReplyParserImpl(),
           catalog: CatalogCubit(CatalogRepositoryImpl()),
           settings: settings,

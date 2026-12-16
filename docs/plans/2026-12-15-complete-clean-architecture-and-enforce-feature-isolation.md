@@ -665,20 +665,20 @@ Neither direct imports nor indirect callbacks may be used to connect one feature
 - Modify: `test/ui/vacancy_screen_test.dart`
 - Modify: `test/ui/vacancy_view_model_test.dart`
 
-- [ ] Remove `TrainingCubit` and `TrainingState` imports from Practice.
-- [ ] Derive practice question scores and AI discussion completion from the shared progress Domain contract.
-- [ ] Preserve completion only when the relevant question has actually reached the required score.
-- [ ] Preserve the current assessment, comparison, rewrite, next-question, and completion behavior.
-- [ ] Inject SearchCubit with the catalog read contract rather than passing a repository through `SearchScreen`.
-- [ ] Preserve search result ordering, catalog refresh behavior, and navigation.
-- [ ] Remove `CatalogCubit` and `CatalogState` imports from Vacancy.
-- [ ] Expose selectable topics and catalog changes through Vacancy state.
-- [ ] Inject narrow catalog read and edit contracts into Vacancy operations.
-- [ ] Replace ambiguous generation and save failures with typed outcomes.
-- [ ] Preserve generation cancellation, stale-generation suppression, draft preview editing, topic creation, and appending questions.
-- [ ] Remove public repository fields used as shortcuts to business operations.
-- [ ] Create route-scoped Cubits through registered factories with runtime parameters where needed.
-- [ ] Verify no Practice, Search, or Vacancy screen depends on another feature's Presentation implementation.
+- [x] Remove `TrainingCubit` and `TrainingState` imports from Practice.
+- [x] Derive practice question scores and AI discussion completion from the shared progress Domain contract.
+- [x] Preserve completion only when the relevant question has actually reached the required score.
+- [x] Preserve the current assessment, comparison, rewrite, next-question, and completion behavior.
+- [x] Inject SearchCubit with the catalog read contract rather than passing a repository through `SearchScreen`.
+- [x] Preserve search result ordering, catalog refresh behavior, and navigation.
+- [x] Remove `CatalogCubit` and `CatalogState` imports from Vacancy.
+- [x] Expose selectable topics and catalog changes through Vacancy state.
+- [x] Inject narrow catalog read and edit contracts into Vacancy operations.
+- [x] Replace ambiguous generation and save failures with typed outcomes.
+- [x] Preserve generation cancellation, stale-generation suppression, draft preview editing, topic creation, and appending questions.
+- [x] Remove public repository fields used as shortcuts to business operations.
+- [x] Create route-scoped Cubits through registered factories with runtime parameters where needed.
+- [x] Verify no Practice, Search, or Vacancy screen depends on another feature's Presentation implementation.
 
 ### Task 16: Complete BlocProvider-based screen composition
 

@@ -109,7 +109,10 @@ void main() {
     expect(model.questions, hasLength(2));
     model.updateQuestion(0, 'Edited?', 'Better reference.');
     model.removeQuestion(1);
-    expect(await model.save(title: 'Job prep', description: 'Role'), isTrue);
+    expect(
+      (await model.save(title: 'Job prep', description: 'Role')).isSuccess,
+      isTrue,
+    );
     expect(catalog.topics, hasLength(2));
     expect(catalog.topicById('existing')!.questions, hasLength(1));
     expect(catalog.topics.last.questions.single.prompt, 'Edited?');
@@ -138,6 +141,31 @@ void main() {
       expect(model.draft, isNull);
       expect(model.questions, isEmpty);
       expect(catalog.topics, hasLength(1));
+    },
+  );
+
+  test(
+    'unexpected generation errors propagate and release busy state',
+    () async {
+      final model = VacancyCubit(
+        settings: settings,
+        catalog: catalog,
+        catalogEditor: catalog,
+        sessionFactory: TestSessionFactory(
+          (_, _) => throw StateError('unexpected factory failure'),
+        ),
+        generateQuestions: const GenerateVacancyQuestions(
+          ChatReplyParserImpl(),
+        ),
+      );
+      addTearDown(model.close);
+
+      await expectLater(
+        model.generate('job', 'instruction'),
+        throwsA(isA<StateError>()),
+      );
+
+      expect(model.phase, VacancyPhase.idle);
     },
   );
 
@@ -172,7 +200,7 @@ void main() {
     );
     addTearDown(model.close);
     await model.generate('job', 'instruction');
-    expect(await model.save(title: 'Job'), isFalse);
+    expect((await model.save(title: 'Job')).isFailure, isTrue);
     expect(model.phase, VacancyPhase.preview);
     expect(model.error, VacancyFailure.save);
     expect(model.questions.single.$1, 'Q?');
@@ -192,14 +220,35 @@ void main() {
         ),
       );
       addTearDown(model.close);
-      await model.generate('job', 'instruction');
+      final invalidResult = await model.generate('job', 'instruction');
+      expect(invalidResult.failureOrNull, isA<VacancyGenerationFailure>());
       expect(model.phase, VacancyPhase.idle);
-      expect(model.error, isNotNull);
+      expect(model.error, VacancyFailure.invalidReply);
       reply = '{"questions":[{"prompt":"New?","answer":"Yes."}]}';
       await model.generate('job', 'instruction');
       expect(model.phase, VacancyPhase.preview);
-      expect(await model.save(topicId: 'existing'), isTrue);
+      expect((await model.save(topicId: 'existing')).isSuccess, isTrue);
       expect(catalog.topicById('existing')!.questions, hasLength(2));
+    },
+  );
+
+  test(
+    'catalog changes are published as selectable destination topics',
+    () async {
+      final model = VacancyCubit(
+        settings: settings,
+        catalog: catalog,
+        catalogEditor: catalog,
+        sessionFactory: TestSessionFactory((_, _) => _ReplySession('unused')),
+        generateQuestions: const GenerateVacancyQuestions(
+          ChatReplyParserImpl(),
+        ),
+      );
+      addTearDown(model.close);
+
+      final topic = await catalog.addUserTopic('New destination', '', const []);
+
+      expect(model.state.topics.map((item) => item.id), contains(topic.id));
     },
   );
 }

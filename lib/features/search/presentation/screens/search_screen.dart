@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/l10n.dart';
-import '../../../catalog/domain/repositories/catalog_reader.dart';
 import '../cubit/search_cubit.dart';
 import '../cubit/search_state.dart';
 
@@ -13,9 +12,9 @@ import '../cubit/search_state.dart';
 /// into the screen-scoped [SearchCubit], which publishes results and
 /// refreshes them when the shared catalog changes.
 class SearchScreen extends StatefulWidget {
-  const SearchScreen({super.key, required this.catalog});
+  const SearchScreen({super.key, required this.createCubit});
 
-  final CatalogReader catalog;
+  final SearchCubit Function() createCubit;
 
   @override
   State<SearchScreen> createState() => _SearchScreenState();
@@ -23,12 +22,11 @@ class SearchScreen extends StatefulWidget {
 
 class _SearchScreenState extends State<SearchScreen> {
   final _controller = TextEditingController();
-  late final SearchCubit _cubit;
+  late final SearchCubit _cubit = widget.createCubit();
 
   @override
   void initState() {
     super.initState();
-    _cubit = SearchCubit(widget.catalog);
     _controller.addListener(_onQueryChanged);
   }
 

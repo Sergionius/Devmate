@@ -7,10 +7,8 @@ import '../../../../core/design_system/design_system.dart';
 import '../../../../core/widgets/platform_ui.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../catalog/domain/entities/interview_question.dart';
-import '../../../catalog/domain/entities/interview_topic.dart';
+import '../../../training/domain/entities/training_progress.dart';
 import '../../../training/domain/repositories/progress_repository.dart';
-import '../../../training/presentation/cubit/training_cubit.dart';
-import '../../../training/presentation/cubit/training_state.dart';
 import '../cubit/practice_cubit.dart';
 import '../cubit/practice_state.dart';
 import '../widgets/answer_card.dart';
@@ -20,22 +18,18 @@ import '../widgets/answer_card.dart';
 ///
 /// The session stages live in the screen-scoped [PracticeCubit]; this
 /// screen owns only the text controllers, scrolling, focus, and
-/// navigation. Answer records go through the shared progress repository,
-/// so a saved score is immediately visible in the training cubit.
+/// navigation. Answer records and progress observation use the shared Domain
+/// contracts so all screens observe the same durable progress snapshot.
 class PracticeScreen extends StatefulWidget {
   const PracticeScreen({
     super.key,
-    required this.topic,
-    required this.initialIndex,
-    required this.training,
-    required this.answerRecorder,
+    required this.createCubit,
+    required this.progress,
     this.aiDisabled = false,
   });
 
-  final InterviewTopic topic;
-  final int initialIndex;
-  final TrainingCubit training;
-  final QuestionAnswerRecorder answerRecorder;
+  final PracticeCubit Function() createCubit;
+  final ProgressReader progress;
 
   final bool aiDisabled;
 
@@ -44,7 +38,7 @@ class PracticeScreen extends StatefulWidget {
 }
 
 class _PracticeScreenState extends State<PracticeScreen> {
-  late final PracticeCubit _cubit;
+  late final PracticeCubit _cubit = widget.createCubit();
   final _answer = TextEditingController();
   final _rewrite = TextEditingController();
   final _scroll = ScrollController();
@@ -54,11 +48,6 @@ class _PracticeScreenState extends State<PracticeScreen> {
   @override
   void initState() {
     super.initState();
-    _cubit = PracticeCubit(
-      topic: widget.topic,
-      initialIndex: widget.initialIndex,
-      answerRecorder: widget.answerRecorder,
-    );
     _answer.addListener(_onAnswerChanged);
     _rewrite.addListener(_onRewriteChanged);
   }
@@ -93,11 +82,10 @@ class _PracticeScreenState extends State<PracticeScreen> {
 
   Future<void> _discussWithAi(String draft) async {
     await context.push(
-      '/chat/question/${widget.topic.id}/${_cubit.state.index}',
+      '/chat/question/${_cubit.topic.id}/${_cubit.state.index}',
       extra: draft,
     );
-    if (!mounted ||
-        widget.training.state.progress.scoreFor(_cubit.question) != 10) {
+    if (!mounted || widget.progress.progress.scoreFor(_cubit.question) != 10) {
       return;
     }
     _cubit.completeFromChat();
@@ -126,7 +114,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: Text(widget.topic.title),
+      title: Text(_cubit.topic.title),
 
       automaticallyImplyLeading: !kIsWeb,
     ),
@@ -145,7 +133,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
                     child: Eyebrow(
                       context.l10n.questionProgress(
                         _cubit.state.index + 1,
-                        widget.topic.questions.length,
+                        _cubit.topic.questions.length,
                       ),
                     ),
                   ),
@@ -154,10 +142,11 @@ class _PracticeScreenState extends State<PracticeScreen> {
                     color: context.colors.accent,
                     size: 19,
                   ),
-                  BlocBuilder<TrainingCubit, TrainingState>(
-                    bloc: widget.training,
-                    builder: (context, trainingState) => Text(
-                      '${trainingState.progress.points} XP',
+                  StreamBuilder<TrainingProgress>(
+                    stream: widget.progress.updates,
+                    initialData: widget.progress.progress,
+                    builder: (context, snapshot) => Text(
+                      '${(snapshot.data ?? widget.progress.progress).points} XP',
                       style: TextStyle(
                         color: context.colors.accent,
                         fontWeight: FontWeight.w700,
@@ -168,13 +157,13 @@ class _PracticeScreenState extends State<PracticeScreen> {
               ),
               const SizedBox(height: 14),
               ProgressTrack(
-                value: (_cubit.state.index + 1) / widget.topic.questions.length,
+                value: (_cubit.state.index + 1) / _cubit.topic.questions.length,
               ),
               const SizedBox(height: 40),
               BlocBuilder<PracticeCubit, PracticeState>(
                 bloc: _cubit,
                 builder: (context, state) {
-                  final question = widget.topic.questions[state.index];
+                  final question = _cubit.topic.questions[state.index];
                   return Column(
                     children: [
                       SelectableText(

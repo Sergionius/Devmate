@@ -150,6 +150,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t save the questions. Check the destination and try again.';
 
   @override
+  String get vacancyDestinationMissing =>
+      'The selected topic is no longer available. Choose another destination.';
+
+  @override
   String get vacancyInstruction =>
       'Create technical interview practice questions based on the job description. Write in English. Focus on requirements and technologies actually mentioned; do not invent unrelated requirements. Return exactly one JSON object, without Markdown or commentary: title (a short topic title), description (a brief summary), and questions (an array of 4–10 objects, each with a non-empty prompt and answer). Each reference answer should be accurate and 2–4 sentences long. Avoid duplicate questions. If the description is vague, cover only the requirements it explicitly states.';
 

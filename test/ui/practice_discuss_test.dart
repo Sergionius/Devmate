@@ -1,5 +1,6 @@
 import 'package:devmate/features/catalog/domain/entities/interview_question.dart';
 import 'package:devmate/features/catalog/domain/entities/interview_topic.dart';
+import 'package:devmate/features/practice/presentation/cubit/practice_cubit.dart';
 import 'package:devmate/features/practice/presentation/screens/practice_screen.dart';
 import 'package:devmate/features/training/presentation/cubit/training_cubit.dart';
 import 'package:devmate/l10n/app_localizations.dart';
@@ -21,17 +22,14 @@ void main() {
     FakeProgressRepository? progress,
   }) async {
     final effectiveProgress = progress ?? FakeProgressRepository();
-    final effectiveTraining = training ?? TrainingCubit(effectiveProgress);
     final router = GoRouter(
       initialLocation: '/topic/t1/practice/0',
       routes: [
         GoRoute(
           path: '/topic/:topicId/practice/:index',
           builder: (context, state) => PracticeScreen(
-            topic: topic,
-            initialIndex: 0,
-            training: effectiveTraining,
-            answerRecorder: effectiveProgress,
+            createCubit: () => PracticeCubit(topic, 0, effectiveProgress),
+            progress: effectiveProgress,
             aiDisabled: aiDisabled,
           ),
         ),
