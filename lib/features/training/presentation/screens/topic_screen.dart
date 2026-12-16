@@ -8,7 +8,7 @@ import '../../../../core/widgets/platform_ui.dart';
 import '../../../../core/widgets/topic_icon.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../catalog/domain/entities/interview_topic.dart';
-import '../../../practice/domain/usecases/select_next_question.dart';
+import '../../domain/usecases/select_next_question.dart';
 import '../cubit/topic_cubit.dart';
 import '../cubit/topic_state.dart';
 

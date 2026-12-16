@@ -1,7 +1,7 @@
 import '../../../catalog/domain/entities/interview_question.dart';
 import '../../../catalog/domain/entities/interview_topic.dart';
-import '../../../training/domain/entities/training_progress.dart';
 import '../entities/practice_target.dart';
+import '../entities/training_progress.dart';
 
 /// Index of the first question of [topic] without a recorded score.
 ///

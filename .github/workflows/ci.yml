@@ -24,6 +24,8 @@ jobs:
       - run: flutter pub get
       - run: dart format --output=none --set-exit-if-changed lib test tools integration_test
       - run: flutter analyze
+      - name: Verify architecture boundaries
+        run: dart run tools/check_architecture.dart
 
       - name: Verify generated Dart code is fresh
         run: |

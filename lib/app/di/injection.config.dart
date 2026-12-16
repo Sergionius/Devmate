@@ -84,6 +84,7 @@ import '../../features/vacancy/domain/usecases/generate_vacancy_questions.dart'
     as _i36;
 import '../../features/vacancy/presentation/cubit/vacancy_cubit.dart' as _i441;
 import 'external_module.dart' as _i489;
+import 'injection.dart' as _i464;
 
 const String _prod = 'prod';
 
@@ -95,6 +96,7 @@ extension GetItInjectableX on _i174.GetIt {
   }) {
     final gh = _i526.GetItHelper(this, environment, environmentFilter);
     final externalModule = _$ExternalModule();
+    final appModule = _$AppModule();
     gh.lazySingleton<_i1069.ConnectionTester>(
       () => externalModule.connectionTester(),
     );
@@ -155,6 +157,9 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i1069.ConnectionTester>(),
       ),
     );
+    gh.factory<_i36.GenerateVacancyQuestions>(
+      () => appModule.generateVacancyQuestions(gh<_i1072.ChatReplyParser>()),
+    );
     gh.lazySingleton<_i185.BackupCodec>(
       () => _i1061.BackupCodecImpl(catalogCodec: gh<_i673.CatalogCodec>()),
     );
@@ -164,6 +169,15 @@ extension GetItInjectableX on _i174.GetIt {
       ),
       dispose: (i) => i.dispose(),
     );
+    gh.factory<_i441.VacancyCubit>(
+      () => _i441.VacancyCubit(
+        settings: gh<_i304.AiSettingsRepository>(),
+        catalog: gh<_i971.CatalogReader>(),
+        catalogEditor: gh<_i6.CatalogEditor>(),
+        sessionFactory: gh<_i1002.ChatSessionFactory>(),
+        generateQuestions: gh<_i36.GenerateVacancyQuestions>(),
+      ),
+    );
     gh.factoryParam<_i582.TopicCubit, String, dynamic>(
       (topicId, _) => _i582.TopicCubit(
         gh<_i971.CatalogReader>(),
@@ -171,9 +185,6 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i135.ProgressResetter>(),
         topicId,
       ),
-    );
-    gh.factory<_i36.GenerateVacancyQuestions>(
-      () => _i36.GenerateVacancyQuestions(gh<_i1072.ChatReplyParser>()),
     );
     gh.singleton<_i204.AppEnvironment>(
       () => externalModule.appEnvironment,
@@ -234,15 +245,6 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i274.ChatHistoryAccess>(),
       ),
     );
-    gh.factory<_i441.VacancyCubit>(
-      () => _i441.VacancyCubit(
-        settings: gh<_i304.AiSettingsRepository>(),
-        catalog: gh<_i971.CatalogReader>(),
-        catalogEditor: gh<_i6.CatalogEditor>(),
-        sessionFactory: gh<_i1002.ChatSessionFactory>(),
-        generateQuestions: gh<_i36.GenerateVacancyQuestions>(),
-      ),
-    );
     gh.factory<_i916.ChatHistoryCubit>(
       () => _i916.ChatHistoryCubit(gh<_i274.ChatHistoryAccess>()),
     );
@@ -257,3 +259,5 @@ extension GetItInjectableX on _i174.GetIt {
 }
 
 class _$ExternalModule extends _i489.ExternalModule {}
+
+class _$AppModule extends _i464.AppModule {}

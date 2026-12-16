@@ -772,24 +772,24 @@ Neither direct imports nor indirect callbacks may be used to connect one feature
 - Modify: `.github/workflows/ci.yml`
 - Modify: `analysis_options.yaml` only if required
 
-- [ ] Implement a deterministic architecture checker using Dart import and export directives with resolved project-relative paths.
-- [ ] Handle relative imports, package imports, exports, conditional imports, and conditional exports.
-- [ ] Exclude generated implementation files from handwritten-code rules without allowing handwritten barrel files to hide prohibited dependencies.
-- [ ] Reject Flutter, Bloc, GetIt, Injectable, storage plugins, HTTP clients, serialization libraries, and platform implementation dependencies in Domain.
-- [ ] Reject Domain dependencies on Data, Presentation, application composition, and Flutter-dependent Core utilities.
-- [ ] Reject Presentation imports of concrete Data implementations.
-- [ ] Reject Data imports of Presentation.
-- [ ] Reject cross-feature imports targeting anything other than public Domain contracts.
-- [ ] Reject feature dependency cycles, including cycles introduced through Domain contracts.
-- [ ] Reject Core dependencies on feature implementations.
-- [ ] Reject GetIt service-location access outside the approved application composition boundary.
-- [ ] Detect public repository forwarding from Cubits and direct repository dependencies in screen and widget constructors.
-- [ ] Detect direct Cubit-to-Cubit dependencies and manual screen-level Cubit construction.
-- [ ] Keep exceptions minimal, explicit, documented, and limited to legitimate composition or generated-code boundaries.
-- [ ] Add representative passing and failing architecture fixtures so the checker itself is covered.
-- [ ] Report offending source paths, line numbers, dependency targets, and violated rules.
-- [ ] Add the architecture command to CI without removing existing formatting, analysis, generation, localization, catalog, coverage, or browser checks.
-- [ ] Verify an intentionally invalid fixture is rejected while the production dependency graph passes.
+- [x] Implement a deterministic architecture checker using Dart import and export directives with resolved project-relative paths.
+- [x] Handle relative imports, package imports, exports, conditional imports, and conditional exports.
+- [x] Exclude generated implementation files from handwritten-code rules without allowing handwritten barrel files to hide prohibited dependencies.
+- [x] Reject Flutter, Bloc, GetIt, Injectable, storage plugins, HTTP clients, serialization libraries, and platform implementation dependencies in Domain.
+- [x] Reject Domain dependencies on Data, Presentation, application composition, and Flutter-dependent Core utilities.
+- [x] Reject Presentation imports of concrete Data implementations.
+- [x] Reject Data imports of Presentation.
+- [x] Reject cross-feature imports targeting anything other than public Domain contracts.
+- [x] Reject feature dependency cycles, including cycles introduced through Domain contracts.
+- [x] Reject Core dependencies on feature implementations.
+- [x] Reject GetIt service-location access outside the approved application composition boundary.
+- [x] Detect public repository forwarding from Cubits and direct repository dependencies in screen and widget constructors.
+- [x] Detect direct Cubit-to-Cubit dependencies and manual screen-level Cubit construction.
+- [x] Keep exceptions minimal, explicit, documented, and limited to legitimate composition or generated-code boundaries.
+- [x] Add representative passing and failing architecture fixtures so the checker itself is covered.
+- [x] Report offending source paths, line numbers, dependency targets, and violated rules.
+- [x] Add the architecture command to CI without removing existing formatting, analysis, generation, localization, catalog, coverage, or browser checks.
+- [x] Verify an intentionally invalid fixture is rejected while the production dependency graph passes.
 
 ### Task 19: Align documentation and complete compatibility verification
 

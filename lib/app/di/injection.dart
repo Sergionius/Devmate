@@ -1,6 +1,8 @@
 import 'package:get_it/get_it.dart';
 import 'package:injectable/injectable.dart';
 
+import '../../features/chat/domain/repositories/chat_reply_parser.dart';
+import '../../features/vacancy/domain/usecases/generate_vacancy_questions.dart';
 import 'injection.config.dart';
 
 /// Application-wide dependency container.
@@ -8,6 +10,13 @@ import 'injection.config.dart';
 /// `get_it` is only used at application composition boundaries (bootstrap and
 /// router); business logic and Cubits receive dependencies through constructors.
 final GetIt getIt = GetIt.instance;
+
+@module
+abstract class AppModule {
+  @injectable
+  GenerateVacancyQuestions generateVacancyQuestions(ChatReplyParser parser) =>
+      GenerateVacancyQuestions(parser);
+}
 
 /// Registers application dependencies into [container], defaulting to the
 /// process-wide [getIt] used by bootstrap.

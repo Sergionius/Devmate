@@ -1,5 +1,3 @@
-import 'package:injectable/injectable.dart';
-
 import '../../../../core/errors/app_failure.dart';
 import '../../../../core/result/result.dart';
 import '../../../chat/domain/entities/topic_draft.dart';
@@ -16,7 +14,6 @@ final class VacancyGenerationFailure extends AppFailure {
 }
 
 /// Reads the streamed response before attempting to interpret the proposal.
-@injectable
 class GenerateVacancyQuestions {
   const GenerateVacancyQuestions(this._parser);
 

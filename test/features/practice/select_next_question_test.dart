@@ -1,7 +1,7 @@
 import 'package:devmate/features/catalog/domain/entities/interview_question.dart';
 import 'package:devmate/features/catalog/domain/entities/interview_topic.dart';
-import 'package:devmate/features/practice/domain/usecases/select_next_question.dart';
 import 'package:devmate/features/training/domain/entities/training_progress.dart';
+import 'package:devmate/features/training/domain/usecases/select_next_question.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
