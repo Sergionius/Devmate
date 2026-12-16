@@ -758,36 +758,36 @@ Treat these results as a baseline for comparison, not as proof that the remainin
 - Modify: `.github/workflows/ci.yml` only if the existing architecture invocation requires adjustment
 - Create: additional checker implementation files under `tools/architecture/` only where separating dependency analysis from declaration analysis improves maintainability
 
-- [ ] Retain the current deterministic architecture checker command and production source discovery behavior.
-- [ ] Reuse the installed `analyzer` package for Dart AST inspection and resolved declaration analysis where syntax alone is insufficient.
-- [ ] Replace source-text regular expressions for repository exposure, Cubit dependencies, and manual construction with declaration and expression inspection.
-- [ ] Resolve public field, getter, method-return, and constructor-parameter types where required to identify actual Domain repository capabilities.
-- [ ] Detect public repository forwarding regardless of whether a member is named `repository`, `data`, `reader`, `service`, or another arbitrary identifier.
-- [ ] Include narrow repository capabilities such as `CatalogReader`, `CatalogEditor`, `CatalogTransfer`, `ProgressReader`, `ProgressResetter`, and `QuestionAnswerRecorder`.
-- [ ] Detect repository exposure through inferred getter types and relevant type aliases.
-- [ ] Reject direct repository access from feature screens and widgets, including `context.read<ProgressReader>()`, `RepositoryProvider.of`, and equivalent resolved provider lookups.
-- [ ] Reject repository dependencies supplied through widget constructors.
-- [ ] Reject manual Cubit construction inside screens and widgets while permitting registered factory callbacks at approved composition boundaries.
-- [ ] Detect direct Cubit-to-Cubit dependencies through constructor arguments, fields, getters, and equivalent resolved references.
-- [ ] Preserve legitimate application-level ownership, existing-instance providers, and modal access to an already owned Cubit.
-- [ ] Reject direct Domain dependencies on `dart:io`, `dart:ui`, Flutter, GoRouter, project UI packages, Bloc, DI infrastructure, serialization libraries, HTTP clients, storage plugins, and platform implementation packages.
-- [ ] Prefer a small explicit policy for permitted Domain dependencies over an incomplete expanding blacklist of known infrastructure packages.
-- [ ] Preserve legitimate pure Dart dependencies used by existing Domain code.
-- [ ] Detect prohibited dependencies hidden behind handwritten barrel exports and transitive Core utilities.
-- [ ] Preserve relative import, package import, export, conditional directive, generated-file, and feature-cycle handling.
-- [ ] Enforce the application composition boundary for GetIt using resolved imports and references rather than matching comments or string literals.
-- [ ] Update the approved composition boundary to reflect the final router organization without allowing unrestricted service location throughout `lib/app/`.
-- [ ] Keep the distinction between architectural rules and stylistic preferences; do not mechanically prohibit every null assertion, explicit Bloc instance, or Navigator operation.
-- [ ] Avoid false positives from documentation comments, string literals, variable names, and unrelated classes with similar names.
-- [ ] Preserve useful diagnostics containing source path, line number, offending type or dependency, and violated rule.
-- [ ] Ensure isolated architecture fixtures have sufficient package and analysis context for semantic checks.
-- [ ] Fail clearly when semantic resolution required for a rule is unavailable rather than silently treating unresolved code as compliant.
-- [ ] Add failing fixtures reproducing the audit's accepted `dart:io`, `go_router`, and `DemoRepository get data` violations.
-- [ ] Add failing fixtures for renamed repository fields, inferred getters, narrow capability forwarding, direct repository provider lookup, manual Cubit construction, and Cubit-to-Cubit dependencies.
-- [ ] Add passing fixtures for correct Cubit constructor injection, BlocProvider-based screen composition, legal Domain dependencies, modal dismissal, and application route composition.
-- [ ] Verify intentionally invalid fixtures are rejected for the intended rule rather than merely failing due to unresolved imports.
-- [ ] Verify the final production dependency graph passes the strengthened checker.
-- [ ] Preserve the existing CI architecture check and keep its execution practical for local development.
+- [x] Retain the current deterministic architecture checker command and production source discovery behavior.
+- [x] Reuse the installed `analyzer` package for Dart AST inspection and resolved declaration analysis where syntax alone is insufficient.
+- [x] Replace source-text regular expressions for repository exposure, Cubit dependencies, and manual construction with declaration and expression inspection.
+- [x] Resolve public field, getter, method-return, and constructor-parameter types where required to identify actual Domain repository capabilities.
+- [x] Detect public repository forwarding regardless of whether a member is named `repository`, `data`, `reader`, `service`, or another arbitrary identifier.
+- [x] Include narrow repository capabilities such as `CatalogReader`, `CatalogEditor`, `CatalogTransfer`, `ProgressReader`, `ProgressResetter`, and `QuestionAnswerRecorder`.
+- [x] Detect repository exposure through inferred getter types and relevant type aliases.
+- [x] Reject direct repository access from feature screens and widgets, including `context.read<ProgressReader>()`, `RepositoryProvider.of`, and equivalent resolved provider lookups.
+- [x] Reject repository dependencies supplied through widget constructors.
+- [x] Reject manual Cubit construction inside screens and widgets while permitting registered factory callbacks at approved composition boundaries.
+- [x] Detect direct Cubit-to-Cubit dependencies through constructor arguments, fields, getters, and equivalent resolved references.
+- [x] Preserve legitimate application-level ownership, existing-instance providers, and modal access to an already owned Cubit.
+- [x] Reject direct Domain dependencies on `dart:io`, `dart:ui`, Flutter, GoRouter, project UI packages, Bloc, DI infrastructure, serialization libraries, HTTP clients, storage plugins, and platform implementation packages.
+- [x] Prefer a small explicit policy for permitted Domain dependencies over an incomplete expanding blacklist of known infrastructure packages.
+- [x] Preserve legitimate pure Dart dependencies used by existing Domain code.
+- [x] Detect prohibited dependencies hidden behind handwritten barrel exports and transitive Core utilities.
+- [x] Preserve relative import, package import, export, conditional directive, generated-file, and feature-cycle handling.
+- [x] Enforce the application composition boundary for GetIt using resolved imports and references rather than matching comments or string literals.
+- [x] Update the approved composition boundary to reflect the final router organization without allowing unrestricted service location throughout `lib/app/`.
+- [x] Keep the distinction between architectural rules and stylistic preferences; do not mechanically prohibit every null assertion, explicit Bloc instance, or Navigator operation.
+- [x] Avoid false positives from documentation comments, string literals, variable names, and unrelated classes with similar names.
+- [x] Preserve useful diagnostics containing source path, line number, offending type or dependency, and violated rule.
+- [x] Ensure isolated architecture fixtures have sufficient package and analysis context for semantic checks.
+- [x] Fail clearly when semantic resolution required for a rule is unavailable rather than silently treating unresolved code as compliant.
+- [x] Add failing fixtures reproducing the audit's accepted `dart:io`, `go_router`, and `DemoRepository get data` violations.
+- [x] Add failing fixtures for renamed repository fields, inferred getters, narrow capability forwarding, direct repository provider lookup, manual Cubit construction, and Cubit-to-Cubit dependencies.
+- [x] Add passing fixtures for correct Cubit constructor injection, BlocProvider-based screen composition, legal Domain dependencies, modal dismissal, and application route composition.
+- [x] Verify intentionally invalid fixtures are rejected for the intended rule rather than merely failing due to unresolved imports.
+- [x] Verify the final production dependency graph passes the strengthened checker.
+- [x] Preserve the existing CI architecture check and keep its execution practical for local development.
 
 ### Task 17: Align documentation and complete compatibility verification
 

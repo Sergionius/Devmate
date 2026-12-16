@@ -1,10 +1,17 @@
 import 'dart:io';
 
+import 'package:analyzer/dart/analysis/analysis_context_collection.dart';
+import 'package:analyzer/dart/analysis/results.dart';
 import 'package:analyzer/dart/analysis/utilities.dart';
 import 'package:analyzer/dart/ast/ast.dart';
+import 'package:analyzer/error/error.dart';
 
-void main(List<String> arguments) {
-  final root = arguments.isEmpty ? Directory.current.path : arguments.single;
+import 'architecture/presentation_rules.dart';
+
+Future<void> main(List<String> arguments) async {
+  final root = Directory(
+    arguments.isEmpty ? Directory.current.path : arguments.single,
+  ).absolute.path;
   final sourceRoot = Directory('$root/lib');
   if (!sourceRoot.existsSync()) {
     stderr.writeln('No lib directory at $root');
@@ -29,69 +36,106 @@ void main(List<String> arguments) {
     'lib/app/router.dart',
   };
 
-  for (final file in files) {
-    final path = _relative(file.path, root);
-    final content = file.readAsStringSync();
-    final unit = parseString(content: content, path: file.path).unit;
-    final sourceFeature = _feature(path);
-    final sourceLayer = _layer(path);
+  final collection = AnalysisContextCollection(
+    includedPaths: [sourceRoot.absolute.path],
+  );
+  try {
+    for (final file in files) {
+      final path = _relative(file.path, root);
+      final content = file.readAsStringSync();
+      final unit = parseString(content: content, path: file.path).unit;
+      final sourceFeature = _feature(path);
+      final sourceLayer = _layer(path);
 
-    for (final directive in unit.directives.whereType<UriBasedDirective>()) {
-      final uris = _directiveUris(directive);
-      for (final uri in uris.whereType<String>()) {
-        final target = _resolve(path, uri, root);
-        final package = _package(uri);
-        final targetLayer = target == null ? null : _layer(target);
-        final targetFeature = target == null ? null : _feature(target);
-        final line = content.substring(0, directive.offset).split('\n').length;
-        void reject(String message) =>
-            violations.add('$path:$line -> ${target ?? uri}: $message');
+      for (final directive in unit.directives.whereType<UriBasedDirective>()) {
+        final uris = _directiveUris(directive);
+        for (final uri in uris.whereType<String>()) {
+          final target = _resolve(path, uri, root);
+          final package = _package(uri);
+          final targetLayer = target == null ? null : _layer(target);
+          final targetFeature = target == null ? null : _feature(target);
+          final line = content
+              .substring(0, directive.offset)
+              .split('\n')
+              .length;
+          void reject(String message) =>
+              violations.add('$path:$line -> ${target ?? uri}: $message');
 
-        if (sourceLayer == 'domain' &&
-            ((_forbiddenDomainPackage(package)) ||
-                targetLayer == 'data' ||
-                targetLayer == 'presentation' ||
-                target?.startsWith('lib/app/') == true ||
-                targetLayer == 'flutter_core' ||
-                (target != null && flutterDependentCore.contains(target)) ||
-                uri == 'dart:convert')) {
-          reject(
-            'Domain may not depend on Flutter, infrastructure, composition, Data, or Presentation',
-          );
-        }
-        if (sourceLayer == 'presentation' && targetLayer == 'data') {
-          reject('Presentation may not import concrete Data implementations');
-        }
-        if (sourceLayer == 'data' && targetLayer == 'presentation') {
-          reject('Data may not import Presentation');
-        }
-        if (sourceLayer == 'core' && targetFeature != null) {
-          reject('Core may not depend on feature implementations');
-        }
-        if (sourceFeature != null &&
-            targetFeature != null &&
-            sourceFeature != targetFeature) {
-          if (targetLayer != 'domain' || target!.contains('/domain/src/')) {
-            reject('cross-feature imports must target public Domain contracts');
+          if (sourceLayer == 'domain' &&
+              ((_forbiddenDomainUri(uri)) ||
+                  targetLayer == 'data' ||
+                  targetLayer == 'presentation' ||
+                  target?.startsWith('lib/app/') == true ||
+                  targetLayer == 'flutter_core' ||
+                  (target != null && flutterDependentCore.contains(target)) ||
+                  uri == 'dart:convert')) {
+            reject(
+              'Domain may not depend on Flutter, infrastructure, composition, Data, or Presentation',
+            );
           }
-          featureEdges
-              .putIfAbsent(sourceFeature, () => <String>{})
-              .add(targetFeature);
-        }
-        if (package == 'get_it' && !locatorBoundaries.contains(path)) {
-          reject('GetIt imports are restricted to application composition');
+          if (sourceLayer == 'presentation' && targetLayer == 'data') {
+            reject('Presentation may not import concrete Data implementations');
+          }
+          if (sourceLayer == 'data' && targetLayer == 'presentation') {
+            reject('Data may not import Presentation');
+          }
+          if (sourceLayer == 'core' && targetFeature != null) {
+            reject('Core may not depend on feature implementations');
+          }
+          if (sourceFeature != null &&
+              targetFeature != null &&
+              sourceFeature != targetFeature) {
+            if (targetLayer != 'domain' || target!.contains('/domain/src/')) {
+              reject(
+                'cross-feature imports must target public Domain contracts',
+              );
+            }
+            featureEdges
+                .putIfAbsent(sourceFeature, () => <String>{})
+                .add(targetFeature);
+          }
+          if (package == 'get_it' && !locatorBoundaries.contains(path)) {
+            reject('GetIt imports are restricted to application composition');
+          }
         }
       }
-    }
 
-    final locatorReference = RegExp(r'\bGetIt\b|\bgetIt\b').firstMatch(content);
-    if (locatorReference != null && !locatorBoundaries.contains(path)) {
-      final index = locatorReference.start;
-      violations.add(
-        '$path:${content.substring(0, index).split('\n').length}: service locator access is restricted to application composition',
-      );
+      if (sourceLayer == 'presentation' ||
+          (!locatorBoundaries.contains(path) && content.contains('getIt'))) {
+        final result = await collection
+            .contextFor(file.absolute.path)
+            .currentSession
+            .getResolvedUnit(file.absolute.path);
+        if (result is! ResolvedUnitResult) {
+          violations.add('$path:1: semantic resolution failed ($result)');
+          continue;
+        }
+        for (final diagnostic in result.diagnostics.where(
+          (diagnostic) =>
+              diagnostic.diagnosticCode.severity == DiagnosticSeverity.ERROR,
+        )) {
+          violations.add(
+            '$path:${result.lineInfo.getLocation(diagnostic.offset).lineNumber} -> '
+            '${diagnostic.diagnosticCode.lowerCaseName}: semantic resolution failed: '
+            '${diagnostic.message}',
+          );
+        }
+        if (result.diagnostics.any(
+          (diagnostic) =>
+              diagnostic.diagnosticCode.severity == DiagnosticSeverity.ERROR,
+        )) {
+          continue;
+        }
+        checkPresentationRules(
+          path,
+          result,
+          violations,
+          allowLocator: locatorBoundaries.contains(path),
+        );
+      }
     }
-    _checkPresentationPatterns(path, content, violations);
+  } finally {
+    await collection.dispose();
   }
 
   for (final feature in featureEdges.keys.toList()..sort()) {
@@ -130,67 +174,6 @@ void main(List<String> arguments) {
   }
 }
 
-void _checkPresentationPatterns(
-  String path,
-  String content,
-  List<String> violations,
-) {
-  if (_layer(path) != 'presentation') return;
-  final isCubit = path.contains('/cubit/') || path.contains('/cubits/');
-  final isScreenOrWidget =
-      path.contains('/screens/') ||
-      path.contains('/widgets/') ||
-      path.endsWith('_screen.dart') ||
-      path.endsWith('_widget.dart');
-
-  if (isCubit) {
-    final publicRepo = RegExp(
-      r'\b(?:final|late\s+final)\s+\w*[Rr]epository\s+(\w+)\s*;|\b\w*[Rr]epository\s+get\s+(\w+)|\bget\s+([A-Za-z_]\w*)',
-    );
-    for (final match in publicRepo.allMatches(content)) {
-      final name = match.group(1) ?? match.group(2) ?? match.group(3)!;
-      if (!name.startsWith('_') &&
-          RegExp(
-            r'(?:Repository|Repo)$',
-            caseSensitive: false,
-          ).hasMatch(name)) {
-        violations.add(
-          '$path:${content.substring(0, match.start).split('\n').length}: Cubits must not expose repositories publicly',
-        );
-      }
-    }
-    final crossCubit = RegExp(r'\b(?:final\s+)?\w*Cubit\s+\w+\s*(?:[,;)])');
-    for (final match in crossCubit.allMatches(content)) {
-      final lineStart = content.lastIndexOf('\n', match.start) + 1;
-      final lineEnd = content.indexOf('\n', match.end);
-      final line = content.substring(
-        lineStart,
-        lineEnd < 0 ? content.length : lineEnd,
-      );
-      if (RegExp(r'\bdispose\w*Cubit\s*\(').hasMatch(line)) continue;
-      violations.add(
-        '$path:${content.substring(0, match.start).split('\n').length}: Cubits must not depend directly on another Cubit',
-      );
-    }
-  }
-  if (isScreenOrWidget) {
-    final manualCreation = RegExp(r'\b[A-Z]\w*Cubit\s*\(');
-    for (final match in manualCreation.allMatches(content)) {
-      violations.add(
-        '$path:${content.substring(0, match.start).split('\n').length}: screens/widgets must not construct Cubits manually; use BlocProvider',
-      );
-    }
-    final repoConstructor = RegExp(
-      r'\b(?:required\s+)?(?:\w*[Rr]epository\s+\w+|(?:this|super)\.\w*(?:[Rr]epository|[Rr]epo))\s*[,})]',
-    );
-    for (final match in repoConstructor.allMatches(content)) {
-      violations.add(
-        '$path:${content.substring(0, match.start).split('\n').length}: screens/widgets must not receive repositories to construct Cubits',
-      );
-    }
-  }
-}
-
 Set<String> _flutterDependentCoreFiles(List<File> files, String root) {
   final imports = <String, Set<String>>{};
   final flutterDependent = <String>{};
@@ -220,11 +203,15 @@ Set<String> _flutterDependentCoreFiles(List<File> files, String root) {
     for (final directive in unit.directives.whereType<UriBasedDirective>()) {
       for (final uri in _directiveUris(directive).whereType<String>()) {
         final package = _package(uri);
-        if (uri == 'dart:ui' ||
+        if (_forbiddenDomainUri(uri) ||
             (package != null && flutterPackages.contains(package))) {
           flutterDependent.add(path);
         }
         final target = _resolve(path, uri, root);
+        if (target?.startsWith('lib/l10n/') == true ||
+            target?.startsWith('lib/app/') == true) {
+          flutterDependent.add(path);
+        }
         if (target != null && target.startsWith('lib/core/')) {
           dependencies.add(target);
         }
@@ -281,11 +268,24 @@ bool _generated(String path) =>
     path.endsWith('.mocks.dart');
 String? _package(String uri) =>
     uri.startsWith('package:') ? uri.substring(8).split('/').first : null;
-bool _forbiddenDomainPackage(String? name) =>
-    name != null &&
-    RegExp(
-      r'^(flutter|flutter_bloc|bloc|get_it|injectable|shared_preferences|shared_preferences_platform_interface|flutter_secure_storage|sembast|sembast_web|http|http_parser|dio|json_annotation|json_serializable|freezed_annotation|path_provider|file_picker|openai_dart|sqflite|hive|url_launcher|share_plus|cross_file|built_value|protobuf|xml)$',
-    ).hasMatch(name);
+bool _forbiddenDomainUri(String uri) {
+  if (uri.startsWith('dart:')) {
+    return !const {
+      'dart:async',
+      'dart:collection',
+      'dart:math',
+      'dart:core',
+    }.contains(uri);
+  }
+  if (!uri.startsWith('package:')) return false;
+  return !const {
+    'devmate',
+    'meta',
+    'collection',
+    'equatable',
+    'uuid',
+  }.contains(_package(uri));
+}
 
 String? _resolve(String source, String uri, String root) {
   if (uri.startsWith('dart:')) return null;
