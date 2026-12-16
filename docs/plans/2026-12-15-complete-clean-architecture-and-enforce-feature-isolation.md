@@ -805,20 +805,20 @@ Neither direct imports nor indirect callbacks may be used to connect one feature
 - Modify: affected existing regression tests and fixtures
 - Modify: generated Dart files through their corresponding generators
 
-- [ ] Document strict feature isolation and the permitted dependency directions.
-- [ ] Document the distinction between application-scoped dependencies, shared repositories, and route-scoped Cubits.
-- [ ] Document the standard pattern for registering and consuming a new Cubit through Injectable and `BlocProvider`.
-- [ ] Document runtime factory parameters, container boundaries, and resource ownership.
-- [ ] Document narrow repository interfaces, immutable snapshots, typed operation results, and localized failure handling.
-- [ ] Document when a dedicated use case is warranted and when direct use of a Domain contract is sufficient.
-- [ ] Document the architecture checker and local validation commands.
-- [ ] Remove obsolete references to legacy ViewModels, compatibility adapters, manual repository forwarding, and superseded ownership rules.
-- [ ] Ensure documentation reflects the final source tree rather than intermediate migration arrangements.
-- [ ] Regenerate all affected Injectable, Freezed, JSON serialization, and localization outputs.
-- [ ] Verify deterministic generation and absence of unexpected generated files.
-- [ ] Run the complete non-manual automated suite and existing browser-specific scenario.
-- [ ] Verify existing persisted-data fixtures, backup compatibility, navigation, and supported user workflows.
-- [ ] Record unavailable device, browser, or platform checks separately without treating them as passed.
+- [x] Document strict feature isolation and the permitted dependency directions.
+- [x] Document the distinction between application-scoped dependencies, shared repositories, and route-scoped Cubits.
+- [x] Document the standard pattern for registering and consuming a new Cubit through Injectable and `BlocProvider`.
+- [x] Document runtime factory parameters, container boundaries, and resource ownership.
+- [x] Document narrow repository interfaces, immutable snapshots, typed operation results, and localized failure handling.
+- [x] Document when a dedicated use case is warranted and when direct use of a Domain contract is sufficient.
+- [x] Document the architecture checker and local validation commands.
+- [x] Remove obsolete references to legacy ViewModels, compatibility adapters, manual repository forwarding, and superseded ownership rules.
+- [x] Ensure documentation reflects the final source tree rather than intermediate migration arrangements.
+- [x] Regenerate all affected Injectable, Freezed, JSON serialization, and localization outputs.
+- [x] Verify deterministic generation and absence of unexpected generated files.
+- [x] Run the complete non-manual automated suite and existing browser-specific scenario.
+- [x] Verify existing persisted-data fixtures, backup compatibility, navigation, and supported user workflows.
+- [x] Record unavailable device, browser, or platform checks separately without treating them as passed.
 
 ## Validation
 

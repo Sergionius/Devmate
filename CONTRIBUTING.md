@@ -4,7 +4,7 @@ Thank you for helping improve Devmate! This guide covers the local developer wor
 
 ## Development setup
 
-1. Install the [Flutter SDK](https://docs.flutter.dev/get-started/install) (the project targets Dart `^3.13.7`; see `pubspec.yaml`).
+1. Install Flutter 3.50.x with Dart `^3.14.0` (see `pubspec.yaml`) from the [Flutter SDK instructions](https://docs.flutter.dev/get-started/install).
 2. Get dependencies:
 
    ```sh
@@ -24,15 +24,25 @@ Thank you for helping improve Devmate! This guide covers the local developer wor
 Run the analyzer and non-manual tests before submitting a PR:
 
 ```sh
+dart format --output=none --set-exit-if-changed lib test tools integration_test
 flutter analyze
-flutter test $(find test -name '*_test.dart' ! -path 'test/manual/*')
+dart run tools/check_architecture.dart
+flutter test --coverage $(find test -name '*_test.dart' ! -path 'test/manual/*')
 ```
 
-When changing Freezed, JSON serialization, or injectable declarations, run
-`dart run build_runner build` and commit the generated Dart files. CI checks
-that generated code and the question catalog are up to date.
+The architecture checker resolves Dart imports/exports and enforces the
+feature/layer dependency rules, service-locator boundary, and presentation
+composition rules. Its tests in `test/architecture/` run it against both the
+production graph and deliberately invalid fixtures.
 
-The tests in `test/manual/` (`real_llm_smoke_test`, `real_topic_generation_test`) send real requests to an LLM provider. They are skipped automatically when `assets/config/.env` is absent. To run them locally, copy `.env.example` to `assets/config/.env` and fill in your own values — **never commit that file**, it is excluded from Git and is not bundled with the app. If the file is present, `flutter test` also runs these paid/metered requests; remove it or explicitly select the non-manual test paths for offline checks.
+When changing Freezed, JSON serialization, or Injectable declarations, run
+`dart run build_runner build` and commit the generated Dart files. When changing
+ARB files, run `flutter gen-l10n`. When changing question JSON, run
+`python3 tools/generate_catalog.py`. CI checks build_runner-generated Dart
+outputs and the catalog for freshness; it does not currently verify generated
+localization files for freshness.
+
+Tests in `test/manual/` can send real, paid/metered requests to configured AI and search providers. Do not run them without explicit authorization. The normal offline command above excludes them. They skip when `assets/config/.env` is absent; to run them intentionally, create that file with your own credentials and invoke only the specific authorized test. **Never commit the file**; it is Git-ignored and is not bundled with the app. A plain `flutter test` may discover these tests whenever credentials are configured, so prefer the explicit non-manual command for routine checks.
 
 ### App widget tests
 
@@ -57,7 +67,7 @@ Aim for under two minutes for the offline command above. If it reaches five minu
 ## Pull requests
 
 - Keep one topic per PR; describe what changed and why.
-- Keep `flutter analyze` and `flutter test` green.
+- Keep formatting, `flutter analyze`, the architecture checker, and the offline non-manual tests green.
 - PR descriptions are welcome in English or Russian.
 - Note that new user-facing strings need both `.arb` files; new question content needs both question JSON files.
 

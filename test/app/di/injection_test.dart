@@ -1,3 +1,5 @@
+import 'package:devmate/app/di/injection.dart';
+import 'package:devmate/core/platform/app_environment.dart';
 import 'package:devmate/features/ai_settings/data/repositories/llm_settings_repository.dart';
 import 'package:devmate/features/ai_settings/domain/repositories/ai_settings_repository.dart';
 import 'package:devmate/features/ai_settings/domain/repositories/connection_tester.dart';
@@ -34,10 +36,21 @@ import 'package:devmate/features/training/domain/repositories/progress_repositor
 import 'package:devmate/features/training/presentation/cubit/topic_cubit.dart';
 import 'package:devmate/features/vacancy/presentation/cubit/vacancy_cubit.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get_it/get_it.dart';
 
 import '../../support/test_dependencies.dart';
 
 void main() {
+  test(
+    'default application configuration registers production services',
+    () async {
+      final container = GetIt.asNewInstance();
+      await configureDependencies(container: container);
+      expect(container.isRegistered<AppEnvironment>(), isTrue);
+      await container.reset();
+    },
+  );
+
   test(
     'isolated test container resolves generated domain registrations',
     () async {

@@ -40,5 +40,5 @@ Future<void> configureDependencies({
   GetIt? container,
   String? environment,
 }) async {
-  (container ?? getIt).init(environment: environment);
+  (container ?? getIt).init(environment: environment ?? Environment.prod);
 }

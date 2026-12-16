@@ -15,4 +15,4 @@ capture only the decision and its rationale.
 | [0004](0004-generated-localized-question-catalog.md) | Question catalog generated from JSON sources per locale | Accepted |
 | [0005](0005-standard-flutter-localization.md) | Standard gen-l10n localization instead of custom solutions | Accepted |
 | [0006](0006-backup-envelope-format.md) | Versioned `devmate-backup` envelope without API keys | Accepted |
-| [0007](0007-feature-first-clean-architecture-and-cubit.md) | Feature-first Clean Architecture and Cubit | Accepted |
+| [0007](0007-feature-first-clean-architecture-and-cubit.md) | Feature isolation, layered Domain/Data/Presentation, and Cubit composition | Accepted |
