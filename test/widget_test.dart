@@ -67,8 +67,8 @@ class StaticPreferences implements PreferencesRepository {
   Future<void> dispose() async {}
 }
 
-Future<TestAppHarness> _pumpApp(
-  WidgetTester tester, {
+Future<void> _pumpApp(
+  TestAppHarness harness, {
   required CatalogRepository catalog,
   required ProgressRepository progress,
   required AiSettingsRepository aiSettings,
@@ -76,7 +76,7 @@ Future<TestAppHarness> _pumpApp(
   PreferencesRepository? preferences,
   Locale? locale,
 }) async {
-  final harness = await createTestApp(
+  await harness.createApp(
     catalog: catalog,
     progressRepository: progress,
     aiSettingsRepository: aiSettings,
@@ -84,24 +84,22 @@ Future<TestAppHarness> _pumpApp(
     settingsCubit: settings,
     locale: locale,
   );
-  addTearDown(harness.dispose);
-  await tester.pumpWidget(harness.app);
-  await tester.pumpAndSettle();
-  return harness;
+  await harness.tester.pumpWidget(harness.app);
+  await harness.tester.pumpAndSettle();
 }
 
 void main() {
-  testWidgets(
+  testAppWidgets(
     'home app bar exposes brand actions and enables status-bar scroll-to-top',
-    (tester) async {
+    (tester, harness) async {
       tester.view.physicalSize = const Size(800, 1600);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       final progress = FakeProgressRepository();
       await progress.load();
-      final harness = await _pumpApp(
-        tester,
+      await _pumpApp(
+        harness,
         progress: progress,
         aiSettings: LlmSettingsRepository(),
         catalog: CatalogRepositoryImpl(baseTopics: questionCatalogFor('en')),
@@ -138,9 +136,9 @@ void main() {
     },
   );
 
-  testWidgets(
+  testAppWidgets(
     'web home keeps the static brand header without a sliver app bar',
-    (tester) async {
+    (tester, harness) async {
       tester.view.physicalSize = const Size(1200, 1600);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
@@ -150,7 +148,7 @@ void main() {
       final progress = FakeProgressRepository();
       await progress.load();
       await _pumpApp(
-        tester,
+        harness,
         progress: progress,
         aiSettings: LlmSettingsRepository(),
         catalog: CatalogRepositoryImpl(baseTopics: questionCatalogFor('en')),
@@ -166,15 +164,16 @@ void main() {
     },
   );
 
-  testWidgets('practice deep link for an empty topic shows not found', (
+  testAppWidgets('practice deep link for an empty topic shows not found', (
     tester,
+    harness,
   ) async {
     final progress = FakeProgressRepository();
     await progress.load();
     final catalog = CatalogRepositoryImpl(baseTopics: []);
     final topic = await catalog.addUserTopic('Empty topic', '', []);
-    final harness = await _pumpApp(
-      tester,
+    await _pumpApp(
+      harness,
       progress: progress,
       aiSettings: LlmSettingsRepository(),
       catalog: catalog,
@@ -187,8 +186,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('adds a topic manually as the last tile with AI disabled', (
+  testAppWidgets('adds a topic manually as the last tile with AI disabled', (
     tester,
+    harness,
   ) async {
     final progress = FakeProgressRepository();
     await progress.load();
@@ -199,7 +199,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final preferences = StaticPreferences();
     await _pumpApp(
-      tester,
+      harness,
       progress: progress,
       aiSettings: LlmSettingsRepository(),
       catalog: catalog,
@@ -240,13 +240,14 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('shows topics and completes the self-assessment flow', (
+  testAppWidgets('shows topics and completes the self-assessment flow', (
     tester,
+    harness,
   ) async {
     final repository = FakeProgressRepository();
     await repository.load();
     await _pumpApp(
-      tester,
+      harness,
       progress: repository,
       aiSettings: LlmSettingsRepository(),
       catalog: CatalogRepositoryImpl(baseTopics: questionCatalogFor('en')),
@@ -310,15 +311,16 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('changing the settings language switches the UI instantly', (
+  testAppWidgets('changing the settings language switches the UI instantly', (
     tester,
+    harness,
   ) async {
     final repository = FakeProgressRepository();
     await repository.load();
     final preferences = StaticPreferences();
     final settings = SettingsCubit(preferences, language: AppLanguage.english);
     await _pumpApp(
-      tester,
+      harness,
       progress: repository,
       aiSettings: LlmSettingsRepository(),
       catalog: CatalogRepositoryImpl(baseTopics: questionCatalogFor('en')),
@@ -336,15 +338,16 @@ void main() {
     expect(find.text('TECH INTERVIEW PREP'), findsNothing);
   });
 
-  testWidgets('theme defaults to dark and switches instantly via settings', (
+  testAppWidgets('theme defaults to dark and switches instantly via settings', (
     tester,
+    harness,
   ) async {
     final repository = FakeProgressRepository();
     await repository.load();
     final preferences = StaticPreferences();
     final settings = SettingsCubit(preferences);
     await _pumpApp(
-      tester,
+      harness,
       progress: repository,
       aiSettings: LlmSettingsRepository(),
       catalog: CatalogRepositoryImpl(baseTopics: questionCatalogFor('en')),

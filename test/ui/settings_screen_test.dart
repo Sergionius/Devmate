@@ -608,19 +608,19 @@ void main() {
     expect(Theme.of(context).brightness, Brightness.light);
   });
 
-  testWidgets('settings overview links to the AI and data sections', (
+  testAppWidgets('settings overview links to the AI and data sections', (
     tester,
+    harness,
   ) async {
     final model = FakeProgressRepository();
     await model.load();
-    final harness = await createTestApp(
+    await harness.createApp(
       progressRepository: model,
       aiSettingsRepository: LlmSettingsRepository(
         storage: MemorySecureStorage(),
       ),
       catalog: CatalogRepositoryImpl(),
     );
-    addTearDown(harness.dispose);
     final router = harness.app.router;
     await tester.pumpWidget(_routerApp(router));
     await tester.pumpAndSettle();

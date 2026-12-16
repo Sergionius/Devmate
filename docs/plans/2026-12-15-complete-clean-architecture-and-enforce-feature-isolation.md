@@ -758,7 +758,9 @@ Neither direct imports nor indirect callbacks may be used to connect one feature
 - [x] Remove remaining manual registrations that duplicate Injectable-generated dependencies.
 - [x] Verify container initialization, application teardown, test isolation, and resource disposal without double-closing shared dependencies.
 
-**Validation:** `flutter analyze --no-pub` and `git diff --check` passed. Tests were not run at the user's request.
+- [x] Fix the widget-test teardown hang in all ten app scenarios. `addTearDown` stalled at `CatalogRepositoryImpl._pendingMutation` during container reset. `testAppWidgets` now unmounts the tree and completes cleanup inside the widget-test callback, driving both virtual time and real events with a bounded reset. See `CONTRIBUTING.md` → App widget tests.
+
+**Follow-up validation:** `flutter analyze --no-pub` and `git diff --check` passed. Two full offline runs excluding `test/manual/` completed in 32 s and 31 s; `--coverage` completed in 46 s and wrote the LCOV report. Each run passed 406 tests with one skip.
 
 ### Task 18: Enforce architectural boundaries automatically
 

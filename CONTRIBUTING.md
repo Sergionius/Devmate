@@ -34,6 +34,14 @@ that generated code and the question catalog are up to date.
 
 The tests in `test/manual/` (`real_llm_smoke_test`, `real_topic_generation_test`) send real requests to an LLM provider. They are skipped automatically when `assets/config/.env` is absent. To run them locally, copy `.env.example` to `assets/config/.env` and fill in your own values — **never commit that file**, it is excluded from Git and is not bundled with the app. If the file is present, `flutter test` also runs these paid/metered requests; remove it or explicitly select the non-manual test paths for offline checks.
 
+### App widget tests
+
+For tests that create the application router and DI container, use `testAppWidgets` from `test/support/test_app.dart`. Call `await harness.createApp(...)` inside the callback, then pump `harness.app` or use `harness.app.router`. The harness unmounts the widget tree and disposes the router and dependencies even if an assertion fails.
+
+Do not move this cleanup to `addTearDown`: by then Flutter no longer drives the fake clock needed by repository futures. The harness advances virtual time and yields to real database operations while resetting the container. A reset that exceeds five seconds of **virtual** time fails the test instead of silently blocking the suite.
+
+Aim for under two minutes for the offline command above. If it reaches five minutes, stop and investigate the last active tests with `--reporter expanded` rather than increasing timeouts.
+
 ## Working with content
 
 - **Questions** live in `assets/data/questions.json` (Russian) and `assets/data/questions_en.json` (English) — the single source of truth. After editing either file, regenerate the catalog:

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:devmate/app/app.dart';
 import 'package:devmate/app/router.dart';
 import 'package:devmate/core/platform/app_environment.dart';
@@ -7,52 +9,95 @@ import 'package:devmate/features/chat_history/data/repositories/chat_history_rep
 import 'package:devmate/features/settings/domain/repositories/preferences_repository.dart';
 import 'package:devmate/features/settings/presentation/cubit/settings_cubit.dart';
 import 'package:devmate/features/training/domain/repositories/progress_repository.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'test_dependencies.dart';
 
-/// Owns the isolated dependency container, router, and app used in widget tests.
-class TestAppHarness {
-  const TestAppHarness({required this.dependencies, required this.app});
-
-  final GetIt dependencies;
-  final DevmateApp app;
-
-  /// Disposes the router and all resources owned by the test container.
-  Future<void> dispose() async {
-    app.router.dispose();
-    await disposeTestDependencies(dependencies);
-  }
+// addTearDown runs too late to drive futures created in the widget's fake clock.
+void testAppWidgets(
+  String description,
+  Future<void> Function(WidgetTester tester, TestAppHarness harness) body,
+) {
+  testWidgets(description, (tester) async {
+    final harness = TestAppHarness._(tester);
+    try {
+      await body(tester, harness);
+    } finally {
+      await harness._dispose();
+    }
+  });
 }
 
-/// Builds an app using explicit test dependencies and no production fallbacks.
-Future<TestAppHarness> createTestApp({
-  required CatalogRepository catalog,
-  ProgressRepository? progressRepository,
-  AiSettingsRepository? aiSettingsRepository,
-  ChatHistoryRepository? chatHistoryRepository,
-  PreferencesRepository? preferencesRepository,
-  SettingsCubit? settingsCubit,
-  Locale? locale,
-}) async {
-  final dependencies = await createTestDependencies(
-    catalog: catalog,
-    progressRepository: progressRepository,
-    aiSettingsRepository: aiSettingsRepository,
-    chatHistoryRepository: chatHistoryRepository,
-    preferencesRepository: preferencesRepository,
-    settingsCubit: settingsCubit,
-  );
-  final environment = dependencies<AppEnvironment>();
-  final router = createRouter(dependencies);
-  environment.attachRouter(router);
-  final app = DevmateApp(
-    router: router,
-    environment: environment,
-    settings: dependencies<SettingsCubit>(),
-    progress: dependencies<ProgressReader>(),
-    locale: locale,
-  );
-  return TestAppHarness(dependencies: dependencies, app: app);
+class TestAppHarness {
+  TestAppHarness._(this.tester);
+
+  final WidgetTester tester;
+  GetIt? _dependencies;
+  late final DevmateApp app;
+  VoidCallback? _disposeRouter;
+
+  Future<void> _dispose() async {
+    final dependencies = _dependencies;
+    if (dependencies == null) return;
+    try {
+      await tester.pumpWidget(const SizedBox.shrink());
+    } finally {
+      _disposeRouter?.call();
+      // Repository futures use fake time, but database cleanup also needs real
+      // event-loop turns. Drive both until reset completes, not a fixed sleep.
+      var done = false;
+      final reset = disposeTestDependencies(dependencies)
+          .timeout(
+            const Duration(seconds: 5),
+            onTimeout: () {
+              throw TimeoutException(
+                'Test app dependency disposal did not finish in 5s of virtual time',
+              );
+            },
+          )
+          .whenComplete(() => done = true);
+      Future<void> driveCleanup() async {
+        while (!done) {
+          await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+          await tester.pump(const Duration(milliseconds: 10));
+        }
+      }
+
+      await Future.wait([reset, driveCleanup()], eagerError: true);
+    }
+  }
+
+  Future<void> createApp({
+    required CatalogRepository catalog,
+    ProgressRepository? progressRepository,
+    AiSettingsRepository? aiSettingsRepository,
+    ChatHistoryRepository? chatHistoryRepository,
+    PreferencesRepository? preferencesRepository,
+    SettingsCubit? settingsCubit,
+    Locale? locale,
+  }) async {
+    if (_dependencies != null) throw StateError('Test app already created');
+    final dependencies = await createTestDependencies(
+      catalog: catalog,
+      progressRepository: progressRepository,
+      aiSettingsRepository: aiSettingsRepository,
+      chatHistoryRepository: chatHistoryRepository,
+      preferencesRepository: preferencesRepository,
+      settingsCubit: settingsCubit,
+    );
+    _dependencies = dependencies;
+    final environment = dependencies<AppEnvironment>();
+    final router = createRouter(dependencies);
+    _disposeRouter = router.dispose;
+    environment.attachRouter(router);
+    app = DevmateApp(
+      router: router,
+      environment: environment,
+      settings: dependencies<SettingsCubit>(),
+      progress: dependencies<ProgressReader>(),
+      locale: locale,
+    );
+  }
 }

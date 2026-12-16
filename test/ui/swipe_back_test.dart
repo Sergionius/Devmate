@@ -25,8 +25,9 @@ void main() {
     ..values['llm.model'] = 'test-model'
     ..values['llm.apiKey'] = 'test-key';
 
-  testWidgets('edge swipe from the left pops the pushed route on iOS', (
+  testAppWidgets('edge swipe from the left pops the pushed route on iOS', (
     tester,
+    harness,
   ) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     try {
@@ -43,13 +44,12 @@ void main() {
           toChatMessage(LlmChatMessage(LlmRole.user, 'Existing conversation')),
         ]);
       });
-      final harness = await createTestApp(
+      await harness.createApp(
         catalog: catalog,
         progressRepository: progress,
         aiSettingsRepository: LlmSettingsRepository(storage: storage),
         chatHistoryRepository: history,
       );
-      addTearDown(harness.dispose);
       final router = harness.app.router;
       await tester.pumpWidget(
         MaterialApp.router(

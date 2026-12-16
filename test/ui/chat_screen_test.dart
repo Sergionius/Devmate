@@ -117,13 +117,14 @@ void main() {
     expect(find.textContaining('sensitive-sentinel'), findsNothing);
   });
 
-  testWidgets('chat CTA opens the AI settings section and reloads on return', (
+  testAppWidgets('chat CTA opens the AI settings section and reloads on return', (
     tester,
+    harness,
   ) async {
     final catalog = CatalogRepositoryImpl();
     final progress = FakeProgressRepository();
     await progress.load();
-    final harness = await createTestApp(
+    await harness.createApp(
       catalog: catalog,
       progressRepository: progress,
       aiSettingsRepository: LlmSettingsRepository(
@@ -133,7 +134,6 @@ void main() {
         openDatabase: () => databaseFactoryMemory.openDatabase('chat-cta-test'),
       ),
     );
-    addTearDown(harness.dispose);
     final router = harness.app.router;
     await tester.pumpWidget(
       MaterialApp.router(
