@@ -969,4 +969,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get failureCancelled => 'The operation was cancelled.';
+
+  @override
+  String get startupErrorTitle => 'Couldn\'t start Devmate';
+
+  @override
+  String get startupErrorMessage =>
+      'Application data couldn\'t be loaded. Your saved data is unchanged.';
 }

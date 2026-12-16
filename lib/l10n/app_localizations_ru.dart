@@ -978,4 +978,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get failureCancelled => 'Операция отменена.';
+
+  @override
+  String get startupErrorTitle => 'Не удалось запустить Devmate';
+
+  @override
+  String get startupErrorMessage =>
+      'Не удалось загрузить данные приложения. Сохранённые данные не изменены.';
 }

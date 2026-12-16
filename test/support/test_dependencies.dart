@@ -1,4 +1,6 @@
 import 'package:devmate/app/di/injection.dart';
+import 'package:devmate/app/router.dart';
+import 'package:devmate/app/startup/startup_cubit.dart';
 import 'package:devmate/core/platform/app_environment.dart';
 import 'package:devmate/features/ai_settings/domain/repositories/ai_settings_repository.dart';
 import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
@@ -67,6 +69,18 @@ Future<GetIt> createTestDependencies({
     dispose: (_) async {
       if (progress is ProgressRepositoryImpl) await progress.dispose();
     },
+  );
+  // Composition parity with bootstrap: the startup cubit is owned by the
+  // container, so a reset closes it and disposes the router it created.
+  final startup = StartupCubit(
+    catalog: catalog,
+    progress: progress,
+    environment: container<AppEnvironment>(),
+    createRouter: () => createRouter(container),
+  );
+  container.registerSingleton<StartupCubit>(
+    startup,
+    dispose: (cubit) => cubit.close(),
   );
   if (aiSettingsRepository != null) {
     await container.unregister<AiSettingsRepository>();

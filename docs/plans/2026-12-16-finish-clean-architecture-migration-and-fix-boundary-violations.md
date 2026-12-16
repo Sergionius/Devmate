@@ -266,29 +266,29 @@ Treat these results as a baseline for comparison, not as proof that the remainin
 - Create: `test/app/startup/startup_cubit_test.dart`
 - Create: `test/app/startup/startup_error_screen_test.dart`
 
-- [ ] Replace the ignored catalog initialization result in bootstrap with an explicitly observed typed operation.
-- [ ] Introduce a small application-level startup state representing initialization in progress, catalog initialization failure, and successful readiness.
-- [ ] Keep startup business coordination outside widget build methods and route builders.
-- [ ] Create the startup Cubit through application composition and define a single owner for its lifetime.
-- [ ] Preserve loading saved preferences before selecting the built-in catalog language.
-- [ ] Keep application dependency configuration separate from retryable catalog initialization.
-- [ ] Ensure the initial catalog attempt completes successfully before starting progress initialization.
-- [ ] Prevent normal application routes from being constructed against an incomplete catalog.
-- [ ] Preserve the existing successful startup experience without adding unnecessary intermediate screens or visible loading delays.
-- [ ] Display a blocking error screen when catalog initialization fails.
-- [ ] Use existing design-system components, application theme, saved locale, and English and Russian Flutter localization strings.
-- [ ] Provide a clear explanation that application data could not be loaded and a localized Retry action.
-- [ ] Do not display raw exception messages, storage details, or sensitive diagnostics.
-- [ ] Disable or suppress duplicate retry requests while initialization is in progress.
-- [ ] Retry catalog initialization using the existing application dependencies without repeating container registration.
-- [ ] Resume normal application startup automatically after a successful explicit retry.
-- [ ] Preserve the initially requested route or deep link while startup is blocked.
-- [ ] Prevent browser navigation, platform back handling, or deep links from bypassing the startup error state.
-- [ ] Create and attach the normal application router exactly once after readiness, or retain an equivalent single-router ownership model that prevents premature feature construction.
-- [ ] Preserve Telegram host initialization and call `ready()` exactly once after the first usable rendered frame, including a startup failure frame.
-- [ ] Keep application teardown and test container reset deterministic when initialization fails, retries, or succeeds.
-- [ ] Test failed startup, repeated failures, successful retry, prevented duplicate retry, preserved locale and theme, and retained initial navigation intent.
-- [ ] Verify through controlled dependencies that progress loading and feature mutations never begin before successful catalog initialization.
+- [x] Replace the ignored catalog initialization result in bootstrap with an explicitly observed typed operation.
+- [x] Introduce a small application-level startup state representing initialization in progress, catalog initialization failure, and successful readiness.
+- [x] Keep startup business coordination outside widget build methods and route builders.
+- [x] Create the startup Cubit through application composition and define a single owner for its lifetime.
+- [x] Preserve loading saved preferences before selecting the built-in catalog language.
+- [x] Keep application dependency configuration separate from retryable catalog initialization.
+- [x] Ensure the initial catalog attempt completes successfully before starting progress initialization.
+- [x] Prevent normal application routes from being constructed against an incomplete catalog.
+- [x] Preserve the existing successful startup experience without adding unnecessary intermediate screens or visible loading delays.
+- [x] Display a blocking error screen when catalog initialization fails.
+- [x] Use existing design-system components, application theme, saved locale, and English and Russian Flutter localization strings.
+- [x] Provide a clear explanation that application data could not be loaded and a localized Retry action.
+- [x] Do not display raw exception messages, storage details, or sensitive diagnostics.
+- [x] Disable or suppress duplicate retry requests while initialization is in progress.
+- [x] Retry catalog initialization using the existing application dependencies without repeating container registration.
+- [x] Resume normal application startup automatically after a successful explicit retry.
+- [x] Preserve the initially requested route or deep link while startup is blocked.
+- [x] Prevent browser navigation, platform back handling, or deep links from bypassing the startup error state.
+- [x] Create and attach the normal application router exactly once after readiness, or retain an equivalent single-router ownership model that prevents premature feature construction.
+- [x] Preserve Telegram host initialization and call `ready()` exactly once after the first usable rendered frame, including a startup failure frame.
+- [x] Keep application teardown and test container reset deterministic when initialization fails, retries, or succeeds.
+- [x] Test failed startup, repeated failures, successful retry, prevented duplicate retry, preserved locale and theme, and retained initial navigation intent.
+- [x] Verify through controlled dependencies that progress loading and feature mutations never begin before successful catalog initialization.
 
 ### Task 4: Deduplicate progress initialization and separate it from deliberate reloads
 
@@ -1076,6 +1076,30 @@ New coverage: `test/features/catalog/catalog_initialization_test.dart` (12 tests
 Validation: `dart format --output=none --set-exit-if-changed` 224 files, 0 changed; `flutter analyze --no-pub` no issues; `dart run tools/check_architecture.dart` verified (143 files); offline suite `flutter test $(find test -name '*_test.dart' ! -path 'test/manual/*')` — 423 passed, 1 skipped (baseline 410+1; +13 new tests, no pre-existing failures).
 
 Limitations: `integration_test/app_smoke_test.dart` requires a device/emulator and was not run; the Chrome keyboard scenario is unaffected by this task and was not run. The startup-level blocking error screen and progress-initialization gating are Task 3/Task 4 scope; `bootstrap.dart` still calls the legacy `catalog.load()` wrapper until Task 7 removes it.
+
+### Task 3 verification (2026-12-16)
+
+Implementation:
+
+- `lib/app/startup/startup_state.dart`: sealed `StartupState` with `StartupInitializing`, `StartupFailed`, and `StartupReady(router)` (manual sealed classes, no codegen; the ready state carries the single `GoRouter`).
+- `lib/app/startup/startup_cubit.dart`: composition-owned `StartupCubit` observing the typed `loadSnapshot()` result. One public `initialize()` serves both the first attempt (awaited inside `bootstrap()` before `runApp`, so the first frame is either the router or the error screen) and every explicit retry. Progress `load()` starts with `unawaited` only after catalog success (Home keeps its own progress loading/error experience; Task 4 deduplicates initialization). On readiness the cubit creates and attaches the single router exactly once (`state is StartupReady` + `_initializing` guards suppress duplicate and post-ready requests). `close()` disposes the created router exactly once, so container reset teardown stays deterministic for failed, retried, and successful startups.
+- `lib/app/app.dart`: `DevmateApp` now takes the `startup` cubit (plus unchanged `environment`, `settings`, `progress`, `locale`) and gates on a `BlocBuilder<StartupCubit, StartupState>`: ready → `MaterialApp.router`, failed → blocking localized `StartupErrorScreen`, initializing → minimal spinner (unseen on normal startup because the first attempt completes before the first frame). A `GoRouter get router` switch getter preserves the existing `app.router` call sites (`widget_test.dart`, `chat_screen_test.dart`, `swipe_back_test.dart`, `settings_screen_test.dart` read it for navigation; it throws a `StateError` before readiness).
+- `lib/app/bootstrap.dart`: keeps `configureDependencies()`, `settings.load()` before catalog language selection, and the manual repository registrations (Task 8 scope); no longer calls `catalog.load()` or creates/attaches the router itself. Registers the startup cubit in the container with a dispose hook; retry never repeats registration.
+- `lib/main.dart`: unchanged — `bootstrap()` still completes the first initialization attempt before `runApp`, and `environment.ready()` still fires exactly once after the first usable rendered frame, including a startup failure frame.
+- `lib/l10n/app_en.arb` + `app_ru.arb`: added `startupErrorTitle`/`startupErrorMessage` ("Couldn't start Devmate" / "Application data couldn't be loaded. Your saved data is unchanged." and Russian equivalents); the Retry action reuses the existing `retry` key. Generated files refreshed with `flutter gen-l10n`.
+- `lib/app/startup/startup_error_screen.dart`: blocking screen built from existing design-system components (`DevMateSpacing`, palette `error` color, `FilledButton`, `Eyebrow`-style typography) with the app theme and saved locale. No raw exception messages or storage details are rendered; the Retry button disables while initialization is in progress and the cubit suppresses duplicate requests.
+- `test/support/test_dependencies.dart`: registers a container-owned startup cubit (composition parity with bootstrap). `test/support/test_app.dart`: awaits `startup.initialize()` before pumping, passes the cubit to `DevmateApp`, and drops the explicit router disposal (container reset closes the cubit, which disposes the router).
+- `integration_test/app_smoke_test.dart`: teardown is now `await getIt.reset()` only (cubit dispose releases the router exactly once); `app.progress` usage unchanged.
+- `test/app/di/injection_test.dart`: added a test container ownership test (startup initializes to ready against an in-memory catalog; reset closes the cubit).
+
+New coverage (13 tests):
+
+- `test/app/startup/startup_cubit_test.dart` (8): catalog-before-progress ordering via a shared event log, failed startup blocking progress and router creation, retry reusing the same dependencies with exactly one router, repeated failures then success, duplicate-request suppression during an in-flight attempt, no re-initialization after readiness, progress-load failure not blocking readiness, and deterministic close for failed startups (GoRouter cannot be subclassed in go_router 18, so router disposal is verified by use-after-dispose `FlutterError` on `routeInformationProvider`).
+- `test/app/startup/startup_error_screen_test.dart` (4): the real-harness flow with a controlled failing datasource — blocking error screen replaces all routes (Home never constructed), progress load count stays 0 until the retry, no raw storage/exception text, retry resumes startup at a deep link requested while blocked (`defaultRouteNameTestValue = '/search'`, set after the first pump because the framework's placeholder `MaterialApp(home:)` intentionally lets the engine route name override `initialRoute` and logs a benign "Could not navigate to initial route" notice when a deep link is pending; the log is debug-only and cannot bypass the error state) — plus saved Russian language and light theme surviving on the error screen, disabled retry while an in-flight attempt is gated, and retry rerunning through the same failing catalog.
+
+Validation: `dart format --output=none --set-exit-if-changed` 229 files, 0 changed; `flutter analyze --no-pub` no issues; `dart run tools/check_architecture.dart` verified (146 production Dart files); offline suite `flutter test $(find test -name '*_test.dart' ! -path 'test/manual/*')` — 436 passed, 1 skipped (Task 2 baseline 423+1; +13 new tests, no pre-existing failures); Chrome keyboard scenario `flutter test --platform chrome test/ui/chat_screen_test.dart --plain-name 'web Enter sends and Shift+Enter keeps a multiline draft'` passed.
+
+Limitations: `integration_test/app_smoke_test.dart` requires a device/emulator and was not run; its teardown was updated for the new router ownership but not executed. `lib/app/di/injection.config.dart` needed no regeneration (no Injectable/Freezed declarations changed; the startup cubit is manually composed). The blocked-state framework notice described above is a debug-log artifact of the placeholder navigator, not a user-visible failure.
 
 ### Obsolete Cubit inventory (Task 6 targets)
 

@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:devmate/app/app.dart';
-import 'package:devmate/app/router.dart';
+import 'package:devmate/app/startup/startup_cubit.dart';
 import 'package:devmate/core/platform/app_environment.dart';
 import 'package:devmate/features/ai_settings/domain/repositories/ai_settings_repository.dart';
 import 'package:devmate/features/catalog/domain/repositories/catalog_repository.dart';
@@ -36,7 +36,6 @@ class TestAppHarness {
   final WidgetTester tester;
   GetIt? _dependencies;
   late final DevmateApp app;
-  VoidCallback? _disposeRouter;
 
   Future<void> _dispose() async {
     final dependencies = _dependencies;
@@ -44,7 +43,6 @@ class TestAppHarness {
     try {
       await tester.pumpWidget(const SizedBox.shrink());
     } finally {
-      _disposeRouter?.call();
       // Repository futures use fake time, but database cleanup also needs real
       // event-loop turns. Drive both until reset completes, not a fixed sleep.
       var done = false;
@@ -89,11 +87,13 @@ class TestAppHarness {
     );
     _dependencies = dependencies;
     final environment = dependencies<AppEnvironment>();
-    final router = createRouter(dependencies);
-    _disposeRouter = router.dispose;
-    environment.attachRouter(router);
+    final startup = dependencies<StartupCubit>();
+    // The in-memory test catalog initializes immediately; a controlled
+    // failing datasource keeps the app on the startup error screen so
+    // startup failure and retry can be exercised through the real harness.
+    await startup.initialize();
     app = DevmateApp(
-      router: router,
+      startup: startup,
       environment: environment,
       settings: dependencies<SettingsCubit>(),
       progress: dependencies<ProgressReader>(),

@@ -1777,6 +1777,18 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Операция отменена.'**
   String get failureCancelled;
+
+  /// No description provided for @startupErrorTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось запустить Devmate'**
+  String get startupErrorTitle;
+
+  /// No description provided for @startupErrorMessage.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось загрузить данные приложения. Сохранённые данные не изменены.'**
+  String get startupErrorMessage;
 }
 
 class _AppLocalizationsDelegate

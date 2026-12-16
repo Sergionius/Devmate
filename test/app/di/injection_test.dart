@@ -1,4 +1,6 @@
 import 'package:devmate/app/di/injection.dart';
+import 'package:devmate/app/startup/startup_cubit.dart';
+import 'package:devmate/app/startup/startup_state.dart';
 import 'package:devmate/core/platform/app_environment.dart';
 import 'package:devmate/features/ai_settings/data/repositories/llm_settings_repository.dart';
 import 'package:devmate/features/ai_settings/domain/repositories/ai_settings_repository.dart';
@@ -148,6 +150,18 @@ void main() {
       await progressDisposal;
     },
   );
+
+  test('the test container owns the startup cubit and disposes its router on reset', () async {
+    final catalog = CatalogRepositoryImpl(baseTopics: const []);
+    final dependencies = await createTestDependencies(catalog: catalog);
+    final startup = dependencies<StartupCubit>();
+    await startup.initialize();
+    final ready = startup.state;
+    expect(ready, isA<StartupReady>());
+
+    await disposeTestDependencies(dependencies);
+    expect(startup.isClosed, isTrue);
+  });
 
   test(
     'separate test containers have independent singleton registrations',

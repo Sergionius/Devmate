@@ -419,5 +419,7 @@
   "failureNetworkUnavailable": "No network connection is available.",
   "failureConfigurationMissing": "Required settings are missing.",
   "failureConfigurationInvalid": "The current settings are invalid.",
-  "failureCancelled": "The operation was cancelled."
+  "failureCancelled": "The operation was cancelled.",
+  "startupErrorTitle": "Couldn't start Devmate",
+  "startupErrorMessage": "Application data couldn't be loaded. Your saved data is unchanged."
 }

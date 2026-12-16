@@ -420,5 +420,7 @@
   "failureNetworkUnavailable": "Нет подключения к сети.",
   "failureConfigurationMissing": "Не заданы обязательные настройки.",
   "failureConfigurationInvalid": "Текущие настройки некорректны.",
-  "failureCancelled": "Операция отменена."
+  "failureCancelled": "Операция отменена.",
+  "startupErrorTitle": "Не удалось запустить Devmate",
+  "startupErrorMessage": "Не удалось загрузить данные приложения. Сохранённые данные не изменены."
 }

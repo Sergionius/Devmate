@@ -18,7 +18,8 @@ void main() {
     await preferences.setString('app.locale', 'en');
     final app = await bootstrap();
     addTearDown(() async {
-      app.router.dispose();
+      // The startup cubit owns the router; the container reset disposes it
+      // exactly once together with the repositories.
       await getIt.reset();
     });
     final progress = app.progress;

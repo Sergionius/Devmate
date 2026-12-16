@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../core/platform/app_environment.dart';
@@ -15,13 +13,19 @@ import '../features/training/domain/repositories/progress_repository.dart';
 import 'app.dart';
 import 'di/injection.dart';
 import 'router.dart';
+import 'startup/startup_cubit.dart';
 
-/// Initializes application dependencies and creates the app's single router.
+/// Initializes application dependencies and the startup sequence.
 ///
-/// Preferences are loaded before selecting the catalog language. The catalog
-/// is loaded before progress so restored scores can be normalized against its
-/// question IDs. Runtime-selected catalog and progress repositories are
-/// registered here; generated dependencies remain container-owned.
+/// Preferences are loaded before selecting the catalog language. Startup
+/// coordination lives in [StartupCubit], created here as its single owner:
+/// it observes the typed result of the first catalog load attempt, starts
+/// progress initialization only after the catalog snapshot is authoritative,
+/// and creates and attaches the single application router after readiness.
+/// A failed attempt keeps the app on the blocking startup error screen until
+/// an explicit retry reuses these same dependencies. Runtime-selected
+/// catalog and progress repositories are registered here; generated
+/// dependencies remain container-owned.
 Future<DevmateApp> bootstrap() async {
   await configureDependencies();
   final environment = getIt<AppEnvironment>();
@@ -49,13 +53,23 @@ Future<DevmateApp> bootstrap() async {
     dispose: (_) => progress.dispose(),
   );
 
-  await catalog.load();
-  unawaited(progress.load());
+  final startup = StartupCubit(
+    catalog: catalog,
+    progress: progress,
+    environment: environment,
+    createRouter: () => createRouter(getIt),
+  );
+  getIt.registerSingleton<StartupCubit>(
+    startup,
+    dispose: (_) => startup.close(),
+  );
 
-  final router = createRouter(getIt);
-  environment.attachRouter(router);
+  // The first attempt is awaited so the first rendered frame is either the
+  // normal application (unchanged successful startup experience) or the
+  // blocking startup error screen; retries reuse these dependencies.
+  await startup.initialize();
   return DevmateApp(
-    router: router,
+    startup: startup,
     environment: environment,
     settings: settings,
     progress: getIt<ProgressReader>(),
