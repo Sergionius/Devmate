@@ -1,7 +1,11 @@
 import 'package:devmate/core/design_system/design_system.dart';
+import 'package:devmate/core/errors/app_failure.dart';
+import 'package:devmate/core/result/result.dart';
 import 'package:devmate/features/chat/data/datasources/llm_chat_provider.dart';
 import 'package:devmate/features/chat/data/mappers/chat_message_mapper.dart';
 import 'package:devmate/features/chat_history/data/repositories/chat_history_repository.dart';
+import 'package:devmate/features/chat_history/domain/entities/chat_summary.dart';
+import 'package:devmate/features/chat_history/domain/repositories/chat_history_access.dart';
 import 'package:devmate/features/chat_history/presentation/cubit/chat_history_cubit.dart';
 import 'package:devmate/features/chat_history/presentation/screens/chat_history_screen.dart';
 import 'package:devmate/l10n/app_localizations.dart';
@@ -222,4 +226,51 @@ void main() {
       );
     },
   );
+
+  testWidgets('a failed creation shows a write error and stays on history', (
+    tester,
+  ) async {
+    final router = GoRouter(
+      initialLocation: '/',
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, _) => BlocProvider(
+            create: (_) => ChatHistoryCubit(_FailingCreateHistory())..load(),
+            child: const ChatHistoryScreen(),
+          ),
+        ),
+        GoRoute(
+          path: '/chat/free/:chatId',
+          builder: (_, _) => const Scaffold(body: Text('Conversation')),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      MaterialApp.router(
+        theme: devmateTheme(),
+        routerConfig: router,
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+      ),
+    );
+    // The empty history auto-creates a conversation, which fails typed.
+    await tester.pumpAndSettle();
+    expect(find.text('Could not update chat history'), findsOneWidget);
+    expect(find.text('Conversation'), findsNothing);
+  });
+}
+
+class _FailingCreateHistory implements ChatHistoryAccess {
+  @override
+  Future<Result<List<ChatSummary>>> list() async => const Result.success([]);
+
+  @override
+  Future<Result<ChatSummary>> create() async =>
+      const Result.failure(StorageFailure.write());
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

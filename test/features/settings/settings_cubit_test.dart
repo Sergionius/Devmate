@@ -46,7 +46,34 @@ class _FailingThemeDatasource extends PreferencesLocalDatasource {
   Future<bool> readAiDisabled() async => false;
 
   @override
-  Future<void> writeThemeCode(String code) async => throw StateError('failed');
+  Future<void> writeThemeCode(String code) async =>
+      throw Exception('theme write failed');
+}
+
+/// A datasource misuse: a programming error, not expected storage trouble.
+class _BrokenThemeDatasource extends PreferencesLocalDatasource {
+  @override
+  Future<String?> readLocaleCode() async => null;
+
+  @override
+  Future<String?> readThemeCode() async => 'dark';
+
+  @override
+  Future<bool> readAiDisabled() async => false;
+
+  @override
+  Future<void> writeThemeCode(String code) async => throw StateError('broken');
+}
+
+class _FailingReadDatasource extends PreferencesLocalDatasource {
+  _FailingReadDatasource({this.programmingError = false});
+
+  final bool programmingError;
+
+  @override
+  Future<String?> readLocaleCode() async => programmingError
+      ? throw StateError('broken read')
+      : throw Exception('storage unavailable');
 }
 
 class _Preferences implements PreferencesRepository {
@@ -258,4 +285,51 @@ void main() {
     await cubit.close();
     await repository.dispose();
   });
+
+  test('optimistic choices survive a failed infrastructure write', () async {
+    final repository = PreferencesRepositoryImpl(_FailingThemeDatasource());
+    final cubit = SettingsCubit(repository);
+
+    await cubit.changeTheme(AppThemePreference.light);
+
+    // The optimistic choice stays applied while the repository keeps
+    // reporting the failed persistence as an explicit typed failure.
+    expect(cubit.state.theme, AppThemePreference.light);
+    final persisted = await repository.saveTheme(AppThemePreference.light);
+    expect(persisted, isA<Failure<void>>());
+    expect(persisted.failureOrNull, isA<StorageFailure>());
+    expect(persisted.failureOrNull?.code, AppFailureCode.storageWrite);
+    await cubit.close();
+    await repository.dispose();
+  });
+
+  test('unexpected datasource errors propagate and keep the choice', () async {
+    final repository = PreferencesRepositoryImpl(_BrokenThemeDatasource());
+    final cubit = SettingsCubit(repository);
+
+    await expectLater(
+      cubit.changeTheme(AppThemePreference.light),
+      throwsStateError,
+    );
+    expect(cubit.state.theme, AppThemePreference.light);
+    await cubit.close();
+    await repository.dispose();
+  });
+
+  test(
+    'datasource reads map to typed failures; errors stay observable',
+    () async {
+      final repository = PreferencesRepositoryImpl(_FailingReadDatasource());
+      final language = await repository.loadLanguage();
+      expect(language, isA<Failure<AppLanguage>>());
+      expect(language.failureOrNull, isA<StorageFailure>());
+      await repository.dispose();
+
+      final broken = PreferencesRepositoryImpl(
+        _FailingReadDatasource(programmingError: true),
+      );
+      await expectLater(broken.loadLanguage(), throwsStateError);
+      await broken.dispose();
+    },
+  );
 }

@@ -33,7 +33,7 @@ class PreferencesRepositoryImpl implements PreferencesRepository {
       final value = _languageFromCode(await _datasource.readLocaleCode());
       _snapshot = _snapshot.copyWith(language: value);
       return Result.success(value);
-    } catch (_) {
+    } on Exception {
       return const Result.failure(StorageFailure.read());
     }
   }
@@ -44,7 +44,7 @@ class PreferencesRepositoryImpl implements PreferencesRepository {
       await _datasource.writeLocaleCode(_languageCode(language));
       _snapshot = _snapshot.copyWith(language: language);
       return Result.voidSuccess();
-    } catch (_) {
+    } on Exception {
       // Keep the in-memory preference aligned with the optimistic UI state;
       // the failed Result still explicitly reports that storage did not save.
       _snapshot = _snapshot.copyWith(language: language);
@@ -58,7 +58,7 @@ class PreferencesRepositoryImpl implements PreferencesRepository {
       final value = await _datasource.readAiDisabled();
       _snapshot = _snapshot.copyWith(aiDisabled: value);
       return Result.success(value);
-    } catch (_) {
+    } on Exception {
       return const Result.failure(StorageFailure.read());
     }
   }
@@ -69,7 +69,7 @@ class PreferencesRepositoryImpl implements PreferencesRepository {
       await _datasource.writeAiDisabled(disabled);
       _snapshot = _snapshot.copyWith(aiDisabled: disabled);
       return Result.voidSuccess();
-    } catch (_) {
+    } on Exception {
       _snapshot = _snapshot.copyWith(aiDisabled: disabled);
       return const Result.failure(StorageFailure.write());
     }
@@ -81,7 +81,7 @@ class PreferencesRepositoryImpl implements PreferencesRepository {
       final value = _themeFromCode(await _datasource.readThemeCode());
       _snapshot = _snapshot.copyWith(theme: value);
       return Result.success(value);
-    } catch (_) {
+    } on Exception {
       return const Result.failure(StorageFailure.read());
     }
   }
@@ -92,7 +92,7 @@ class PreferencesRepositoryImpl implements PreferencesRepository {
       await _datasource.writeThemeCode(_themeCode(theme));
       _snapshot = _snapshot.copyWith(theme: theme);
       return Result.voidSuccess();
-    } catch (_) {
+    } on Exception {
       _snapshot = _snapshot.copyWith(theme: theme);
       return const Result.failure(StorageFailure.write());
     }
@@ -114,7 +114,7 @@ class PreferencesRepositoryImpl implements PreferencesRepository {
           aiDisabled: aiDisabled,
         ),
       );
-    } catch (_) {
+    } on Exception {
       return const Result.failure(StorageFailure.read());
     }
   }
@@ -141,7 +141,7 @@ class PreferencesRepositoryImpl implements PreferencesRepository {
       }
       _publish(_snapshot);
       return Result.voidSuccess();
-    } catch (_) {
+    } on Exception {
       // Successful writes are already merged into the latest snapshot; keep
       // concurrent updates to other fields and publish any partial restore.
       if (changed) _publish(_snapshot);

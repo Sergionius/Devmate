@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/design_system/design_system.dart';
+import '../../../../core/result/result.dart';
 import '../../../../core/widgets/platform_ui.dart';
 import '../../../../core/widgets/settings_scaffold.dart';
 import '../../../../l10n/l10n.dart';
@@ -52,30 +53,30 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
   }
 
   Future<void> _load() async {
-    try {
-      final values = await _cubit.load();
-      if (values == null) throw StateError('Unable to load settings');
-      final settings = values.settings;
-      final exaKey = values.search.exaKey;
-      final braveKey = values.search.braveKey;
-      final tavilyKey = values.search.tavilyKey;
-      if (!mounted) return;
-      setState(() {
-        _baseUrl.text = settings.baseUrl;
-        _model.text = settings.model;
-        _apiKey.text = settings.apiKey;
-        _exaKey.text = exaKey;
-        _braveKey.text = braveKey;
-        _tavilyKey.text = tavilyKey;
-        _loading = false;
-      });
-    } catch (_) {
+    final result = await _cubit.load();
+    if (result is Failure<AiSettingsValues>) {
       if (!mounted) return;
       setState(() {
         _loading = false;
         _testResult = context.l10n.settingsLoadError;
       });
+      return;
     }
+    final values = (result as Success<AiSettingsValues>).value;
+    final settings = values.settings;
+    final exaKey = values.search.exaKey;
+    final braveKey = values.search.braveKey;
+    final tavilyKey = values.search.tavilyKey;
+    if (!mounted) return;
+    setState(() {
+      _baseUrl.text = settings.baseUrl;
+      _model.text = settings.model;
+      _apiKey.text = settings.apiKey;
+      _exaKey.text = exaKey;
+      _braveKey.text = braveKey;
+      _tavilyKey.text = tavilyKey;
+      _loading = false;
+    });
   }
 
   @override
@@ -144,20 +145,17 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
       _llmTestResult = null;
       _searchTestResult = null;
     });
-    try {
-      if (!await _cubit.save(_values())) {
-        throw StateError('Unable to save settings');
-      }
-      if (!mounted) return;
-      showDevmateNotice(
-        context,
-        context.l10n.settingsSaved,
-        kind: DevmateNoticeKind.success,
-      );
-    } catch (_) {
-      if (!mounted) return;
+    final result = await _cubit.save(_values());
+    if (!mounted) return;
+    if (result.isFailure) {
       setState(() => _testResult = context.l10n.settingsSaveError);
+      return;
     }
+    showDevmateNotice(
+      context,
+      context.l10n.settingsSaved,
+      kind: DevmateNoticeKind.success,
+    );
   }
 
   Future<void> _test() async {
@@ -191,30 +189,24 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
     setState(() {
       _searchTestResult = null;
     });
-    try {
-      final result = await _cubit.testSearch(_values().search);
-      if (!mounted || provider != _searchProvider) return;
-      if (result.isFailure) {
-        setState(() => _searchTestResult = context.l10n.exaTestFailed);
-        return;
-      }
-      final test = result.valueOrNull!;
-      final status = test.httpStatus;
-      setState(
-        () => _searchTestResult = test.success
-            ? context.l10n.searchTestOk
-            : status == null
-            ? context.l10n.exaTestFailed
-            : context.l10n.searchTestHttpError(
-                _searchProviders[provider]!,
-                status,
-              ),
-      );
-    } catch (_) {
-      if (mounted && provider == _searchProvider) {
-        setState(() => _searchTestResult = context.l10n.exaTestFailed);
-      }
+    final result = await _cubit.testSearch(_values().search);
+    if (!mounted || provider != _searchProvider) return;
+    if (result.isFailure) {
+      setState(() => _searchTestResult = context.l10n.exaTestFailed);
+      return;
     }
+    final test = result.valueOrNull!;
+    final status = test.httpStatus;
+    setState(
+      () => _searchTestResult = test.success
+          ? context.l10n.searchTestOk
+          : status == null
+          ? context.l10n.exaTestFailed
+          : context.l10n.searchTestHttpError(
+              _searchProviders[provider]!,
+              status,
+            ),
+    );
   }
 
   @override

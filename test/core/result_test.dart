@@ -136,6 +136,57 @@ void main() {
       );
     });
   });
+
+  group('Pattern-matching consumption convention', () {
+    test('an if-case short-circuits failures with a destructured failure', () {
+      AppFailureCode? consumed(Result<int> result) {
+        if (result case Failure<int>(:final failure)) {
+          return failure.code;
+        }
+        return null;
+      }
+
+      expect(
+        consumed(const Result<int>.failure(StorageFailure.read())),
+        AppFailureCode.storageRead,
+      );
+      expect(consumed(const Result<int>.success(4)), isNull);
+    });
+
+    test(
+      'a destructuring switch extracts the success value or the failure',
+      () {
+        final successes = [
+          const Result<int>.success(9),
+          const Result<int>.failure(ValidationFailure.malformed()),
+        ];
+        final extracted = <int?>[];
+        final codes = <AppFailureCode?>[];
+        for (final result in successes) {
+          switch (result) {
+            case Success<int>(:final value):
+              extracted.add(value);
+            case Failure<int>(:final failure):
+              extracted.add(null);
+              codes.add(failure.code);
+          }
+        }
+
+        expect(extracted, [9, null]);
+        expect(codes, [AppFailureCode.validation]);
+      },
+    );
+
+    test('is-checks distinguish the variants without throwing', () {
+      const Result<int> success = Result.success(2);
+      const Result<int> failure = Result.failure(StorageFailure.write());
+
+      expect(success, isA<Success<int>>());
+      expect(success, isNot(isA<Failure<int>>()));
+      expect(failure, isA<Failure<int>>());
+      expect(failure.failureOrNull?.code, AppFailureCode.storageWrite);
+    });
+  });
 }
 
 /// Stand-in for a persistence operation that produces no value.

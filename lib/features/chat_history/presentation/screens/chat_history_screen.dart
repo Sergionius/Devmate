@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/design_system/design_system.dart';
+import '../../../../core/errors/app_failure.dart';
+import '../../../../core/result/result.dart';
 import '../../../../core/widgets/platform_ui.dart';
 import '../../../../l10n/l10n.dart';
 import '../../domain/entities/chat_summary.dart';
@@ -34,24 +36,29 @@ class _ChatHistoryScreenState extends State<ChatHistoryScreen> {
   Future<void> _newChat({bool fromEmptyHistory = false}) async {
     if (_cubit.state.busy) return;
     try {
-      final chat = await _cubit.create();
+      final result = await _cubit.create();
       if (!mounted) return;
-      if (chat == null) {
-        if (_cubit.state.writeError) _showWriteError();
-        return;
+      final ChatSummary chat;
+      switch (result) {
+        case Success<ChatSummary>(:final value):
+          chat = value;
+        case Failure<ChatSummary>(:final failure):
+          if (failure is! CancellationFailure) _showWriteError();
+          return;
       }
       await context.push('/chat/free/${chat.id}');
-      final isEmpty = await _cubit.removeIfEmpty(chat.id);
+      final removal = await _cubit.removeIfEmpty(chat.id);
       if (!mounted) return;
-      final writeFailed = _cubit.state.writeError;
-      if (writeFailed) _showWriteError();
-      if (fromEmptyHistory && isEmpty && context.canPop()) {
+      final removed = switch (removal) {
+        Success<bool>(:final value) => value,
+        Failure<bool>() => false,
+      };
+      if (removal.isFailure) _showWriteError();
+      if (fromEmptyHistory && removed && context.canPop()) {
         context.pop();
       } else {
         _reload();
       }
-    } catch (_) {
-      if (mounted) _showWriteError();
     } finally {
       _cubit.finishCreation();
     }
@@ -78,18 +85,8 @@ class _ChatHistoryScreenState extends State<ChatHistoryScreen> {
       destructive: true,
     );
     if (confirmed != true || !mounted) return;
-    try {
-      await _cubit.delete(chat.id);
-      if (mounted && _cubit.state.writeError) _showWriteError();
-    } catch (_) {
-      if (mounted) {
-        showDevmateNotice(
-          context,
-          context.l10n.chatHistoryWriteError,
-          kind: DevmateNoticeKind.error,
-        );
-      }
-    }
+    await _cubit.delete(chat.id);
+    if (mounted && _cubit.state.writeError) _showWriteError();
   }
 
   bool _isIos(BuildContext context) =>

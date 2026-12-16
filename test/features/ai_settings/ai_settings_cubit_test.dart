@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:devmate/core/errors/app_failure.dart';
 import 'package:devmate/core/result/result.dart';
 import 'package:devmate/features/ai_settings/data/repositories/llm_settings_repository.dart';
@@ -23,6 +25,8 @@ class _ConnectionTester implements ConnectionTester {
 }
 
 class _FailingRepository extends LlmSettingsRepository {
+  _FailingRepository() : super(storage: MemorySecureStorage());
+
   @override
   Future<Result<LlmSettings>> load() async =>
       const Result.failure(StorageFailure.read());
@@ -30,6 +34,29 @@ class _FailingRepository extends LlmSettingsRepository {
   @override
   Future<Result<void>> save(LlmSettings settings) async =>
       const Result.failure(StorageFailure.write());
+}
+
+class _BrokenRepository extends LlmSettingsRepository {
+  _BrokenRepository() : super(storage: MemorySecureStorage());
+
+  @override
+  Future<Result<LlmSettings>> load() async => throw StateError('broken load');
+
+  @override
+  Future<Result<void>> save(LlmSettings settings) async =>
+      throw StateError('broken save');
+}
+
+class _GatedSaveRepository extends LlmSettingsRepository {
+  _GatedSaveRepository() : super(storage: MemorySecureStorage());
+
+  final gate = Completer<void>();
+
+  @override
+  Future<Result<void>> save(LlmSettings settings) async {
+    await gate.future;
+    return Result.voidSuccess();
+  }
 }
 
 void main() {
@@ -55,13 +82,13 @@ void main() {
     );
     final states = <AiSettingsState>[];
     final subscription = cubit.stream.listen(states.add);
-    expect(await cubit.save(values), isTrue);
-    final loaded = await cubit.load();
-    expect(loaded?.settings.apiKey, 'secret-llm');
-    expect(loaded?.search.exaKey, 'secret-exa');
-    expect(loaded?.search.braveKey, 'secret-brave');
-    expect(loaded?.search.tavilyKey, 'secret-tavily');
-    expect(loaded?.search.provider, SearchProvider.tavily);
+    expect((await cubit.save(values)).isSuccess, isTrue);
+    final loaded = (await cubit.load()).valueOrNull!;
+    expect(loaded.settings.apiKey, 'secret-llm');
+    expect(loaded.search.exaKey, 'secret-exa');
+    expect(loaded.search.braveKey, 'secret-brave');
+    expect(loaded.search.tavilyKey, 'secret-tavily');
+    expect(loaded.search.provider, SearchProvider.tavily);
     expect(
       states.map((state) => state.toString()).join(),
       isNot(contains('secret-')),
@@ -82,7 +109,8 @@ void main() {
       ),
     );
     final cubit = AiSettingsCubit(repo, _ConnectionTester());
-    await cubit.load();
+    final loaded = await cubit.load();
+    expect(loaded.isSuccess, isTrue);
     expect(cubit.state.presetId, 'openai');
     expect(cubit.state.searchProvider, SearchProvider.exa);
     cubit.selectPreset('groq');
@@ -109,13 +137,41 @@ void main() {
     await cubit.close();
   });
 
-  test('reports storage failures without exposing their details', () async {
+  test('reports storage failures as typed outcomes without details', () async {
     final cubit = AiSettingsCubit(_FailingRepository(), _ConnectionTester());
-    expect(await cubit.load(), isNull);
-    expect(cubit.state.error, AiSettingsOperationError.load);
-    expect(await cubit.save(values), isFalse);
-    expect(cubit.state.error, AiSettingsOperationError.save);
+    final loadResult = await cubit.load();
+    expect(loadResult, isA<Failure<AiSettingsValues>>());
+    expect(loadResult.failureOrNull?.code, AppFailureCode.storageRead);
+    expect(cubit.state.loading, isFalse);
+    final saveResult = await cubit.save(values);
+    expect(saveResult, isA<Failure<void>>());
+    expect(saveResult.failureOrNull?.code, AppFailureCode.storageWrite);
+    expect(cubit.state.saving, isFalse);
     expect(cubit.state.toString(), isNot(contains('secret')));
     await cubit.close();
   });
+
+  test('overlapping saves are rejected as a typed cancellation', () async {
+    final repo = _GatedSaveRepository();
+    final cubit = AiSettingsCubit(repo, _ConnectionTester());
+    final first = cubit.save(values);
+    expect(cubit.state.saving, isTrue);
+    final second = await cubit.save(values);
+    expect(second.failureOrNull, isA<CancellationFailure>());
+    expect(cubit.state.saving, isTrue);
+    repo.gate.complete();
+    expect((await first).isSuccess, isTrue);
+    expect(cubit.state.saving, isFalse);
+    await cubit.close();
+  });
+
+  test(
+    'unexpected programming errors stay observable on load and save',
+    () async {
+      final cubit = AiSettingsCubit(_BrokenRepository(), _ConnectionTester());
+      await expectLater(cubit.load(), throwsStateError);
+      await expectLater(cubit.save(values), throwsStateError);
+      await cubit.close();
+    },
+  );
 }

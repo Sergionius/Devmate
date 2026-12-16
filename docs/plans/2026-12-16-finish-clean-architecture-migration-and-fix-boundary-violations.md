@@ -508,21 +508,21 @@ Treat these results as a baseline for comparison, not as proof that the remainin
 - Modify: `test/ui/settings_screen_test.dart`
 - Modify: `test/ui/chat_history_screen_test.dart`
 
-- [ ] Establish a consistent convention for consuming `Success<T>` and `Failure<T>` using Dart pattern matching or existing result helpers.
-- [ ] Remove conversions from expected typed failures into thrown `AppFailure` objects.
-- [ ] Remove broad catch blocks used only to translate those same expected failures into booleans or nullable values.
-- [ ] Return explicit typed outcomes from fallible Cubit commands where callers need success or failure information.
-- [ ] Reserve nullable results for genuinely absent optional values rather than using them as generic error signals.
-- [ ] Preserve independently loaded settings preferences and their existing fallback behavior.
-- [ ] Preserve immediate application of settings changes while retaining explicit persistence failure information.
-- [ ] Keep AI credential values outside emitted Cubit states, generated string representations, backups, logs, and diagnostics.
-- [ ] Preserve the ephemeral AI settings form-values mechanism or an equivalent non-state representation.
-- [ ] Preserve existing provider selection, credentials, connection testing, and independent search-provider configuration.
-- [ ] Distinguish failed Chat History creation from an intentionally absent or empty conversation.
-- [ ] Preserve active-operation guards, stale-load protection, and cleanup when Cubits close.
-- [ ] Catch expected infrastructure failures at the appropriate Data boundary without swallowing unrelated programming errors.
-- [ ] Keep user-facing failures localized and free of internal exception messages.
-- [ ] Add regression coverage proving expected failures produce typed outcomes while unexpected `StateError` and equivalent programming errors remain observable.
+- [x] Establish a consistent convention for consuming `Success<T>` and `Failure<T>` using Dart pattern matching or existing result helpers.
+- [x] Remove conversions from expected typed failures into thrown `AppFailure` objects.
+- [x] Remove broad catch blocks used only to translate those same expected failures into booleans or nullable values.
+- [x] Return explicit typed outcomes from fallible Cubit commands where callers need success or failure information.
+- [x] Reserve nullable results for genuinely absent optional values rather than using them as generic error signals.
+- [x] Preserve independently loaded settings preferences and their existing fallback behavior.
+- [x] Preserve immediate application of settings changes while retaining explicit persistence failure information.
+- [x] Keep AI credential values outside emitted Cubit states, generated string representations, backups, logs, and diagnostics.
+- [x] Preserve the ephemeral AI settings form-values mechanism or an equivalent non-state representation.
+- [x] Preserve existing provider selection, credentials, connection testing, and independent search-provider configuration.
+- [x] Distinguish failed Chat History creation from an intentionally absent or empty conversation.
+- [x] Preserve active-operation guards, stale-load protection, and cleanup when Cubits close.
+- [x] Catch expected infrastructure failures at the appropriate Data boundary without swallowing unrelated programming errors.
+- [x] Keep user-facing failures localized and free of internal exception messages.
+- [x] Add regression coverage proving expected failures produce typed outcomes while unexpected `StateError` and equivalent programming errors remain observable.
 
 ### Task 10: Correct Chat streaming failure propagation and interruption semantics
 
@@ -1186,6 +1186,22 @@ Generator discovery: `@lazySingleton(dispose: …)` (lowercase const variable wi
 Validation: `dart format --output=none --set-exit-if-changed` 223 files, 0 changed; `flutter analyze --no-pub` no issues; `dart run tools/check_architecture.dart` verified (142 production Dart files); `dart run build_runner build` deterministic (second run wrote 0 outputs); `flutter test test/app/di/injection_test.dart` 7 passed; `flutter test test/app/` 19 passed; offline suite `flutter test $(find test -name '*_test.dart' ! -path 'test/manual/*')` — 450 passed, 1 skipped (Task 7 baseline 448+1; +2 new DI tests, no pre-existing failures).
 
 Limitations: `integration_test/app_smoke_test.dart` requires a device/emulator and was not run (it calls the unchanged `bootstrap()` signature); the Chrome keyboard scenario was not run (chat and platform behavior untouched). Dispose ordering between the two repositories is covered structurally (reverse-registration order, independent queues) rather than by a dedicated ordering test; both dispose bodies are unchanged from Task 2/Task 4 implementations already covered by the disposal tests.
+
+### Task 9 verification (2026-12-16)
+
+Implementation:
+
+- Consumption convention: the established `if (result case Failure<T>(:final failure))` short-circuit (already used by `InitializeChatSession`, `ChatCubit`, `VacancyCubit`, `BackupCoordinator`) plus destructuring `switch` over the sealed `Result` is now applied consistently across the three migrated areas; `test/core/result_test.dart` documents the convention with pattern-matching regression tests. `result.dart` itself needed no change (no shared operations were genuinely missing), nor did `app_failure.dart`/`failure_localization.dart` (all needed failure codes and localizations already exist).
+- AI Settings: `AiSettingsCubit.load()` returns `Result<AiSettingsValues>` (previously `AiSettingsValues?` with `throw settingsResult.failureOrNull!` + broad `catch (_)`) and `save()` returns `Result<void>` (previously `bool` via the same throw/catch pattern); both now propagate programming errors. The overlapping-save guard returns `CancellationFailure` (the `HomeCubit`/`BackupCubit` convention). The nullable `AiSettingsOperationError?` state signal is deleted from `AiSettingsState` (nothing in production read it; the typed command result is the single failure channel) and `ai_settings_state.freezed.dart` was regenerated (rerun writes 0 outputs). `AiSettingsScreen` consumes the typed outcomes in `_load`/`_save` and lost its broad `catch (_)` blocks in `_load`, `_save`, and `_testSearch`; the localized `settingsLoadError`/`settingsSaveError` messages are unchanged and the ephemeral `AiSettingsValues` mechanism, provider selection, credential handling, and connection testing are untouched (credentials still only flow through the ephemeral return value, never through emitted state).
+- Chat History: `ChatHistoryCubit.create()` returns `Result<ChatSummary>` (failed creation is a typed `Failure` that resets `busy`; a `CancellationFailure` distinguishes an overlapping-creation guard rejection; `busy` stays set on success until `finishCreation()`); `removeIfEmpty()` returns `Result<bool>` where `Success(false)` is the intentionally kept non-empty conversation and a `Failure` reports check/deletion trouble; `load()`/`delete()` consume the typed results via pattern matching with the broad `catch (_)` blocks removed. `readError`/`writeError` remain as presentation flags, now derived exclusively from typed results. The screen consumes the typed outcomes, drops its `catch (_)` blocks, and keeps the `finally { finishCreation() }` cleanup; the empty-conversation auto-create flow, retry, and deletion behavior are unchanged. `chat_history_state.dart` needed no change.
+- Settings: all 8 `catch (_)` sites in `PreferencesRepositoryImpl` became `on Exception`, so expected storage trouble still maps to typed `StorageFailure` results (with the existing optimistic-snapshot and independent-load fallback behavior preserved verbatim) while unexpected programming errors now propagate; `LlmSettingsRepository` and `ChatHistoryRepository` already used `on Exception` and needed no changes. `SettingsCubit` needed no code change: it keeps the optimistic immediate application, independently loaded preferences with fallbacks, void commands, and explicit typed persistence failures reported by the repository (logged, not converted to exceptions/booleans); `settings_screen.dart` and the localization files needed no change.
+- New regression coverage (12 tests): `ai_settings_cubit_test.dart` (+2) — overlapping save rejected as typed `CancellationFailure` while the first attempt completes, and `StateError` from the repository stays observable as a thrown error on load and save; `settings_cubit_test.dart` (+3) — optimistic theme survives a failed infrastructure write while the repository keeps reporting the typed `StorageFailure`, `StateError` from the datasource propagates through `changeTheme` with the optimistic choice kept, and datasource reads map to typed failures while programming errors propagate; `chat_history_cubit_test.dart` (+3) — failed read reported as `readError` without an empty-list success, failed creation is a typed `Failure<ChatSummary>` that resets `busy`, overlapping creation rejected as `CancellationFailure`, and `StateError` from `list()`/`create()` stays observable with `finishCreation()` cleanup; `chat_history_screen_test.dart` (+1) — a failed creation shows the localized write-error notice and never navigates to the conversation route; `result_test.dart` (+3) — the pattern-matching consumption convention (if-case short-circuit, destructuring switch, is-checks).
+
+Migration note: `_FailingThemeDatasource.writeThemeCode` in `settings_cubit_test.dart` now throws an `Exception` instead of `StateError` — under the new convention `StateError` models a programming error that must propagate, so the export-rollback test simulates its expected storage failure with an `Exception` and a separate `_BrokenThemeDatasource` fixture proves propagation.
+
+Validation: `dart run build_runner build` deterministic (second run wrote 0 outputs); `dart format --output=none --set-exit-if-changed` 223 files, 0 changed; `flutter analyze --no-pub` no issues; `dart run tools/check_architecture.dart` verified (142 production Dart files); affected suites — `result_test.dart` + `ai_settings_cubit_test.dart` + `settings_cubit_test.dart` + `chat_history_cubit_test.dart` 40 passed, `chat_history_screen_test.dart` 4 passed, `settings_screen_test.dart` 32 passed; offline suite `flutter test $(find test -name '*_test.dart' ! -path 'test/manual/*')` — 462 passed, 1 skipped (Task 8 baseline 450+1; +12 new tests, no pre-existing failures). Localization declarations did not change, so `flutter gen-l10n` was not required.
+
+Limitations: `integration_test/app_smoke_test.dart` requires a device/emulator and was not run; the Chrome keyboard scenario was not run (chat streaming failure semantics are Task 10 scope; chat platform behavior untouched). The settings screen intentionally keeps its existing no-visual-feedback persistence-failure behavior (documented in the screen's class doc); surfacing it would be a product change outside this task. The failed-creation widget test covers the notice-and-stay behavior; recovery from a later successful retry is covered at the cubit level.
 
 ### Obsolete Cubit inventory (Task 6 targets)
 

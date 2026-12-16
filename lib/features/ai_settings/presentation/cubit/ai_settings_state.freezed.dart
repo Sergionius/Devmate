@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$AiSettingsState {
 
- bool get loading; bool get saving; bool get testing; String get presetId; SearchProvider get searchProvider; AiSettingsOperationError? get error;
+ bool get loading; bool get saving; bool get testing; String get presetId; SearchProvider get searchProvider;
 /// Create a copy of AiSettingsState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -27,20 +27,20 @@ $AiSettingsStateCopyWith<AiSettingsState> get copyWith => _$AiSettingsStateCopyW
 @override
 bool operator ==(Object other) {
   final _this = this as AiSettingsState;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AiSettingsState&&(identical(other.loading, _this.loading) || other.loading == _this.loading)&&(identical(other.saving, _this.saving) || other.saving == _this.saving)&&(identical(other.testing, _this.testing) || other.testing == _this.testing)&&(identical(other.presetId, _this.presetId) || other.presetId == _this.presetId)&&(identical(other.searchProvider, _this.searchProvider) || other.searchProvider == _this.searchProvider)&&(identical(other.error, _this.error) || other.error == _this.error));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AiSettingsState&&(identical(other.loading, _this.loading) || other.loading == _this.loading)&&(identical(other.saving, _this.saving) || other.saving == _this.saving)&&(identical(other.testing, _this.testing) || other.testing == _this.testing)&&(identical(other.presetId, _this.presetId) || other.presetId == _this.presetId)&&(identical(other.searchProvider, _this.searchProvider) || other.searchProvider == _this.searchProvider));
 }
 
 
 @override
 int get hashCode {
   final _this = this as AiSettingsState;
-  return Object.hash(runtimeType,_this.loading,_this.saving,_this.testing,_this.presetId,_this.searchProvider,_this.error);
+  return Object.hash(runtimeType,_this.loading,_this.saving,_this.testing,_this.presetId,_this.searchProvider);
 }
 
 @override
 String toString() {
   final _this = this as AiSettingsState;
-  return 'AiSettingsState(loading: ${_this.loading}, saving: ${_this.saving}, testing: ${_this.testing}, presetId: ${_this.presetId}, searchProvider: ${_this.searchProvider}, error: ${_this.error})';
+  return 'AiSettingsState(loading: ${_this.loading}, saving: ${_this.saving}, testing: ${_this.testing}, presetId: ${_this.presetId}, searchProvider: ${_this.searchProvider})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $AiSettingsStateCopyWith<$Res>  {
   factory $AiSettingsStateCopyWith(AiSettingsState value, $Res Function(AiSettingsState) _then) = _$AiSettingsStateCopyWithImpl;
 @useResult
 $Res call({
- bool loading, bool saving, bool testing, String presetId, SearchProvider searchProvider, AiSettingsOperationError? error
+ bool loading, bool saving, bool testing, String presetId, SearchProvider searchProvider
 });
 
 
@@ -68,15 +68,14 @@ class _$AiSettingsStateCopyWithImpl<$Res>
 
 /// Create a copy of AiSettingsState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? loading = null,Object? saving = null,Object? testing = null,Object? presetId = null,Object? searchProvider = null,Object? error = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? loading = null,Object? saving = null,Object? testing = null,Object? presetId = null,Object? searchProvider = null,}) {
   return _then(AiSettingsState(
 loading: null == loading ? _self.loading : loading // ignore: cast_nullable_to_non_nullable
 as bool,saving: null == saving ? _self.saving : saving // ignore: cast_nullable_to_non_nullable
 as bool,testing: null == testing ? _self.testing : testing // ignore: cast_nullable_to_non_nullable
 as bool,presetId: null == presetId ? _self.presetId : presetId // ignore: cast_nullable_to_non_nullable
 as String,searchProvider: null == searchProvider ? _self.searchProvider : searchProvider // ignore: cast_nullable_to_non_nullable
-as SearchProvider,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
-as AiSettingsOperationError?,
+as SearchProvider,
   ));
 }
 
@@ -161,10 +160,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool loading,  bool saving,  bool testing,  String presetId,  SearchProvider searchProvider,  AiSettingsOperationError? error)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool loading,  bool saving,  bool testing,  String presetId,  SearchProvider searchProvider)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AiSettingsState() when $default != null:
-return $default(_that.loading,_that.saving,_that.testing,_that.presetId,_that.searchProvider,_that.error);case _:
+return $default(_that.loading,_that.saving,_that.testing,_that.presetId,_that.searchProvider);case _:
   return orElse();
 
 }
@@ -182,10 +181,10 @@ return $default(_that.loading,_that.saving,_that.testing,_that.presetId,_that.se
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool loading,  bool saving,  bool testing,  String presetId,  SearchProvider searchProvider,  AiSettingsOperationError? error)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool loading,  bool saving,  bool testing,  String presetId,  SearchProvider searchProvider)  $default,) {final _that = this;
 switch (_that) {
 case _AiSettingsState():
-return $default(_that.loading,_that.saving,_that.testing,_that.presetId,_that.searchProvider,_that.error);case _:
+return $default(_that.loading,_that.saving,_that.testing,_that.presetId,_that.searchProvider);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -202,10 +201,10 @@ return $default(_that.loading,_that.saving,_that.testing,_that.presetId,_that.se
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool loading,  bool saving,  bool testing,  String presetId,  SearchProvider searchProvider,  AiSettingsOperationError? error)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool loading,  bool saving,  bool testing,  String presetId,  SearchProvider searchProvider)?  $default,) {final _that = this;
 switch (_that) {
 case _AiSettingsState() when $default != null:
-return $default(_that.loading,_that.saving,_that.testing,_that.presetId,_that.searchProvider,_that.error);case _:
+return $default(_that.loading,_that.saving,_that.testing,_that.presetId,_that.searchProvider);case _:
   return null;
 
 }
@@ -217,7 +216,7 @@ return $default(_that.loading,_that.saving,_that.testing,_that.presetId,_that.se
 
 
 class _AiSettingsState implements AiSettingsState {
-  const _AiSettingsState({this.loading = true, this.saving = false, this.testing = false, this.presetId = 'custom', this.searchProvider = SearchProvider.exa, this.error});
+  const _AiSettingsState({this.loading = true, this.saving = false, this.testing = false, this.presetId = 'custom', this.searchProvider = SearchProvider.exa});
   
 
 @override@JsonKey() final  bool loading;
@@ -225,7 +224,6 @@ class _AiSettingsState implements AiSettingsState {
 @override@JsonKey() final  bool testing;
 @override@JsonKey() final  String presetId;
 @override@JsonKey() final  SearchProvider searchProvider;
-@override final  AiSettingsOperationError? error;
 
 /// Create a copy of AiSettingsState
 /// with the given fields replaced by the non-null parameter values.
@@ -237,18 +235,18 @@ _$AiSettingsStateCopyWith<_AiSettingsState> get copyWith => __$AiSettingsStateCo
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AiSettingsState&&(identical(other.loading, loading) || other.loading == loading)&&(identical(other.saving, saving) || other.saving == saving)&&(identical(other.testing, testing) || other.testing == testing)&&(identical(other.presetId, presetId) || other.presetId == presetId)&&(identical(other.searchProvider, searchProvider) || other.searchProvider == searchProvider)&&(identical(other.error, error) || other.error == error));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AiSettingsState&&(identical(other.loading, loading) || other.loading == loading)&&(identical(other.saving, saving) || other.saving == saving)&&(identical(other.testing, testing) || other.testing == testing)&&(identical(other.presetId, presetId) || other.presetId == presetId)&&(identical(other.searchProvider, searchProvider) || other.searchProvider == searchProvider));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,loading,saving,testing,presetId,searchProvider,error);
+    return Object.hash(runtimeType,loading,saving,testing,presetId,searchProvider);
 }
 
 @override
 String toString() {
-    return 'AiSettingsState(loading: $loading, saving: $saving, testing: $testing, presetId: $presetId, searchProvider: $searchProvider, error: $error)';
+    return 'AiSettingsState(loading: $loading, saving: $saving, testing: $testing, presetId: $presetId, searchProvider: $searchProvider)';
 }
 
 
@@ -259,7 +257,7 @@ abstract mixin class _$AiSettingsStateCopyWith<$Res> implements $AiSettingsState
   factory _$AiSettingsStateCopyWith(_AiSettingsState value, $Res Function(_AiSettingsState) _then) = __$AiSettingsStateCopyWithImpl;
 @override @useResult
 $Res call({
- bool loading, bool saving, bool testing, String presetId, SearchProvider searchProvider, AiSettingsOperationError? error
+ bool loading, bool saving, bool testing, String presetId, SearchProvider searchProvider
 });
 
 
@@ -276,15 +274,14 @@ class __$AiSettingsStateCopyWithImpl<$Res>
 
 /// Create a copy of AiSettingsState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? loading = null,Object? saving = null,Object? testing = null,Object? presetId = null,Object? searchProvider = null,Object? error = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? loading = null,Object? saving = null,Object? testing = null,Object? presetId = null,Object? searchProvider = null,}) {
   return _then(_AiSettingsState(
 loading: null == loading ? _self.loading : loading // ignore: cast_nullable_to_non_nullable
 as bool,saving: null == saving ? _self.saving : saving // ignore: cast_nullable_to_non_nullable
 as bool,testing: null == testing ? _self.testing : testing // ignore: cast_nullable_to_non_nullable
 as bool,presetId: null == presetId ? _self.presetId : presetId // ignore: cast_nullable_to_non_nullable
 as String,searchProvider: null == searchProvider ? _self.searchProvider : searchProvider // ignore: cast_nullable_to_non_nullable
-as SearchProvider,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
-as AiSettingsOperationError?,
+as SearchProvider,
   ));
 }
 
