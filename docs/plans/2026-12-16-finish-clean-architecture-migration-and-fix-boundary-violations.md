@@ -801,26 +801,26 @@ Treat these results as a baseline for comparison, not as proof that the remainin
 - Modify: `integration_test/app_smoke_test.dart`
 - Modify: affected existing regression tests and generated outputs through their corresponding generators
 
-- [ ] Document the final application startup sequence, blocking catalog failure state, explicit retry, and independent progress recovery behavior.
-- [ ] Document initialization barriers and the distinction between initialization and deliberate storage refresh.
-- [ ] Document the final ownership rules for application-scoped dependencies, authoritative repositories, and route-scoped Cubits.
-- [ ] Document Injectable runtime configuration, shared capability aliases, and disposal ownership.
-- [ ] Document the standard Bloc screen pattern using immutable state for rendering and Cubit commands for user intents.
-- [ ] Document when BlocBuilder, BlocSelector, BlocListener, and `context.read` are appropriate.
-- [ ] Document that widgets must not access repositories directly or implement business completion rules.
-- [ ] Document the distinction between GoRouter page navigation and Navigator-managed modal dismissal.
-- [ ] Document typed expected failure handling and propagation of unexpected programming errors.
-- [ ] Document type-safe presentation scenarios and the policy against avoidable forced null assertions and placeholder required values.
-- [ ] Document the final route organization and permitted application composition boundaries.
-- [ ] Document the strengthened architecture checker, its semantic rules, legitimate exceptions, and local validation commands.
-- [ ] Remove obsolete references to application-scoped CatalogCubit, TrainingCubit, legacy repository APIs, and superseded ViewModel conventions.
-- [ ] Ensure architecture documentation describes the actual final implementation rather than an intended future structure.
-- [ ] Regenerate affected Injectable, Freezed, and localization outputs.
-- [ ] Verify deterministic generation and the absence of obsolete generated declarations.
-- [ ] Execute the full offline regression suite and existing browser-specific scenario.
-- [ ] Verify the approved startup failure and retry behavior with controlled dependencies.
-- [ ] Verify compatibility with existing persisted catalog data, progress, preferences, secure settings, chat history, and version 1 backup fixtures.
-- [ ] Record unavailable device, browser, or platform checks separately without treating them as passed.
+- [x] Document the final application startup sequence, blocking catalog failure state, explicit retry, and independent progress recovery behavior.
+- [x] Document initialization barriers and the distinction between initialization and deliberate storage refresh.
+- [x] Document the final ownership rules for application-scoped dependencies, authoritative repositories, and route-scoped Cubits.
+- [x] Document Injectable runtime configuration, shared capability aliases, and disposal ownership.
+- [x] Document the standard Bloc screen pattern using immutable state for rendering and Cubit commands for user intents.
+- [x] Document when BlocBuilder, BlocSelector, BlocListener, and `context.read` are appropriate.
+- [x] Document that widgets must not access repositories directly or implement business completion rules.
+- [x] Document the distinction between GoRouter page navigation and Navigator-managed modal dismissal.
+- [x] Document typed expected failure handling and propagation of unexpected programming errors.
+- [x] Document type-safe presentation scenarios and the policy against avoidable forced null assertions and placeholder required values.
+- [x] Document the final route organization and permitted application composition boundaries.
+- [x] Document the strengthened architecture checker, its semantic rules, legitimate exceptions, and local validation commands.
+- [x] Remove obsolete references to application-scoped CatalogCubit, TrainingCubit, legacy repository APIs, and superseded ViewModel conventions.
+- [x] Ensure architecture documentation describes the actual final implementation rather than an intended future structure.
+- [x] Regenerate affected Injectable, Freezed, and localization outputs.
+- [x] Verify deterministic generation and the absence of obsolete generated declarations.
+- [x] Execute the full offline regression suite and existing browser-specific scenario.
+- [x] Verify the approved startup failure and retry behavior with controlled dependencies.
+- [x] Verify compatibility with existing persisted catalog data, progress, preferences, secure settings, chat history, and version 1 backup fixtures.
+- [x] Record unavailable device, browser, or platform checks separately without treating them as passed.
 
 ## Validation
 
@@ -1356,3 +1356,10 @@ Interfaces must change together with their consumers; the inventory above fixes 
 - Settings provider inspection: the provider and explicit Bloc instance at the GoRouter boundary were retained because tests showed GoRouter route pages do not inherit `DevmateApp`'s SettingsCubit provider in this setup. The Settings route provider likewise remains necessary for SettingsScreen. These are not redundant providers; they preserve standalone route/test composition and AI availability observation.
 - Validation: `dart format --output=none --set-exit-if-changed lib test tools integration_test` passed; `flutter analyze --no-pub` passed; `dart run tools/check_architecture.dart` verified 147 Dart files; `git diff --check` passed; focused composition/navigation/UI suite (`flutter test test/app/di/injection_test.dart test/widget_test.dart test/ui/swipe_back_test.dart test/ui/chat_screen_test.dart test/ui/practice_discuss_test.dart test/ui/settings_screen_test.dart`) passed (78 tests). The first focused run demonstrated the Settings provider scope requirement; after restoring explicit router-scope provision and Bloc selection, the rerun passed.
 - Limitations: device integration smoke test and manual browser/platform navigation checks were not run; existing route and navigation regression tests passed.
+
+### Task 17 verification
+
+- Updated `ARCHITECTURE.md`, `CONTRIBUTING.md`, ADR-0007, and the README architecture summary to describe the implemented startup gate and retry, catalog initialization barrier versus deliberate reloads, independent progress recovery, Injectable ownership/aliases/disposal, Bloc rendering and command conventions, typed failure policy, GoRouter/modal navigation split, type-safe chat scenarios, route modules, and semantic architecture checker/local commands. Checked current source (`StartupCubit`, repository contracts/implementations, DI module/config, feature screens, chat route scenarios, router modules, and checker) against the text; no obsolete CatalogCubit/TrainingCubit, legacy catalog API, or ViewModel conventions remain in the current architecture documents.
+- `dart run build_runner build` produced 7 outputs on first run but no tracked changes; immediate rerun wrote 0 outputs. No ARB source changed, so localization generation was not applicable. `dart format --output=none --set-exit-if-changed lib test tools integration_test` passed (231 files, 0 changed); `flutter analyze --no-pub` passed; `dart run tools/check_architecture.dart` verified 147 Dart files; `git diff --check` passed.
+- Full non-manual regression suite `flutter test --coverage $(find test -name '*_test.dart' ! -path 'test/manual/*')`: 495 passed, 1 skipped. Startup controlled-dependency verification `flutter test test/app/startup/startup_cubit_test.dart test/app/startup/startup_error_screen_test.dart`: 12 passed. This suite includes persistence compatibility coverage for catalog/progress/preferences/secure settings/chat history and v1 backup fixtures. The existing Chrome keyboard scenario passed: `flutter test --platform chrome test/ui/chat_screen_test.dart --plain-name 'web Enter sends and Shift+Enter keeps a multiline draft'`.
+- Limitations: integration smoke/device and platform builds/manual platform scenarios were not run; no device/emulator check is reported as passed.

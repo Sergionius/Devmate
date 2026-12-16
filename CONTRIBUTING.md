@@ -30,15 +30,18 @@ dart run tools/check_architecture.dart
 flutter test --coverage $(find test -name '*_test.dart' ! -path 'test/manual/*')
 ```
 
-The architecture checker resolves Dart imports/exports and enforces the
-feature/layer dependency rules, service-locator boundary, and presentation
-composition rules. Its tests in `test/architecture/` run it against both the
-production graph and deliberately invalid fixtures.
+The architecture checker combines Dart AST inspection with resolved types to
+enforce Domain dependency policy, feature isolation/cycles, repository privacy
+in widgets and Cubits, provider/composition rules, and the approved GetIt
+boundary. It checks deliberately invalid and valid fixtures under
+`test/architecture/`; required semantic resolution failures are reported rather
+than treated as compliant. Run `dart run tools/check_architecture.dart` locally.
 
 When changing Freezed, JSON serialization, or Injectable declarations, run
-`dart run build_runner build` and commit the generated Dart files. When changing
-ARB files, run `flutter gen-l10n`. When changing question JSON, run
-`python3 tools/generate_catalog.py`. CI checks build_runner-generated Dart
+`dart run build_runner build` and rerun it to confirm deterministic output; commit
+the generated Dart files. When changing ARB files, run `flutter gen-l10n`. When
+changing question JSON, run `python3 tools/generate_catalog.py`. CI checks
+build_runner-generated Dart
 outputs and the catalog for freshness; it does not currently verify generated
 localization files for freshness.
 
@@ -46,7 +49,14 @@ Tests in `test/manual/` can send real, paid/metered requests to configured AI an
 
 ### App widget tests
 
-For tests that create the application router and DI container, use `testAppWidgets` from `test/support/test_app.dart`. Call `await harness.createApp(...)` inside the callback, then pump `harness.app` or use `harness.app.router`. The harness unmounts the widget tree and disposes the router and dependencies even if an assertion fails.
+For tests that create the application router and DI container, use
+`testAppWidgets` from `test/support/test_app.dart`. Call
+`await harness.createApp(...)` inside the callback, then pump `harness.app` or
+use `harness.app.router`. The harness unmounts the widget tree and disposes the
+router and dependencies even if an assertion fails. Startup tests should use
+controlled catalog/progress dependencies to verify catalog-before-progress
+ordering, blocked startup on catalog failure, and explicit retry through the
+same dependency container.
 
 Do not move this cleanup to `addTearDown`: by then Flutter no longer drives the fake clock needed by repository futures. The harness advances virtual time and yields to real database operations while resetting the container. A reset that exceeds five seconds of **virtual** time fails the test instead of silently blocking the suite.
 
