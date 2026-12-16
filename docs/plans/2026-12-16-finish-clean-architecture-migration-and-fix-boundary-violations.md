@@ -381,6 +381,7 @@ Treat these results as a baseline for comparison, not as proof that the remainin
 - Remove: `lib/features/training/presentation/cubit/training_state.freezed.dart`
 - Migrate: `test/features/catalog/catalog_cubit_test.dart` → `test/features/catalog/catalog_repository_impl_test.dart`
 - Migrate: `test/features/training/training_cubit_test.dart` → `test/features/training/progress_repository_impl_test.dart`
+- Modify: `test/data/topic_catalog_test.dart` (receives the catalog-shape test orphaned in `training_cubit_test.dart`)
 - Modify: `test/features/home/home_cubit_test.dart`
 - Modify: `test/features/training/topic_cubit_test.dart`
 - Modify: `test/features/practice/practice_cubit_test.dart`
@@ -388,16 +389,16 @@ Treat these results as a baseline for comparison, not as proof that the remainin
 - Modify: `test/visual_test.dart`
 - Modify: remaining callers identified in Task 1
 
-- [ ] Confirm that production startup, progress retry, topic progress, catalog observation, answer recording, and editing responsibilities are covered by active repositories and feature Cubits.
-- [ ] Identify valuable behavioral tests currently exercised through obsolete Cubits.
-- [ ] Move catalog persistence, mutation ordering, initialization, and failure tests to the active catalog repository implementation.
-- [ ] Move progress initialization, concurrency, persistence, duplicate-action, XP, and failure tests to the active progress repository implementation.
-- [ ] Move remaining presentation-specific assertions to HomeCubit, TopicCubit, PracticeCubit, or EditTopicCubit tests as appropriate.
-- [ ] Remove tests that exclusively assert obsolete forwarding behavior without discarding meaningful product coverage.
-- [ ] Delete obsolete Cubit implementations, states, generated files, and unused error declarations.
-- [ ] Remove stale imports, comments, and references suggesting that an application-scoped TrainingCubit or CatalogCubit still owns shared data.
-- [ ] Verify there are no remaining production or test references to the deleted declarations.
-- [ ] Regenerate affected generated outputs and verify that deleted declarations are not recreated.
+- [x] Confirm that production startup, progress retry, topic progress, catalog observation, answer recording, and editing responsibilities are covered by active repositories and feature Cubits.
+- [x] Identify valuable behavioral tests currently exercised through obsolete Cubits.
+- [x] Move catalog persistence, mutation ordering, initialization, and failure tests to the active catalog repository implementation.
+- [x] Move progress initialization, concurrency, persistence, duplicate-action, XP, and failure tests to the active progress repository implementation.
+- [x] Move remaining presentation-specific assertions to HomeCubit, TopicCubit, PracticeCubit, or EditTopicCubit tests as appropriate.
+- [x] Remove tests that exclusively assert obsolete forwarding behavior without discarding meaningful product coverage.
+- [x] Delete obsolete Cubit implementations, states, generated files, and unused error declarations.
+- [x] Remove stale imports, comments, and references suggesting that an application-scoped TrainingCubit or CatalogCubit still owns shared data.
+- [x] Verify there are no remaining production or test references to the deleted declarations.
+- [x] Regenerate affected generated outputs and verify that deleted declarations are not recreated.
 
 ### Task 7: Consolidate catalog operations into a single typed public API
 
@@ -1138,6 +1139,22 @@ Implementation:
 Validation: `dart format --output=none --set-exit-if-changed` 229 files, 0 changed; `flutter analyze --no-pub` no issues; `dart run tools/check_architecture.dart` verified (146 production Dart files); offline suite `flutter test $(find test -name '*_test.dart' ! -path 'test/manual/*')` — 450 passed, 1 skipped (Task 4 baseline 444+1; +6 new tests, no pre-existing failures).
 
 Limitations: `integration_test/app_smoke_test.dart` requires a device/emulator and was not run (its progress resolution was updated in this task); the Chrome keyboard scenario was not run (chat platform behavior untouched; the offline chat suite passed). The behavioral verification items are covered by the new cubit/widget tests above, not by device runs.
+
+### Task 6 verification (2026-12-16)
+
+Implementation:
+
+- Deleted the six obsolete production files: `catalog_cubit.dart`, `catalog_state.dart` (+ freezed), `training_cubit.dart`, `training_state.dart` (+ freezed); the `TrainingError` enum and its five presentation error kinds went with `training_state.dart`. No production consumer existed outside these files (Task 5 had already removed the practice/visual/`DevmateApp`/router references); `injection.config.dart` never referenced them, so regeneration produced no diff.
+- New `test/features/catalog/catalog_repository_impl_test.dart` (2 tests) migrates the unique coverage from `catalog_cubit_test.dart`: applied mutations (`createTopic`/`removeQuestion`/`editTopic`, typed APIs already) notify `updates` observers and stay visible in the snapshot; a failed write surfaces as an unexpected programming error (`Error`, not `Exception`, so typed `_capture` rethrows `StateError`), keeps the previous snapshot, fires no update, and keeps `initialization == loaded`. Dropped as redundant elsewhere: cubit-state alignment (obsolete forwarding), load-from-storage (`topic_catalog_test.dart` 'load restores topics from the JSON store'), failed-write snapshot preservation (`topic_catalog_test.dart` 'failed writes do not change the visible catalog'), unmodifiable snapshot (`catalog_contracts_test.dart`).
+- New `test/features/training/progress_repository_impl_test.dart` (24 tests) migrates all valuable `training_cubit_test.dart` coverage to repository-level calls (`ensureInitialized`/`load`, `recordAnswer`, `resetTopicProgress`, `resetProgress`, `restoreProgress`): XP no-farming + persistence, queued record behind initial load (success and failure → `unavailable`), failed load blocking destructive writes until retry, duplicate in-flight rejection, reset/save queue interleavings (3 tests), concurrent resets, per-topic reset across reload, deleted-question pruning and orphan rejection (`questionDeleted` typed failure), failed save keeping published progress, restore replace/merge/drops-deleted/failure, typed load failure vs preserved programming errors, and Task 4's five `ensureInitialized` tests unchanged. Presentation-only assertions (`TrainingError` kinds, `loading`/`saving` flags) were dropped; their product meaning stays covered by `practice_cubit_test.dart` (saving state sequences) and `home_cubit_test.dart` (progress retry).
+- The 'catalog has 10 topics x 12 questions with unique ids and answers' shape test moved to `test/data/topic_catalog_test.dart` as 'built-in catalog has 10 topics x 12 questions with unique ids' — its only available home; this file was added to the Task 6 list above as a small necessary dependency (preserves product coverage; `questionCatalog` was already imported there).
+- `home_cubit_test.dart`, `topic_cubit_test.dart`, `practice_cubit_test.dart`, `practice_discuss_test.dart`, `visual_test.dart` needed no change: Task 5 had already removed their `TrainingCubit` dependencies, and a fresh grep confirmed zero remaining production/test/docs-code references to the deleted declarations (only historical plan documents mention them, as records).
+
+Validation: `dart format --output=none --set-exit-if-changed` 223 files, 0 changed; `flutter analyze --no-pub` no issues; `dart run tools/check_architecture.dart` verified (142 production Dart files, -4 for the deleted files); offline suite `flutter test $(find test -name '*_test.dart' ! -path 'test/manual/*')` — 448 passed, 1 skipped (Task 5 baseline 450+1; -29 obsolete tests, +27 migrated/kept tests, no pre-existing failures); `dart run build_runner build` rerun twice — first run wrote 1 output (no-op injection config), second wrote 0 outputs, and the deleted freezed files were not recreated.
+
+Migration fix note: the first suite run failed 3 migrated tests I had authored wrong, not product regressions: (1) the catalog `updates` subscription was installed before `loadSnapshot()`, whose initial publication also notifies (subscription moved after load); (2) the failed-mutation test used a typed-result assertion where a `StateError`-throwing datasource propagates the `Error` (now `expectLater(..., throwsStateError)`, matching the original coverage); (3) the record-during-reset test expected 5 points where `knewAnswer: true` yields 10. All three fixed and the full suite passed.
+
+Limitations: `integration_test/app_smoke_test.dart` requires a device/emulator and was not run (it never referenced the deleted Cubits); the Chrome keyboard scenario was not run (chat platform behavior untouched; the offline chat suite passed). Task 7 will still remove the legacy exception-based catalog operations the migrated tests deliberately continue to use as fixture conveniences (`catalog.deleteQuestion` in three progress tests), per that task's own file list.
 
 ### Obsolete Cubit inventory (Task 6 targets)
 

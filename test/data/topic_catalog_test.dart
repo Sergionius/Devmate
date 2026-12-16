@@ -791,4 +791,17 @@ void main() {
       expect(repo.stored, beforeStored);
     });
   });
+
+  test('built-in catalog has 10 topics x 12 questions with unique ids', () {
+    final ids = <String>{};
+    expect(questionCatalog.length, 10);
+    for (final topic in questionCatalog) {
+      expect(topic.questions.length, 12);
+      for (final question in topic.questions) {
+        expect(ids.add(question.id), isTrue);
+        expect(question.prompt.trim(), isNotEmpty);
+        expect(question.answer.trim(), isNotEmpty);
+      }
+    }
+  });
 }
