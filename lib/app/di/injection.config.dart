@@ -21,11 +21,14 @@ import '../../features/ai_settings/domain/repositories/ai_settings_repository.da
     as _i304;
 import '../../features/ai_settings/domain/repositories/connection_tester.dart'
     as _i1069;
+import '../../features/ai_settings/presentation/cubit/ai_settings_cubit.dart'
+    as _i508;
 import '../../features/backup/data/repositories/backup_codec_impl.dart'
     as _i1061;
 import '../../features/backup/domain/repositories/backup_codec.dart' as _i185;
 import '../../features/backup/domain/repositories/backup_repository.dart'
     as _i979;
+import '../../features/backup/presentation/cubit/backup_cubit.dart' as _i144;
 import '../../features/catalog/data/datasources/user_topics_local_datasource.dart'
     as _i58;
 import '../../features/catalog/data/repositories/catalog_codec_impl.dart'
@@ -49,10 +52,13 @@ import '../../features/chat/domain/repositories/chat_reply_parser.dart'
     as _i1072;
 import '../../features/chat/domain/repositories/chat_session_factory.dart'
     as _i1002;
+import '../../features/chat/presentation/cubit/chat_cubit.dart' as _i305;
 import '../../features/chat_history/data/repositories/chat_history_repository.dart'
     as _i123;
 import '../../features/chat_history/domain/repositories/chat_history_access.dart'
     as _i274;
+import '../../features/chat_history/presentation/cubit/chat_history_cubit.dart'
+    as _i916;
 import '../../features/home/presentation/cubit/home_cubit.dart' as _i9;
 import '../../features/practice/presentation/cubit/practice_cubit.dart'
     as _i411;
@@ -63,6 +69,8 @@ import '../../features/settings/data/repositories/preferences_repository_impl.da
     as _i121;
 import '../../features/settings/domain/repositories/preferences_repository.dart'
     as _i45;
+import '../../features/settings/presentation/cubit/settings_cubit.dart'
+    as _i792;
 import '../../features/training/data/datasources/progress_local_datasource.dart'
     as _i1043;
 import '../../features/training/domain/repositories/progress_repository.dart'
@@ -134,6 +142,12 @@ extension GetItInjectableX on _i174.GetIt {
     gh.factory<_i341.SearchCubit>(
       () => _i341.SearchCubit(gh<_i971.CatalogReader>()),
     );
+    gh.factory<_i508.AiSettingsCubit>(
+      () => _i508.AiSettingsCubit(
+        gh<_i304.AiSettingsRepository>(),
+        gh<_i1069.ConnectionTester>(),
+      ),
+    );
     gh.lazySingleton<_i185.BackupCodec>(
       () => _i1061.BackupCodecImpl(catalogCodec: gh<_i673.CatalogCodec>()),
     );
@@ -168,8 +182,25 @@ extension GetItInjectableX on _i174.GetIt {
       registerFor: {_prod},
       dispose: (i) => i.close(),
     );
+    gh.lazySingleton<_i792.SettingsCubit>(
+      () => _i792.SettingsCubit(gh<_i45.PreferencesRepository>()),
+      dispose: _i792.disposeSettingsCubit,
+    );
     gh.lazySingleton<_i274.ChatHistoryAccess>(
       () => externalModule.chatHistoryAccess(gh<_i123.ChatHistoryRepository>()),
+    );
+    gh.factoryParam<_i305.ChatCubit, _i305.ChatCubitParameters, dynamic>(
+      (parameters, _) => _i305.ChatCubit(
+        parameters,
+        settingsRepository: gh<_i304.AiSettingsRepository>(),
+        sessionFactory: gh<_i1002.ChatSessionFactory>(),
+        catalog: gh<_i971.CatalogReader>(),
+        catalogEditor: gh<_i6.CatalogEditor>(),
+        progress: gh<_i135.ProgressReader>(),
+        answerRecorder: gh<_i135.QuestionAnswerRecorder>(),
+        historyRepository: gh<_i274.ChatHistoryAccess>(),
+        replyParser: gh<_i1072.ChatReplyParser>(),
+      ),
     );
     gh.factoryParam<_i411.PracticeCubit, _i614.InterviewTopic, int>(
       (topic, initialIndex) => _i411.PracticeCubit(
@@ -204,6 +235,12 @@ extension GetItInjectableX on _i174.GetIt {
         sessionFactory: gh<_i1002.ChatSessionFactory>(),
         generateQuestions: gh<_i36.GenerateVacancyQuestions>(),
       ),
+    );
+    gh.factory<_i916.ChatHistoryCubit>(
+      () => _i916.ChatHistoryCubit(gh<_i274.ChatHistoryAccess>()),
+    );
+    gh.factory<_i144.BackupCubit>(
+      () => _i144.BackupCubit(gh<_i979.BackupRepository>()),
     );
     return this;
   }

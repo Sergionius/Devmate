@@ -15,9 +15,6 @@ import 'package:devmate/features/chat/data/mappers/chat_message_mapper.dart';
 import 'package:devmate/features/chat/data/repositories/chat_reply_parser_impl.dart';
 import 'package:devmate/features/chat/data/repositories/chat_session_factory_impl.dart';
 import 'package:devmate/features/chat/domain/entities/chat_context.dart';
-import 'package:devmate/features/chat/domain/usecases/apply_chat_draft.dart';
-import 'package:devmate/features/chat/domain/usecases/initialize_chat_session.dart';
-import 'package:devmate/features/chat/domain/usecases/send_chat_message.dart';
 import 'package:devmate/features/chat/presentation/cubit/chat_cubit.dart';
 import 'package:devmate/features/chat/presentation/cubit/chat_state.dart';
 import 'package:devmate/features/chat_history/data/repositories/chat_history_repository.dart';
@@ -29,9 +26,15 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sembast/sembast_memory.dart';
 
+import '../support/fake_progress_repository.dart';
 import '../support/memory_secure_storage.dart';
 import '../support/result_helpers.dart';
 import '../support/test_chat_session.dart';
+
+class _UnusedChatHistory implements ChatHistoryAccess {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 LlmSettingsRepository _settingsRepo() =>
     LlmSettingsRepository(storage: MemorySecureStorage());
@@ -172,19 +175,18 @@ ChatCubit _newCubit({
         (_, _, final id?) => FreeConversationContext(chatId: id),
         _ => const NewTopicCreationContext(),
       };
+  final effectiveCatalog = catalog ?? CatalogRepositoryImpl(baseTopics: []);
+  final progress = FakeProgressRepository();
   return ChatCubit(
-    context: chatContext,
-    systemPrompt: '',
-    catalog: catalog,
+    ChatCubitParameters(context: chatContext, systemPrompt: ''),
+    settingsRepository: settingsRepository,
+    sessionFactory: factory,
+    catalog: effectiveCatalog,
+    catalogEditor: effectiveCatalog,
+    progress: progress,
+    answerRecorder: progress,
+    historyRepository: historyRepository ?? _UnusedChatHistory(),
     replyParser: const ChatReplyParserImpl(),
-    initializeSession: InitializeChatSession(
-      settingsRepository: settingsRepository,
-      sessionFactory: factory,
-      catalog: catalog,
-      historyRepository: historyRepository,
-    ),
-    sendMessage: SendChatMessage(historyRepository: historyRepository),
-    applyChatDraft: ApplyChatDraft(catalog),
   );
 }
 

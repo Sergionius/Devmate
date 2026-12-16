@@ -5,17 +5,19 @@ import 'package:material_ui/material_ui.dart';
 import '../core/design_system/design_system.dart';
 import '../features/ai_settings/domain/repositories/ai_settings_repository.dart';
 import '../features/ai_settings/domain/repositories/connection_tester.dart';
+import '../features/ai_settings/presentation/cubit/ai_settings_cubit.dart';
 import '../features/ai_settings/presentation/screens/ai_settings_screen.dart';
 import '../features/backup/data/datasources/transfer_defaults.dart';
 import '../features/backup/data/repositories/backup_codec_impl.dart';
 import '../features/backup/domain/repositories/backup_codec.dart';
 import '../features/backup/domain/repositories/backup_repository.dart';
 import '../features/backup/domain/usecases/backup_coordinator.dart';
+import '../features/backup/presentation/cubit/backup_cubit.dart';
 import '../features/backup/presentation/screens/data_settings_screen.dart';
 import '../features/catalog/data/repositories/catalog_codec_impl.dart';
 import '../features/catalog/domain/entities/interview_topic.dart';
 import '../features/catalog/domain/repositories/catalog_codec.dart';
-import '../features/catalog/presentation/cubit/catalog_cubit.dart';
+import '../features/catalog/domain/repositories/catalog_repository.dart';
 import '../features/catalog/presentation/cubit/edit_topic_cubit.dart';
 import '../features/catalog/presentation/screens/edit_topic_screen.dart';
 import '../features/chat/data/repositories/chat_reply_parser_impl.dart';
@@ -24,8 +26,10 @@ import '../features/chat/data/repositories/connection_tester_impl.dart';
 import '../features/chat/domain/entities/chat_context.dart';
 import '../features/chat/domain/repositories/chat_reply_parser.dart';
 import '../features/chat/domain/repositories/chat_session_factory.dart';
+import '../features/chat/presentation/cubit/chat_cubit.dart';
 import '../features/chat/presentation/screens/chat_screen.dart';
 import '../features/chat_history/data/repositories/chat_history_repository.dart';
+import '../features/chat_history/presentation/cubit/chat_history_cubit.dart';
 import '../features/chat_history/presentation/screens/chat_history_screen.dart';
 import '../features/home/presentation/cubit/home_cubit.dart';
 import '../features/home/presentation/screens/home_screen.dart';
@@ -41,7 +45,6 @@ import '../features/settings/presentation/cubit/settings_state.dart';
 import '../features/settings/presentation/screens/settings_screen.dart';
 import '../features/training/domain/repositories/progress_repository.dart';
 import '../features/training/presentation/cubit/topic_cubit.dart';
-import '../features/training/presentation/cubit/training_cubit.dart';
 import '../features/training/presentation/screens/topic_screen.dart';
 import '../features/vacancy/domain/usecases/generate_vacancy_questions.dart';
 import '../features/vacancy/presentation/cubit/vacancy_cubit.dart';
@@ -102,10 +105,9 @@ GoRoute _route({
 );
 
 GoRouter createRouter(
-  TrainingCubit training,
+  ProgressRepository progressRepository,
   AiSettingsRepository llmSettings,
-  CatalogCubit catalog, {
-  ProgressRepository? progressRepository,
+  CatalogRepository catalog, {
   SettingsCubit? settings,
   ChatHistoryRepository? chatHistory,
   ConnectionTester connectionTester = const ConnectionTesterImpl(),
@@ -124,6 +126,10 @@ GoRouter createRouter(
   practiceCubitFactory,
   SearchCubit Function()? searchCubitFactory,
   VacancyCubit Function()? vacancyCubitFactory,
+  AiSettingsCubit Function()? aiSettingsCubitFactory,
+  BackupCubit Function()? backupCubitFactory,
+  ChatHistoryCubit Function()? chatHistoryCubitFactory,
+  ChatCubit Function(ChatCubitParameters parameters)? chatCubitFactory,
 }) {
   chatHistory ??= ChatHistoryRepository();
   if (settings != null &&
@@ -142,30 +148,22 @@ GoRouter createRouter(
           : null);
   final SettingsCubit settingsCubit =
       settings ?? SettingsCubit(preferencesRepository!);
-  final sharedProgress = progressRepository ?? training.repository;
+  final sharedProgress = progressRepository;
   final createEditTopicCubit =
       editTopicCubitFactory ??
-      (topicId) =>
-          EditTopicCubit(catalog.repository, catalog.repository, topicId);
+      (topicId) => EditTopicCubit(catalog, catalog, topicId);
   final createHomeCubit =
-      homeCubitFactory ??
-      () => HomeCubit(catalog.repository, catalog.repository, sharedProgress);
+      homeCubitFactory ?? () => HomeCubit(catalog, catalog, sharedProgress);
   final createTopicCubit =
       topicCubitFactory ??
-      (topicId) => TopicCubit(
-        catalog.repository,
-        sharedProgress,
-        sharedProgress,
-        topicId,
-      );
-  final createSearchCubit =
-      searchCubitFactory ?? () => SearchCubit(catalog.repository);
+      (topicId) => TopicCubit(catalog, sharedProgress, sharedProgress, topicId);
+  final createSearchCubit = searchCubitFactory ?? () => SearchCubit(catalog);
   final createVacancyCubit =
       vacancyCubitFactory ??
       () => VacancyCubit(
         settings: llmSettings,
-        catalog: catalog.repository,
-        catalogEditor: catalog.repository,
+        catalog: catalog,
+        catalogEditor: catalog,
         sessionFactory: sessionFactory,
         generateQuestions: GenerateVacancyQuestions(replyParser),
       );
@@ -178,11 +176,51 @@ GoRouter createRouter(
         codec: backupCodec,
         catalogCodec: catalogCodec,
         aiSettings: llmSettings,
-        catalog: catalog.repository,
+        catalog: catalog,
         progress: sharedProgress,
         preferences: preferencesRepository,
         chatHistory: chatHistory,
       );
+  final createAiSettingsCubit =
+      aiSettingsCubitFactory ??
+      () => AiSettingsCubit(llmSettings, connectionTester);
+  final createBackupCubit = backupCubitFactory ?? () => BackupCubit(backupRepo);
+  final createChatHistoryCubit =
+      chatHistoryCubitFactory ?? () => ChatHistoryCubit(chatHistory!);
+  final createChatCubit =
+      chatCubitFactory ??
+      (parameters) => ChatCubit(
+        parameters,
+        settingsRepository: llmSettings,
+        sessionFactory: sessionFactory,
+        catalog: catalog,
+        catalogEditor: catalog,
+        progress: sharedProgress,
+        answerRecorder: sharedProgress,
+        historyRepository: chatHistory!,
+        replyParser: replyParser,
+      );
+  Widget chatPage(
+    BuildContext context, {
+    required ChatContext chatContext,
+    required String systemPrompt,
+    required String title,
+    required String intro,
+    List<String> suggestions = const [],
+    String? initialQuestion,
+    String? initialInput,
+  }) => BlocProvider(
+    create: (_) => createChatCubit(
+      ChatCubitParameters(context: chatContext, systemPrompt: systemPrompt),
+    )..loadSettings(),
+    child: ChatScreen(
+      title: title,
+      intro: intro,
+      suggestions: suggestions,
+      initialQuestion: initialQuestion,
+      initialInput: initialInput,
+    ),
+  );
   GoRouter.optionURLReflectsImperativeAPIs = true;
   return GoRouter(
     initialLocation: '/',
@@ -202,59 +240,62 @@ GoRouter createRouter(
         path: '/vacancy',
         builder: (context, state) => _aiAware(
           settingsCubit,
-          (aiDisabled) => VacancyScreen(
-            createCubit: createVacancyCubit,
-            aiDisabled: aiDisabled,
+          (aiDisabled) => BlocProvider(
+            create: (_) => createVacancyCubit(),
+            child: VacancyScreen(aiDisabled: aiDisabled),
           ),
         ),
       ),
       _route(
         path: '/search',
-        builder: (context, state) =>
-            SearchScreen(createCubit: createSearchCubit),
+        builder: (context, state) => BlocProvider(
+          create: (_) => createSearchCubit(),
+          child: const SearchScreen(),
+        ),
       ),
       _route(
         path: '/settings',
-        builder: (context, state) => SettingsScreen(settings: settingsCubit),
+        builder: (context, state) => BlocProvider.value(
+          value: settingsCubit,
+          child: const SettingsScreen(),
+        ),
         routes: [
           _route(
             path: 'ai',
-            builder: (context, state) => AiSettingsScreen(
-              settingsRepository: llmSettings,
-              connectionTester: connectionTester,
+            builder: (context, state) => BlocProvider(
+              create: (_) => createAiSettingsCubit(),
+              child: const AiSettingsScreen(),
             ),
           ),
           _route(
             path: 'data',
-            builder: (context, state) => DataSettingsScreen(
-              repository: backupRepo,
-              pickJsonFile: defaultPickJsonFile,
-              shareJsonFile: defaultShareJsonFile,
+            builder: (context, state) => BlocProvider(
+              create: (_) => createBackupCubit(),
+              child: const DataSettingsScreen(
+                pickJsonFile: defaultPickJsonFile,
+                shareJsonFile: defaultShareJsonFile,
+              ),
             ),
           ),
         ],
       ),
       _route(
         path: '/chat/free',
-        builder: (context, state) =>
-            ChatHistoryScreen(repository: chatHistory!),
+        builder: (context, state) => BlocProvider(
+          create: (_) => createChatHistoryCubit(),
+          child: const ChatHistoryScreen(),
+        ),
         routes: [
           _route(
             path: ':chatId',
-            builder: (context, state) => ChatScreen(
-              sessionFactory: sessionFactory,
-              replyParser: replyParser,
+            builder: (context, state) => chatPage(
+              context,
               title: context.l10n.freeChatTitle,
               chatContext: FreeConversationContext(
                 chatId: state.pathParameters['chatId'],
               ),
               systemPrompt: context.l10n.freeSystemPrompt,
               intro: context.l10n.freeChatIntro,
-              settingsRepository: llmSettings,
-              historyRepository: chatHistory!,
-              catalog: catalog.repository,
-              catalogEditor: catalog.repository,
-              progress: sharedProgress,
               suggestions: [
                 context.l10n.freeSuggestionIcebreaker,
                 context.l10n.freeSuggestionCareer,
@@ -267,13 +308,10 @@ GoRouter createRouter(
       _route(
         path: '/chat/create/:topicId',
         builder: (context, state) {
-          final topic = catalog.repository.topicById(
-            state.pathParameters['topicId']!,
-          );
+          final topic = catalog.topicById(state.pathParameters['topicId']!);
           if (topic == null) return const NotFoundScreen();
-          return ChatScreen(
-            sessionFactory: sessionFactory,
-            replyParser: replyParser,
+          return chatPage(
+            context,
             title: context.l10n.appendChatTitle(topic.title),
             chatContext: TopicExtensionContext(topicId: topic.id),
             systemPrompt: context.l10n.appendSystemPrompt(
@@ -281,10 +319,6 @@ GoRouter createRouter(
               topic.questions.map((q) => '- ${q.prompt}').join('\n'),
             ),
             intro: context.l10n.appendChatIntro,
-            settingsRepository: llmSettings,
-            catalog: catalog.repository,
-            catalogEditor: catalog.repository,
-            progress: sharedProgress,
             suggestions: [
               context.l10n.appendSuggestionBasics(topic.title),
               context.l10n.appendSuggestionPractice(topic.title),
@@ -295,17 +329,12 @@ GoRouter createRouter(
       ),
       _route(
         path: '/chat/create',
-        builder: (context, state) => ChatScreen(
-          sessionFactory: sessionFactory,
-          replyParser: replyParser,
+        builder: (context, state) => chatPage(
+          context,
           title: context.l10n.createChatTitle,
           chatContext: const NewTopicCreationContext(),
           systemPrompt: context.l10n.createSystemPrompt,
           intro: context.l10n.createChatIntro,
-          settingsRepository: llmSettings,
-          catalog: catalog.repository,
-          catalogEditor: catalog.repository,
-          progress: sharedProgress,
           suggestions: [
             context.l10n.createSuggestionDocker,
             context.l10n.createSuggestionTypescript,
@@ -316,13 +345,10 @@ GoRouter createRouter(
       _route(
         path: '/chat/topic/:topicId',
         builder: (context, state) {
-          final topic = catalog.repository.topicById(
-            state.pathParameters['topicId']!,
-          );
+          final topic = catalog.topicById(state.pathParameters['topicId']!);
           if (topic == null) return const NotFoundScreen();
-          return ChatScreen(
-            sessionFactory: sessionFactory,
-            replyParser: replyParser,
+          return chatPage(
+            context,
             title: context.l10n.topicChatTitle(topic.title),
             chatContext: const TopicDiscussionContext(),
             systemPrompt: context.l10n.topicSystemPrompt(
@@ -330,9 +356,6 @@ GoRouter createRouter(
               topic.description,
             ),
             intro: context.l10n.topicChatIntro,
-            settingsRepository: llmSettings,
-            catalog: catalog.repository,
-            catalogEditor: catalog.repository,
             suggestions: [
               context.l10n.topicSuggestionStart,
               context.l10n.topicSuggestionQuiz,
@@ -344,9 +367,7 @@ GoRouter createRouter(
       _route(
         path: '/chat/question/:topicId/:index',
         builder: (context, state) {
-          final topic = catalog.repository.topicById(
-            state.pathParameters['topicId']!,
-          );
+          final topic = catalog.topicById(state.pathParameters['topicId']!);
           final index = int.tryParse(state.pathParameters['index']!) ?? 0;
           final question =
               (topic == null || index < 0 || index >= topic.questions.length)
@@ -354,9 +375,8 @@ GoRouter createRouter(
               : topic.questions[index];
           if (question == null) return const NotFoundScreen();
           final draft = (state.extra is String) ? state.extra as String : '';
-          return ChatScreen(
-            sessionFactory: sessionFactory,
-            replyParser: replyParser,
+          return chatPage(
+            context,
             title: context.l10n.questionChatTitle(index + 1),
             chatContext: QuestionDiscussionContext(questionId: question.id),
             systemPrompt:
@@ -370,20 +390,13 @@ GoRouter createRouter(
             initialQuestion: question.prompt,
             initialInput: draft,
             intro: context.l10n.questionChatIntro,
-            settingsRepository: llmSettings,
-            catalog: catalog.repository,
-            catalogEditor: catalog.repository,
-            progress: sharedProgress,
-            answerRecorder: sharedProgress,
           );
         },
       ),
       _route(
         path: '/topic/:topicId',
         builder: (context, state) {
-          final topic = catalog.repository.topicById(
-            state.pathParameters['topicId']!,
-          );
+          final topic = catalog.topicById(state.pathParameters['topicId']!);
           if (topic == null) return const NotFoundScreen();
           return _aiAware(
             settingsCubit,
@@ -397,9 +410,7 @@ GoRouter createRouter(
           _route(
             path: 'edit',
             builder: (context, state) {
-              final topic = catalog.repository.topicById(
-                state.pathParameters['topicId']!,
-              );
+              final topic = catalog.topicById(state.pathParameters['topicId']!);
               if (topic == null) return const NotFoundScreen();
               return BlocProvider(
                 create: (_) => createEditTopicCubit(topic.id),
@@ -410,9 +421,7 @@ GoRouter createRouter(
           _route(
             path: 'edit/question/:questionId',
             builder: (context, state) {
-              final topic = catalog.repository.topicById(
-                state.pathParameters['topicId']!,
-              );
+              final topic = catalog.topicById(state.pathParameters['topicId']!);
               final questionId = state.pathParameters['questionId']!;
               final question = topic?.questions
                   .where((q) => q.id == questionId)
@@ -420,9 +429,8 @@ GoRouter createRouter(
               if (topic == null || question == null) {
                 return const NotFoundScreen();
               }
-              return ChatScreen(
-                sessionFactory: sessionFactory,
-                replyParser: replyParser,
+              return chatPage(
+                context,
                 title: context.l10n.appendChatTitle(topic.title),
                 chatContext: QuestionEditingContext(questionId: question.id),
                 systemPrompt: context.l10n.questionSystemPrompt(
@@ -430,10 +438,6 @@ GoRouter createRouter(
                   question.answer,
                 ),
                 intro: context.l10n.questionChatIntro,
-                settingsRepository: llmSettings,
-                catalog: catalog.repository,
-                catalogEditor: catalog.repository,
-                progress: sharedProgress,
                 suggestions: [context.l10n.appendSuggestionEdgeCases],
               );
             },
@@ -441,22 +445,22 @@ GoRouter createRouter(
           _route(
             path: 'practice/:index',
             builder: (context, state) {
-              final topic = catalog.repository.topicById(
-                state.pathParameters['topicId']!,
-              );
+              final topic = catalog.topicById(state.pathParameters['topicId']!);
               if (topic == null || topic.questions.isEmpty) {
                 return const NotFoundScreen();
               }
               final index = int.tryParse(state.pathParameters['index']!) ?? 0;
               return _aiAware(
                 settingsCubit,
-                (aiDisabled) => PracticeScreen(
-                  createCubit: () => createPracticeCubit(
-                    topic,
-                    index.clamp(0, topic.questions.length - 1),
+                (aiDisabled) => RepositoryProvider<ProgressReader>.value(
+                  value: sharedProgress,
+                  child: BlocProvider(
+                    create: (_) => createPracticeCubit(
+                      topic,
+                      index.clamp(0, topic.questions.length - 1),
+                    ),
+                    child: PracticeScreen(aiDisabled: aiDisabled),
                   ),
-                  progress: sharedProgress,
-                  aiDisabled: aiDisabled,
                 ),
               );
             },

@@ -8,17 +8,19 @@ import 'package:devmate/core/widgets/platform_ui.dart';
 import 'package:devmate/features/ai_settings/data/repositories/llm_settings_repository.dart';
 import 'package:devmate/features/ai_settings/domain/entities/llm_settings.dart';
 import 'package:devmate/features/ai_settings/domain/repositories/ai_settings_repository.dart';
+import 'package:devmate/features/ai_settings/domain/repositories/connection_tester.dart';
+import 'package:devmate/features/ai_settings/presentation/cubit/ai_settings_cubit.dart';
 import 'package:devmate/features/ai_settings/presentation/screens/ai_settings_screen.dart';
 import 'package:devmate/features/backup/data/datasources/data_transfer.dart';
 import 'package:devmate/features/backup/data/datasources/transfer_defaults.dart';
 import 'package:devmate/features/backup/data/repositories/backup_codec_impl.dart';
 import 'package:devmate/features/backup/domain/usecases/backup_coordinator.dart';
+import 'package:devmate/features/backup/presentation/cubit/backup_cubit.dart';
 import 'package:devmate/features/backup/presentation/screens/data_settings_screen.dart';
 import 'package:devmate/features/catalog/data/repositories/catalog_codec_impl.dart';
 import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
 import 'package:devmate/features/catalog/domain/entities/interview_topic.dart';
 import 'package:devmate/features/catalog/domain/repositories/catalog_repository.dart';
-import 'package:devmate/features/catalog/presentation/cubit/catalog_cubit.dart';
 import 'package:devmate/features/chat/data/datasources/llm_chat_provider.dart';
 import 'package:devmate/features/chat/data/mappers/chat_message_mapper.dart';
 import 'package:devmate/features/chat/data/repositories/connection_tester_impl.dart';
@@ -32,7 +34,7 @@ import 'package:devmate/features/settings/presentation/cubit/settings_state.dart
 import 'package:devmate/features/settings/presentation/preferences_locale.dart';
 import 'package:devmate/features/settings/presentation/screens/settings_screen.dart';
 import 'package:devmate/features/training/data/repositories/progress_repository_impl.dart';
-import 'package:devmate/features/training/presentation/cubit/training_cubit.dart';
+import 'package:devmate/features/training/domain/repositories/progress_repository.dart';
 import 'package:devmate/l10n/app_localizations.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -56,27 +58,43 @@ MaterialApp _routerApp(GoRouter router) => MaterialApp.router(
   supportedLocales: AppLocalizations.supportedLocales,
 );
 
-DataSettingsScreen testDataSettingsScreen({
+Widget testDataSettingsScreen({
   required AiSettingsRepository settingsRepository,
   required CatalogRepository catalog,
-  required TrainingCubit training,
+  required ProgressRepository progressRepository,
   PreferencesRepository? appPreferences,
   ChatHistoryRepository? chatHistory,
   Future<String?> Function() pickJsonFile = defaultPickJsonFile,
   Future<void> Function(String, String) shareJsonFile = defaultShareJsonFile,
-}) => DataSettingsScreen(
-  repository: BackupCoordinator(
+}) {
+  final repository = BackupCoordinator(
     codec: const BackupCodecImpl(catalogCodec: CatalogCodecImpl()),
     catalogCodec: const CatalogCodecImpl(),
     aiSettings: settingsRepository,
     catalog: catalog,
-    progress: training.repository,
+    progress: progressRepository,
     preferences: appPreferences,
     chatHistory: chatHistory,
-  ),
-  pickJsonFile: pickJsonFile,
-  shareJsonFile: shareJsonFile,
+  );
+  return BlocProvider(
+    create: (_) => BackupCubit(repository),
+    child: DataSettingsScreen(
+      pickJsonFile: pickJsonFile,
+      shareJsonFile: shareJsonFile,
+    ),
+  );
+}
+
+Widget _aiSettingsScreen({
+  required AiSettingsRepository settingsRepository,
+  required ConnectionTester connectionTester,
+}) => BlocProvider(
+  create: (_) => AiSettingsCubit(settingsRepository, connectionTester),
+  child: const AiSettingsScreen(),
 );
+
+Widget settingsScreen(SettingsCubit settings) =>
+    BlocProvider.value(value: settings, child: const SettingsScreen());
 
 PreferencesRepositoryImpl newPreferences() =>
     PreferencesRepositoryImpl(PreferencesLocalDatasource());
@@ -94,7 +112,7 @@ Widget settingsApp(SettingsCubit settings) =>
         locale: state.language.locale ?? const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: SettingsScreen(settings: settings),
+        home: settingsScreen(settings),
       ),
     );
 
@@ -134,15 +152,13 @@ void main() {
       ('What is an image?', 'A template.'),
     ]);
     final progress = FakeProgressDatasource();
-    final model = TrainingCubit(
-      ProgressRepositoryImpl(
-        localDatasource: progress,
-        catalogRepository: catalog,
-      ),
+    final model = ProgressRepositoryImpl(
+      localDatasource: progress,
+      catalogRepository: catalog,
     );
     await model.load();
-    await model.record(topic.questions.single, knewAnswer: true);
-    expect(model.state.progress.points, 10);
+    await model.recordAnswer(topic.questions.single, knewAnswer: true);
+    expect(model.progress.points, 10);
 
     await tester.pumpWidget(
       MaterialApp(
@@ -152,7 +168,7 @@ void main() {
         home: testDataSettingsScreen(
           settingsRepository: settings,
           catalog: catalog,
-          training: model,
+          progressRepository: model,
         ),
       ),
     );
@@ -171,13 +187,13 @@ void main() {
     );
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
-    expect(model.state.progress.points, 10);
+    expect(model.progress.points, 10);
     await tester.tap(button.first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Reset progress only').last);
     await tester.pumpAndSettle();
-    expect(model.state.progress.completed, 0);
-    expect(model.state.progress.points, 0);
+    expect(model.progress.completed, 0);
+    expect(model.progress.points, 0);
     expect(progress.stored, isEmpty);
     expect(
       catalog.topicById(topic.id)!.questions.single.prompt,
@@ -194,7 +210,7 @@ void main() {
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: AiSettingsScreen(
+        home: _aiSettingsScreen(
           settingsRepository: repo,
           connectionTester: const ConnectionTesterImpl(),
         ),
@@ -230,7 +246,7 @@ void main() {
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: AiSettingsScreen(
+        home: _aiSettingsScreen(
           settingsRepository: repo,
           connectionTester: const ConnectionTesterImpl(),
         ),
@@ -270,7 +286,7 @@ void main() {
             locale: const Locale('en'),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
-            home: AiSettingsScreen(
+            home: _aiSettingsScreen(
               settingsRepository: repo,
               connectionTester: const ConnectionTesterImpl(),
             ),
@@ -324,7 +340,7 @@ void main() {
           locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: AiSettingsScreen(
+          home: _aiSettingsScreen(
             settingsRepository: repo,
             connectionTester: const ConnectionTesterImpl(),
           ),
@@ -484,7 +500,7 @@ void main() {
           locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: AiSettingsScreen(
+          home: _aiSettingsScreen(
             settingsRepository: repo,
             connectionTester: const ConnectionTesterImpl(),
           ),
@@ -530,7 +546,7 @@ void main() {
           locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: AiSettingsScreen(
+          home: _aiSettingsScreen(
             settingsRepository: repo,
             connectionTester: const ConnectionTesterImpl(),
           ),
@@ -578,13 +594,13 @@ void main() {
   testWidgets('settings overview links to the AI and data sections', (
     tester,
   ) async {
-    final model = TrainingCubit(FakeProgressRepository());
+    final model = FakeProgressRepository();
 
-    unawaited(model.load());
+    unawaited(model.load().then<void>((_) {}));
     final router = createRouter(
       model,
       LlmSettingsRepository(storage: MemorySecureStorage()),
-      CatalogCubit(CatalogRepositoryImpl()),
+      CatalogRepositoryImpl(),
     );
     addTearDown(router.dispose);
     await tester.pumpWidget(_routerApp(router));
@@ -637,7 +653,7 @@ void main() {
                 storage: MemorySecureStorage(),
               ),
               catalog: CatalogRepositoryImpl(),
-              training: TrainingCubit(FakeProgressRepository()),
+              progressRepository: FakeProgressRepository(),
             ),
           ),
         );
@@ -678,15 +694,13 @@ void main() {
       ('What is an image?', 'A template.'),
     ]);
     final progress = FakeProgressDatasource();
-    final model = TrainingCubit(
-      ProgressRepositoryImpl(
-        localDatasource: progress,
-        catalogRepository: catalog,
-      ),
+    final model = ProgressRepositoryImpl(
+      localDatasource: progress,
+      catalogRepository: catalog,
     );
     await model.load();
-    await model.record(topic.questions.single, knewAnswer: true);
-    expect(model.state.progress.points, 10);
+    await model.recordAnswer(topic.questions.single, knewAnswer: true);
+    expect(model.progress.points, 10);
 
     await tester.pumpWidget(
       MaterialApp(
@@ -696,7 +710,7 @@ void main() {
         home: testDataSettingsScreen(
           settingsRepository: settings,
           catalog: catalog,
-          training: model,
+          progressRepository: model,
         ),
       ),
     );
@@ -735,7 +749,7 @@ void main() {
     expect(docker.questions, hasLength(2));
     expect(docker.questions.last.prompt, 'What is a layer?');
     // Append keeps the recorded progress untouched.
-    expect(model.state.progress.points, 10);
+    expect(model.progress.points, 10);
     expect(progress.stored, isNotEmpty);
   });
 
@@ -748,14 +762,12 @@ void main() {
       ('What is an image?', 'A template.'),
     ]);
     final progress = FakeProgressDatasource();
-    final model = TrainingCubit(
-      ProgressRepositoryImpl(
-        localDatasource: progress,
-        catalogRepository: catalog,
-      ),
+    final model = ProgressRepositoryImpl(
+      localDatasource: progress,
+      catalogRepository: catalog,
     );
     await model.load();
-    await model.record(topic.questions.single, knewAnswer: true);
+    await model.recordAnswer(topic.questions.single, knewAnswer: true);
 
     await tester.pumpWidget(
       MaterialApp(
@@ -765,7 +777,7 @@ void main() {
         home: testDataSettingsScreen(
           settingsRepository: settings,
           catalog: catalog,
-          training: model,
+          progressRepository: model,
         ),
       ),
     );
@@ -798,7 +810,7 @@ void main() {
     // Full replace behaves like the former import: user topics are swapped
     // and all recorded progress is cleared.
     expect(catalog.topics.map((t) => t.title), ['Fresh Topic']);
-    expect(model.state.progress.points, 0);
+    expect(model.progress.points, 0);
     expect(progress.stored, isEmpty);
   });
 
@@ -808,11 +820,9 @@ void main() {
     final settings = LlmSettingsRepository(storage: MemorySecureStorage());
     final catalog = CatalogRepositoryImpl();
     final progress = FakeProgressDatasource();
-    final model = TrainingCubit(
-      ProgressRepositoryImpl(
-        localDatasource: progress,
-        catalogRepository: catalog,
-      ),
+    final model = ProgressRepositoryImpl(
+      localDatasource: progress,
+      catalogRepository: catalog,
     );
     await model.load();
 
@@ -824,7 +834,7 @@ void main() {
         home: testDataSettingsScreen(
           settingsRepository: settings,
           catalog: catalog,
-          training: model,
+          progressRepository: model,
         ),
       ),
     );
@@ -862,7 +872,7 @@ void main() {
             messenger.setMockMessageHandler(SystemChannels.platform.name, null),
       );
       final catalog = CatalogRepositoryImpl();
-      final model = TrainingCubit(FakeProgressRepository(failSave: true));
+      final model = FakeProgressRepository(failSave: true);
       await model.load();
       await tester.pumpWidget(
         MaterialApp(
@@ -875,7 +885,7 @@ void main() {
               storage: MemorySecureStorage(),
             ),
             catalog: catalog,
-            training: model,
+            progressRepository: model,
           ),
         ),
       );
@@ -923,15 +933,13 @@ void main() {
         ('What is an image?', 'A template.'),
       ]);
       final progress = FakeProgressDatasource();
-      final model = TrainingCubit(
-        ProgressRepositoryImpl(
-          localDatasource: progress,
-          catalogRepository: catalog,
-        ),
+      final model = ProgressRepositoryImpl(
+        localDatasource: progress,
+        catalogRepository: catalog,
       );
 
-      unawaited(model.load());
-      await model.record(topic.questions.single, knewAnswer: true);
+      unawaited(model.load().then<void>((_) {}));
+      await model.recordAnswer(topic.questions.single, knewAnswer: true);
 
       await tester.pumpWidget(
         MaterialApp(
@@ -941,7 +949,7 @@ void main() {
           home: testDataSettingsScreen(
             settingsRepository: settings,
             catalog: catalog,
-            training: model,
+            progressRepository: model,
           ),
         ),
       );
@@ -961,7 +969,7 @@ void main() {
       // Cancel keeps the recorded progress.
       await tester.tap(find.text('Cancel').last);
       await tester.pumpAndSettle();
-      expect(model.state.progress.points, 10);
+      expect(model.progress.points, 10);
       expect(calls, isEmpty);
 
       // Confirm resets it.
@@ -969,7 +977,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Reset progress only').last);
       await tester.pumpAndSettle();
-      expect(model.state.progress.points, 0);
+      expect(model.progress.points, 0);
       expect(calls.single.arguments, 'HapticFeedbackType.successNotification');
     });
   });
@@ -984,15 +992,13 @@ void main() {
         ('What is an image?', 'A template.'),
       ]);
       final progress = FakeProgressDatasource();
-      final model = TrainingCubit(
-        ProgressRepositoryImpl(
-          localDatasource: progress,
-          catalogRepository: catalog,
-        ),
+      final model = ProgressRepositoryImpl(
+        localDatasource: progress,
+        catalogRepository: catalog,
       );
 
-      unawaited(model.load());
-      await model.record(topic.questions.single, knewAnswer: true);
+      unawaited(model.load().then<void>((_) {}));
+      await model.recordAnswer(topic.questions.single, knewAnswer: true);
 
       await tester.pumpWidget(
         MaterialApp(
@@ -1003,7 +1009,7 @@ void main() {
           home: testDataSettingsScreen(
             settingsRepository: settings,
             catalog: catalog,
-            training: model,
+            progressRepository: model,
           ),
         ),
       );
@@ -1031,7 +1037,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
-      expect(model.state.progress.points, 10);
+      expect(model.progress.points, 10);
     },
   );
 
@@ -1048,7 +1054,7 @@ void main() {
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: SettingsScreen(settings: settings),
+        home: settingsScreen(settings),
       ),
     );
     await tester.pumpAndSettle();
@@ -1084,7 +1090,7 @@ void main() {
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: SettingsScreen(settings: settings),
+        home: settingsScreen(settings),
       ),
     );
     await tester.pumpAndSettle();
@@ -1097,7 +1103,7 @@ void main() {
     late LlmSettingsRepository settings;
     late CatalogRepositoryImpl catalog;
     late FakeProgressDatasource progress;
-    late TrainingCubit model;
+    late ProgressRepository model;
     late PreferencesRepositoryImpl appPreferences;
     late InterviewTopic docker;
 
@@ -1115,7 +1121,7 @@ void main() {
           home: testDataSettingsScreen(
             settingsRepository: settings,
             catalog: catalog,
-            training: model,
+            progressRepository: model,
             appPreferences: appPreferences,
             chatHistory: chatHistory,
             pickJsonFile: pickJsonFile ?? () async => null,
@@ -1143,14 +1149,12 @@ void main() {
         ('What is an image?', 'A template.'),
       ]);
       progress = FakeProgressDatasource();
-      model = TrainingCubit(
-        ProgressRepositoryImpl(
-          localDatasource: progress,
-          catalogRepository: catalog,
-        ),
+      model = ProgressRepositoryImpl(
+        localDatasource: progress,
+        catalogRepository: catalog,
       );
       await model.load();
-      await model.record(docker.questions.single, knewAnswer: true);
+      await model.recordAnswer(docker.questions.single, knewAnswer: true);
       appPreferences = newPreferences();
       await appPreferences.saveTheme(AppThemePreference.dark);
     });
@@ -1359,7 +1363,7 @@ void main() {
       final git = catalog.topicById('topic-1');
       expect(git, isNotNull);
       expect(git!.questions.single.id, 'q-rebase');
-      expect(model.state.progress.scores, {'q-rebase': 10});
+      expect(model.progress.scores, {'q-rebase': 10});
       expect(progress.stored, {'q-rebase': 10});
       expect(
         (await appPreferences.loadTheme()).valueOrNull,
@@ -1415,9 +1419,9 @@ void main() {
       expect(http.questions.single.prompt, 'What is 404?');
       // Merge keeps IDs fresh for imported questions, so their backup
       // progress is not applied; existing questions keep the best score.
-      expect(model.state.progress.scores[docker.questions.single.id], 10);
+      expect(model.progress.scores[docker.questions.single.id], 10);
       expect(
-        model.state.progress.scores.containsKey(http.questions.single.id),
+        model.progress.scores.containsKey(http.questions.single.id),
         isFalse,
       );
       final ai = (await settings.load()).valueOrNull!;
@@ -1453,7 +1457,7 @@ void main() {
       );
 
       expect(catalog.topics.any((topic) => topic.title == 'Kotlin'), isTrue);
-      expect(model.state.progress.points, 10);
+      expect(model.progress.points, 10);
     });
 
     testWidgets('a foreign file shows a clear error and changes nothing', (
@@ -1466,7 +1470,7 @@ void main() {
 
       expect(find.textContaining('Not a Devmate backup file'), findsOneWidget);
       expect(catalog.topicById('topic-1'), isNull);
-      expect(model.state.progress.points, 10);
+      expect(model.progress.points, 10);
     });
 
     testWidgets('a broken catalog inside a valid backup shows a safe error', (
@@ -1491,7 +1495,7 @@ void main() {
       // Nothing changed: built-ins plus the user topic from setUp remain.
       expect(catalog.topics.length, 11);
       expect(catalog.topics.where((topic) => topic.title == 'Git'), isEmpty);
-      expect(model.state.progress.points, 10);
+      expect(model.progress.points, 10);
     });
   });
 }

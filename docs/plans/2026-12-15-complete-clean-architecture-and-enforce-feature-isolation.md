@@ -706,21 +706,21 @@ Neither direct imports nor indirect callbacks may be used to connect one feature
 - Modify: `test/visual_test.dart`
 - Modify: `integration_test/app_smoke_test.dart`
 
-- [ ] Register all remaining application-owned Cubits through Injectable with explicit lifetimes.
-- [ ] Register route-scoped Cubits as factories rather than singletons.
-- [ ] Use typed runtime argument objects or supported Injectable factory parameters for chat contexts, topic IDs, and practice session parameters.
-- [ ] Keep runtime argument objects free of repositories, container references, and Cubit instances.
-- [ ] Provide application-scoped Cubits through existing-instance providers with a single documented owner.
-- [ ] Provide route-scoped Cubits through `BlocProvider(create: ...)` so the provider owns disposal.
-- [ ] Remove manual Cubit construction, `late final` Cubit ownership, and corresponding manual `close()` calls from screens migrated to provider ownership.
-- [ ] Replace widget-level repository forwarding with `context.read`, `BlocBuilder`, `BlocSelector`, and `BlocListener` as appropriate.
-- [ ] Keep navigation and one-time UI side effects outside state builders.
-- [ ] Retain `StatefulWidget` only where local controllers, focus, scrolling, animation, or other transient UI state require it.
-- [ ] Ensure modal dialogs receive the existing appropriate Cubit without accidentally creating a duplicate instance.
-- [ ] Remove all remaining public repository getters from Cubits.
-- [ ] Remove obsolete application-scoped Catalog or Training observer Cubits if they no longer own a required Presentation responsibility; transfer necessary startup and retry behavior to the relevant repository and feature Cubits in the same change.
-- [ ] Verify theme, locale, and AI availability changes do not recreate route-scoped Cubits or erase active screen state.
-- [ ] Verify test fixtures create dependencies explicitly without relying on production fallback constructors.
+- [x] Register all remaining application-owned Cubits through Injectable with explicit lifetimes.
+- [x] Register route-scoped Cubits as factories rather than singletons.
+- [x] Use typed runtime argument objects or supported Injectable factory parameters for chat contexts, topic IDs, and practice session parameters.
+- [x] Keep runtime argument objects free of repositories, container references, and Cubit instances.
+- [x] Provide application-scoped Cubits through existing-instance providers with a single documented owner.
+- [x] Provide route-scoped Cubits through `BlocProvider(create: ...)` so the provider owns disposal.
+- [x] Remove manual Cubit construction, `late final` Cubit ownership, and corresponding manual `close()` calls from screens migrated to provider ownership.
+- [x] Replace widget-level repository forwarding with `context.read`, `BlocBuilder`, `BlocSelector`, and `BlocListener` as appropriate.
+- [x] Keep navigation and one-time UI side effects outside state builders.
+- [x] Retain `StatefulWidget` only where local controllers, focus, scrolling, animation, or other transient UI state require it.
+- [x] Ensure modal dialogs receive the existing appropriate Cubit without accidentally creating a duplicate instance.
+- [x] Remove all remaining public repository getters from Cubits.
+- [x] Remove obsolete application-scoped Catalog or Training observer Cubits if they no longer own a required Presentation responsibility; transfer necessary startup and retry behavior to the relevant repository and feature Cubits in the same change.
+- [x] Verify theme, locale, and AI availability changes do not recreate route-scoped Cubits or erase active screen state.
+- [x] Verify test fixtures create dependencies explicitly without relying on production fallback constructors.
 
 ### Task 17: Reduce the application router and composition root to their intended responsibilities
 

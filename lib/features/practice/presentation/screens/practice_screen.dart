@@ -21,15 +21,7 @@ import '../widgets/answer_card.dart';
 /// navigation. Answer records and progress observation use the shared Domain
 /// contracts so all screens observe the same durable progress snapshot.
 class PracticeScreen extends StatefulWidget {
-  const PracticeScreen({
-    super.key,
-    required this.createCubit,
-    required this.progress,
-    this.aiDisabled = false,
-  });
-
-  final PracticeCubit Function() createCubit;
-  final ProgressReader progress;
+  const PracticeScreen({super.key, this.aiDisabled = false});
 
   final bool aiDisabled;
 
@@ -38,7 +30,8 @@ class PracticeScreen extends StatefulWidget {
 }
 
 class _PracticeScreenState extends State<PracticeScreen> {
-  late final PracticeCubit _cubit = widget.createCubit();
+  PracticeCubit get _cubit => context.read<PracticeCubit>();
+  ProgressReader get _progress => context.read<ProgressReader>();
   final _answer = TextEditingController();
   final _rewrite = TextEditingController();
   final _scroll = ScrollController();
@@ -59,7 +52,6 @@ class _PracticeScreenState extends State<PracticeScreen> {
 
   @override
   void dispose() {
-    _cubit.close();
     _answer.dispose();
     _rewrite.dispose();
     _scroll.dispose();
@@ -85,7 +77,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
       '/chat/question/${_cubit.topic.id}/${_cubit.state.index}',
       extra: draft,
     );
-    if (!mounted || widget.progress.progress.scoreFor(_cubit.question) != 10) {
+    if (!mounted || _progress.progress.scoreFor(_cubit.question) != 10) {
       return;
     }
     _cubit.completeFromChat();
@@ -143,10 +135,10 @@ class _PracticeScreenState extends State<PracticeScreen> {
                     size: 19,
                   ),
                   StreamBuilder<TrainingProgress>(
-                    stream: widget.progress.updates,
-                    initialData: widget.progress.progress,
+                    stream: _progress.updates,
+                    initialData: _progress.progress,
                     builder: (context, snapshot) => Text(
-                      '${(snapshot.data ?? widget.progress.progress).points} XP',
+                      '${(snapshot.data ?? _progress.progress).points} XP',
                       style: TextStyle(
                         color: context.colors.accent,
                         fontWeight: FontWeight.w700,

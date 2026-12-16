@@ -1,9 +1,11 @@
 import 'package:bloc/bloc.dart';
+import 'package:injectable/injectable.dart';
 
 import '../../domain/entities/chat_summary.dart';
 import '../../domain/repositories/chat_history_access.dart';
 import 'chat_history_state.dart';
 
+@injectable
 class ChatHistoryCubit extends Cubit<ChatHistoryState> {
   ChatHistoryCubit(this._repository) : super(const ChatHistoryState());
 

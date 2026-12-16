@@ -11,7 +11,6 @@ import '../../../../l10n/l10n.dart';
 import '../../domain/entities/backup_document.dart';
 import '../../domain/entities/backup_failure.dart';
 import '../../domain/entities/backup_filename.dart';
-import '../../domain/repositories/backup_repository.dart';
 import '../cubit/backup_cubit.dart';
 import '../cubit/backup_state.dart';
 
@@ -198,12 +197,9 @@ class _ImportDialogState extends State<_ImportDialog> {
 class DataSettingsScreen extends StatefulWidget {
   const DataSettingsScreen({
     super.key,
-    required this.repository,
     required this.pickJsonFile,
     required this.shareJsonFile,
   });
-
-  final BackupRepository repository;
 
   /// Reads JSON from a user-picked file; `null` means the user canceled.
   final Future<String?> Function() pickJsonFile;
@@ -216,14 +212,8 @@ class DataSettingsScreen extends StatefulWidget {
 }
 
 class _DataSettingsScreenState extends State<DataSettingsScreen> {
-  late final BackupCubit _cubit = BackupCubit(widget.repository);
+  BackupCubit get _cubit => context.read<BackupCubit>();
   bool get _working => _cubit.isWorking;
-
-  @override
-  void dispose() {
-    _cubit.close();
-    super.dispose();
-  }
 
   Future<void> _exportQuestions() async {
     final result = _cubit.exportQuestions();

@@ -2,8 +2,10 @@ import 'package:devmate/features/catalog/domain/entities/interview_question.dart
 import 'package:devmate/features/catalog/domain/entities/interview_topic.dart';
 import 'package:devmate/features/practice/presentation/cubit/practice_cubit.dart';
 import 'package:devmate/features/practice/presentation/screens/practice_screen.dart';
+import 'package:devmate/features/training/domain/repositories/progress_repository.dart';
 import 'package:devmate/features/training/presentation/cubit/training_cubit.dart';
 import 'package:devmate/l10n/app_localizations.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -27,10 +29,12 @@ void main() {
       routes: [
         GoRoute(
           path: '/topic/:topicId/practice/:index',
-          builder: (context, state) => PracticeScreen(
-            createCubit: () => PracticeCubit(topic, 0, effectiveProgress),
-            progress: effectiveProgress,
-            aiDisabled: aiDisabled,
+          builder: (context, state) => RepositoryProvider<ProgressReader>.value(
+            value: effectiveProgress,
+            child: BlocProvider(
+              create: (_) => PracticeCubit(topic, 0, effectiveProgress),
+              child: PracticeScreen(aiDisabled: aiDisabled),
+            ),
           ),
         ),
         GoRoute(

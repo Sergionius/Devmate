@@ -14,9 +14,6 @@ import 'package:devmate/features/chat/domain/entities/topic_draft.dart';
 import 'package:devmate/features/chat/domain/repositories/chat_reply_parser.dart';
 import 'package:devmate/features/chat/domain/repositories/chat_session.dart';
 import 'package:devmate/features/chat/domain/repositories/chat_session_factory.dart';
-import 'package:devmate/features/chat/domain/usecases/apply_chat_draft.dart';
-import 'package:devmate/features/chat/domain/usecases/initialize_chat_session.dart';
-import 'package:devmate/features/chat/domain/usecases/send_chat_message.dart';
 import 'package:devmate/features/chat/presentation/cubit/chat_cubit.dart';
 import 'package:devmate/features/chat/presentation/cubit/chat_state.dart';
 import 'package:devmate/features/chat_history/domain/entities/chat_message.dart';
@@ -24,6 +21,7 @@ import 'package:devmate/features/chat_history/domain/entities/chat_summary.dart'
 import 'package:devmate/features/chat_history/domain/repositories/chat_history_access.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/fake_progress_repository.dart';
 import '../../support/memory_secure_storage.dart';
 
 class _Parser implements ChatReplyParser {
@@ -142,19 +140,18 @@ Future<ChatCubit> _makeCubit(
       (history == null
           ? const NewTopicCreationContext()
           : const FreeConversationContext(chatId: 'chat'));
+  final effectiveCatalog = catalog ?? CatalogRepositoryImpl(baseTopics: []);
+  final progress = FakeProgressRepository();
   final cubit = ChatCubit(
-    context: chatContext,
-    systemPrompt: '',
-    catalog: catalog,
+    ChatCubitParameters(context: chatContext, systemPrompt: ''),
+    settingsRepository: settings,
+    sessionFactory: sessionFactory,
+    catalog: effectiveCatalog,
+    catalogEditor: effectiveCatalog,
+    progress: progress,
+    answerRecorder: progress,
+    historyRepository: history ?? _History(),
     replyParser: parser ?? _Parser(),
-    initializeSession: InitializeChatSession(
-      settingsRepository: settings,
-      sessionFactory: sessionFactory,
-      catalog: catalog,
-      historyRepository: history,
-    ),
-    sendMessage: SendChatMessage(historyRepository: history),
-    applyChatDraft: ApplyChatDraft(catalog),
   );
   await cubit.loadSettings();
   return cubit;
@@ -243,17 +240,21 @@ void main() {
     final session = _Session();
     final settings = LlmSettingsRepository(storage: MemorySecureStorage());
     final factory = _Factory(session);
+    final catalog = CatalogRepositoryImpl(baseTopics: []);
+    final progress = FakeProgressRepository();
     final cubit = ChatCubit(
-      context: const FreeConversationContext(),
-      systemPrompt: '',
-      catalog: null,
-      replyParser: _Parser(),
-      initializeSession: InitializeChatSession(
-        settingsRepository: settings,
-        sessionFactory: factory,
+      const ChatCubitParameters(
+        context: FreeConversationContext(),
+        systemPrompt: '',
       ),
-      sendMessage: const SendChatMessage(),
-      applyChatDraft: const ApplyChatDraft(null),
+      settingsRepository: settings,
+      sessionFactory: factory,
+      catalog: catalog,
+      catalogEditor: catalog,
+      progress: progress,
+      answerRecorder: progress,
+      historyRepository: _History(),
+      replyParser: _Parser(),
     );
     await cubit.loadSettings();
     expect(cubit.state.phase, ChatPhase.ready);

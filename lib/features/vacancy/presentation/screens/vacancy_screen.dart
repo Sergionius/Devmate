@@ -11,13 +11,7 @@ import '../cubit/vacancy_cubit.dart';
 import '../cubit/vacancy_state.dart';
 
 class VacancyScreen extends StatefulWidget {
-  const VacancyScreen({
-    super.key,
-    required this.createCubit,
-    this.aiDisabled = false,
-  });
-
-  final VacancyCubit Function() createCubit;
+  const VacancyScreen({super.key, this.aiDisabled = false});
   final bool aiDisabled;
 
   @override
@@ -28,7 +22,7 @@ class _VacancyScreenState extends State<VacancyScreen> {
   final _vacancy = TextEditingController();
   final _title = TextEditingController();
   final _description = TextEditingController();
-  late final VacancyCubit _model = widget.createCubit();
+  VacancyCubit get _model => context.read<VacancyCubit>();
 
   @override
   void didUpdateWidget(VacancyScreen oldWidget) {
@@ -146,7 +140,6 @@ class _VacancyScreenState extends State<VacancyScreen> {
 
   @override
   void dispose() {
-    _model.close();
     _vacancy.dispose();
     _title.dispose();
     _description.dispose();

@@ -18,9 +18,7 @@ import '../cubit/settings_state.dart';
 /// the iOS selection haptic. Loading, persistence, and error handling stay
 /// outside the widget.
 class SettingsScreen extends StatelessWidget {
-  const SettingsScreen({super.key, required this.settings});
-
-  final SettingsCubit settings;
+  const SettingsScreen({super.key});
 
   void _selectionHaptic(BuildContext context) {
     if (!kIsWeb && Theme.of(context).platform == TargetPlatform.iOS) {
@@ -45,7 +43,6 @@ class SettingsScreen extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(24, 18, 24, 40),
           children: [
             BlocSelector<SettingsCubit, SettingsState, AppLanguage>(
-              bloc: settings,
               selector: (state) => state.language,
               builder: (context, language) => DevmateChoiceField<AppLanguage>(
                 label: context.l10n.settingsLanguage,
@@ -58,7 +55,7 @@ class SettingsScreen extends StatelessWidget {
                 onChanged: (value) {
                   if (value == language) return;
                   _selectionHaptic(context);
-                  settings.changeLanguage(value);
+                  context.read<SettingsCubit>().changeLanguage(value);
                 },
                 cancelLabel: context.l10n.cancelAction,
                 iosOutlined: true,
@@ -71,7 +68,6 @@ class SettingsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 24),
             BlocSelector<SettingsCubit, SettingsState, AppThemePreference>(
-              bloc: settings,
               selector: (state) => state.theme,
               builder: (context, theme) =>
                   DevmateChoiceField<AppThemePreference>(
@@ -84,7 +80,7 @@ class SettingsScreen extends StatelessWidget {
                     onChanged: (value) {
                       if (value == theme) return;
                       _selectionHaptic(context);
-                      settings.changeTheme(value);
+                      context.read<SettingsCubit>().changeTheme(value);
                     },
                     cancelLabel: context.l10n.cancelAction,
                     iosOutlined: true,
@@ -92,7 +88,6 @@ class SettingsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 24),
             BlocSelector<SettingsCubit, SettingsState, bool>(
-              bloc: settings,
               selector: (state) => state.aiDisabled,
               builder: (context, aiDisabled) => Column(
                 children: [
@@ -104,7 +99,7 @@ class SettingsScreen extends StatelessWidget {
                         final resolved = disabled ?? false;
                         if (resolved == aiDisabled) return;
                         _selectionHaptic(context);
-                        settings.setAiDisabled(resolved);
+                        context.read<SettingsCubit>().setAiDisabled(resolved);
                       },
                       title: Text(context.l10n.settingsDisableAi),
                     ),

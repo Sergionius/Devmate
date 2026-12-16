@@ -5,20 +5,24 @@ import 'package:devmate/core/design_system/design_system.dart';
 import 'package:devmate/core/errors/app_failure.dart';
 import 'package:devmate/core/result/result.dart';
 import 'package:devmate/features/ai_settings/data/repositories/llm_settings_repository.dart';
+import 'package:devmate/features/ai_settings/domain/repositories/ai_settings_repository.dart';
 import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
-import 'package:devmate/features/catalog/presentation/cubit/catalog_cubit.dart';
 import 'package:devmate/features/chat/data/datasources/llm_chat_provider.dart';
 import 'package:devmate/features/chat/data/repositories/chat_reply_parser_impl.dart';
 import 'package:devmate/features/chat/data/repositories/chat_session_factory_impl.dart';
 import 'package:devmate/features/chat/domain/entities/chat_context.dart';
+import 'package:devmate/features/chat/domain/repositories/chat_reply_parser.dart';
+import 'package:devmate/features/chat/domain/repositories/chat_session_factory.dart';
+import 'package:devmate/features/chat/presentation/cubit/chat_cubit.dart';
 import 'package:devmate/features/chat/presentation/screens/chat_screen.dart';
 import 'package:devmate/features/chat_history/data/repositories/chat_history_repository.dart';
 import 'package:devmate/features/chat_history/domain/entities/chat_message.dart';
 import 'package:devmate/features/chat_history/domain/entities/chat_summary.dart';
-import 'package:devmate/features/training/presentation/cubit/training_cubit.dart';
+import 'package:devmate/features/chat_history/domain/repositories/chat_history_access.dart';
 import 'package:devmate/l10n/app_localizations.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -30,6 +34,48 @@ import 'package:url_launcher_platform_interface/url_launcher_platform_interface.
 import '../support/fake_progress_repository.dart';
 import '../support/memory_secure_storage.dart';
 import '../support/test_chat_session.dart';
+
+class _UnusedChatHistory implements ChatHistoryAccess {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+Widget _chatScreen({
+  required String title,
+  ChatContext chatContext = const NewTopicCreationContext(),
+  required String systemPrompt,
+  required AiSettingsRepository settingsRepository,
+  required ChatSessionFactory sessionFactory,
+  required ChatReplyParser replyParser,
+  required String intro,
+  List<String> suggestions = const [],
+  String? initialQuestion,
+  String? initialInput,
+  ChatHistoryAccess? historyRepository,
+}) {
+  final catalog = CatalogRepositoryImpl(baseTopics: []);
+  final progress = FakeProgressRepository();
+  return BlocProvider(
+    create: (_) => ChatCubit(
+      ChatCubitParameters(context: chatContext, systemPrompt: systemPrompt),
+      settingsRepository: settingsRepository,
+      sessionFactory: sessionFactory,
+      catalog: catalog,
+      catalogEditor: catalog,
+      progress: progress,
+      answerRecorder: progress,
+      historyRepository: historyRepository ?? _UnusedChatHistory(),
+      replyParser: replyParser,
+    )..loadSettings(),
+    child: ChatScreen(
+      title: title,
+      intro: intro,
+      suggestions: suggestions,
+      initialQuestion: initialQuestion,
+      initialInput: initialInput,
+    ),
+  );
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -50,7 +96,7 @@ void main() {
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: ChatScreen(
+        home: _chatScreen(
           replyParser: const ChatReplyParserImpl(),
           title: 'AI',
           systemPrompt: 'sys',
@@ -75,13 +121,13 @@ void main() {
     tester,
   ) async {
     final catalog = CatalogRepositoryImpl();
-    final model = TrainingCubit(FakeProgressRepository());
+    final progress = FakeProgressRepository();
 
-    unawaited(model.load());
+    unawaited(progress.load());
     final router = createRouter(
-      model,
+      progress,
       LlmSettingsRepository(storage: MemorySecureStorage()),
-      CatalogCubit(catalog),
+      catalog,
       chatHistory: ChatHistoryRepository(
         openDatabase: () => databaseFactoryMemory.openDatabase('chat-cta-test'),
       ),
@@ -145,7 +191,7 @@ void main() {
         routes: [
           GoRoute(
             path: '/chat',
-            builder: (context, _) => ChatScreen(
+            builder: (context, _) => _chatScreen(
               replyParser: const ChatReplyParserImpl(),
               title: 'AI',
               systemPrompt: 'sys',
@@ -204,7 +250,7 @@ void main() {
         routes: [
           GoRoute(
             path: '/chat',
-            builder: (context, _) => ChatScreen(
+            builder: (context, _) => _chatScreen(
               replyParser: const ChatReplyParserImpl(),
               title: 'AI',
               systemPrompt: 'sys',
@@ -264,7 +310,7 @@ void main() {
           locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: ChatScreen(
+          home: _chatScreen(
             replyParser: const ChatReplyParserImpl(),
             title: 'Question 1',
             systemPrompt: 'sys',
@@ -299,7 +345,7 @@ void main() {
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: ChatScreen(
+        home: _chatScreen(
           replyParser: const ChatReplyParserImpl(),
           title: 'AI',
           systemPrompt: 'sys',
@@ -324,7 +370,7 @@ void main() {
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: ChatScreen(
+        home: _chatScreen(
           replyParser: const ChatReplyParserImpl(),
           title: 'AI',
           systemPrompt: 'sys',
@@ -383,7 +429,7 @@ void main() {
             locale: const Locale('en'),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
-            home: ChatScreen(
+            home: _chatScreen(
               replyParser: const ChatReplyParserImpl(),
               title: 'AI',
               systemPrompt: 'sys',
@@ -447,7 +493,7 @@ void main() {
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: ChatScreen(
+        home: _chatScreen(
           replyParser: const ChatReplyParserImpl(),
           title: 'AI',
           systemPrompt: 'sys',
@@ -489,7 +535,7 @@ void main() {
             locale: const Locale('en'),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
-            home: ChatScreen(
+            home: _chatScreen(
               replyParser: const ChatReplyParserImpl(),
               title: 'AI',
               systemPrompt: 'sys',
@@ -535,7 +581,7 @@ void main() {
             locale: const Locale('en'),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
-            home: ChatScreen(
+            home: _chatScreen(
               replyParser: const ChatReplyParserImpl(),
               title: 'AI',
               systemPrompt: 'sys',
@@ -588,7 +634,7 @@ void main() {
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: ChatScreen(
+        home: _chatScreen(
           replyParser: const ChatReplyParserImpl(),
           title: 'AI',
           systemPrompt: 'sys',
@@ -634,7 +680,7 @@ void main() {
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: ChatScreen(
+        home: _chatScreen(
           replyParser: const ChatReplyParserImpl(),
           title: 'AI',
           systemPrompt: 'sys',
@@ -667,7 +713,7 @@ void main() {
           locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: ChatScreen(
+          home: _chatScreen(
             replyParser: const ChatReplyParserImpl(),
             title: 'AI',
             systemPrompt: 'sys',
@@ -707,7 +753,7 @@ void main() {
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: ChatScreen(
+        home: _chatScreen(
           replyParser: const ChatReplyParserImpl(),
           title: 'AI',
           systemPrompt: 'sys',
@@ -762,7 +808,7 @@ void main() {
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: ChatScreen(
+        home: _chatScreen(
           replyParser: const ChatReplyParserImpl(),
           title: 'AI',
           systemPrompt: 'sys',
@@ -797,7 +843,7 @@ void main() {
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: ChatScreen(
+        home: _chatScreen(
           replyParser: const ChatReplyParserImpl(),
           title: 'AI',
           systemPrompt: 'sys',
@@ -843,7 +889,7 @@ void main() {
           locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: ChatScreen(
+          home: _chatScreen(
             replyParser: const ChatReplyParserImpl(),
             title: 'AI',
             systemPrompt: 'sys',
@@ -885,7 +931,7 @@ void main() {
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: ChatScreen(
+        home: _chatScreen(
           replyParser: const ChatReplyParserImpl(),
           title: 'AI',
           systemPrompt: 'sys',
@@ -926,7 +972,7 @@ void main() {
           locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: ChatScreen(
+          home: _chatScreen(
             replyParser: const ChatReplyParserImpl(),
             title: 'AI',
             systemPrompt: 'sys',
@@ -970,7 +1016,7 @@ void main() {
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: ChatScreen(
+        home: _chatScreen(
           replyParser: const ChatReplyParserImpl(),
           title: 'AI',
           systemPrompt: 'sys',
@@ -1019,7 +1065,7 @@ void main() {
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: ChatScreen(
+        home: _chatScreen(
           replyParser: const ChatReplyParserImpl(),
           title: 'AI',
           systemPrompt: 'sys',

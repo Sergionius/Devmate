@@ -9,27 +9,18 @@ import '../../../../l10n/l10n.dart';
 import '../../domain/entities/llm_error_kind.dart';
 import '../../domain/entities/llm_settings.dart';
 import '../../domain/entities/search_configuration.dart';
-import '../../domain/repositories/ai_settings_repository.dart';
-import '../../domain/repositories/connection_tester.dart';
 import '../cubit/ai_settings_cubit.dart';
 import '../cubit/ai_settings_state.dart';
 
 class AiSettingsScreen extends StatefulWidget {
-  const AiSettingsScreen({
-    super.key,
-    required this.settingsRepository,
-    required this.connectionTester,
-  });
-
-  final AiSettingsRepository settingsRepository;
-  final ConnectionTester connectionTester;
+  const AiSettingsScreen({super.key});
 
   @override
   State<AiSettingsScreen> createState() => _AiSettingsScreenState();
 }
 
 class _AiSettingsScreenState extends State<AiSettingsScreen> {
-  late final AiSettingsCubit _cubit;
+  AiSettingsCubit get _cubit => context.read<AiSettingsCubit>();
   LlmPreset get _preset => presetById(_cubit.state.presetId) ?? llmPresets.last;
   late final TextEditingController _baseUrl;
   late final TextEditingController _model;
@@ -51,10 +42,6 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
   @override
   void initState() {
     super.initState();
-    _cubit = AiSettingsCubit(
-      widget.settingsRepository,
-      widget.connectionTester,
-    );
     _baseUrl = TextEditingController();
     _model = TextEditingController();
     _apiKey = TextEditingController();
@@ -93,7 +80,6 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
 
   @override
   void dispose() {
-    _cubit.close();
     _baseUrl.dispose();
     _model.dispose();
     _apiKey.dispose();

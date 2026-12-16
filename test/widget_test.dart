@@ -6,11 +6,9 @@ import 'package:devmate/core/widgets/platform_ui.dart';
 import 'package:devmate/features/ai_settings/data/repositories/llm_settings_repository.dart';
 import 'package:devmate/features/catalog/data/datasources/question_catalog.dart';
 import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
-import 'package:devmate/features/catalog/presentation/cubit/catalog_cubit.dart';
 import 'package:devmate/features/settings/domain/entities/app_preferences.dart';
 import 'package:devmate/features/settings/domain/repositories/preferences_repository.dart';
 import 'package:devmate/features/settings/presentation/cubit/settings_cubit.dart';
-import 'package:devmate/features/training/presentation/cubit/training_cubit.dart';
 import 'package:devmate/l10n/app_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -74,17 +72,15 @@ void main() {
       final settingsPreferences = StaticPreferences();
       final otherPreferences = StaticPreferences();
       final settings = SettingsCubit(settingsPreferences);
-      final training = TrainingCubit(FakeProgressRepository());
-      final catalog = CatalogCubit(CatalogRepositoryImpl(baseTopics: []));
+      final progress = FakeProgressRepository();
+      final catalog = CatalogRepositoryImpl(baseTopics: []);
       addTearDown(settings.close);
-      addTearDown(training.close);
-      addTearDown(catalog.close);
       addTearDown(settingsPreferences.dispose);
       addTearDown(otherPreferences.dispose);
 
       expect(
         () => createRouter(
-          training,
+          progress,
           LlmSettingsRepository(),
           catalog,
           settings: settings,
@@ -102,14 +98,12 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-      final model = TrainingCubit(FakeProgressRepository());
-      await model.load();
+      final progress = FakeProgressRepository();
+      await progress.load();
       final app = DevmateApp(
-        training: model,
+        progressRepository: progress,
         llmSettings: LlmSettingsRepository(),
-        catalog: CatalogCubit(
-          CatalogRepositoryImpl(baseTopics: questionCatalogFor('en')),
-        ),
+        catalog: CatalogRepositoryImpl(baseTopics: questionCatalogFor('en')),
         locale: const Locale('en'),
       );
       await tester.pumpWidget(app);
@@ -153,14 +147,12 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       debugDevmateSimulateWeb = true;
       addTearDown(() => debugDevmateSimulateWeb = false);
-      final model = TrainingCubit(FakeProgressRepository());
-      await model.load();
+      final progress = FakeProgressRepository();
+      await progress.load();
       final app = DevmateApp(
-        training: model,
+        progressRepository: progress,
         llmSettings: LlmSettingsRepository(),
-        catalog: CatalogCubit(
-          CatalogRepositoryImpl(baseTopics: questionCatalogFor('en')),
-        ),
+        catalog: CatalogRepositoryImpl(baseTopics: questionCatalogFor('en')),
         locale: const Locale('en'),
       );
       await tester.pumpWidget(app);
@@ -178,14 +170,14 @@ void main() {
   testWidgets('practice deep link for an empty topic shows not found', (
     tester,
   ) async {
-    final model = TrainingCubit(FakeProgressRepository());
-    await model.load();
+    final progress = FakeProgressRepository();
+    await progress.load();
     final catalog = CatalogRepositoryImpl(baseTopics: []);
     final topic = await catalog.addUserTopic('Empty topic', '', []);
     final app = DevmateApp(
-      training: model,
+      progressRepository: progress,
       llmSettings: LlmSettingsRepository(),
-      catalog: CatalogCubit(catalog),
+      catalog: catalog,
       locale: const Locale('en'),
     );
     await tester.pumpWidget(app);
@@ -198,8 +190,8 @@ void main() {
   testWidgets('adds a topic manually as the last tile with AI disabled', (
     tester,
   ) async {
-    final model = TrainingCubit(FakeProgressRepository());
-    await model.load();
+    final progress = FakeProgressRepository();
+    await progress.load();
     final catalog = CatalogRepositoryImpl(baseTopics: questionCatalogFor('en'));
     tester.view.physicalSize = const Size(800, 1600);
     tester.view.devicePixelRatio = 1;
@@ -208,9 +200,9 @@ void main() {
     final preferences = StaticPreferences();
     await tester.pumpWidget(
       DevmateApp(
-        training: model,
+        progressRepository: progress,
         llmSettings: LlmSettingsRepository(),
-        catalog: CatalogCubit(catalog),
+        catalog: catalog,
         locale: const Locale('en'),
         settings: SettingsCubit(preferences, aiDisabled: true),
         preferences: preferences,
@@ -254,15 +246,12 @@ void main() {
     tester,
   ) async {
     final repository = FakeProgressRepository();
-    final model = TrainingCubit(repository);
-    await model.load();
+    await repository.load();
     await tester.pumpWidget(
       DevmateApp(
-        training: model,
+        progressRepository: repository,
         llmSettings: LlmSettingsRepository(),
-        catalog: CatalogCubit(
-          CatalogRepositoryImpl(baseTopics: questionCatalogFor('en')),
-        ),
+        catalog: CatalogRepositoryImpl(baseTopics: questionCatalogFor('en')),
         locale: const Locale('en'),
       ),
     );
@@ -315,8 +304,8 @@ void main() {
     await tester.tap(find.text('Consolidate · +5 XP'));
     await tester.pumpAndSettle();
 
-    expect(model.state.progress.completed, 1);
-    expect(model.state.progress.points, 5);
+    expect(repository.progress.completed, 1);
+    expect(repository.progress.points, 5);
     expect(repository.stored['fe-1'], 5);
     await tester.ensureVisible(find.text('Next question'));
     await tester.tap(find.text('Next question'));
@@ -329,17 +318,14 @@ void main() {
     tester,
   ) async {
     final repository = FakeProgressRepository();
-    final model = TrainingCubit(repository);
-    await model.load();
+    await repository.load();
     final preferences = StaticPreferences();
     final settings = SettingsCubit(preferences, language: AppLanguage.english);
     await tester.pumpWidget(
       DevmateApp(
-        training: model,
+        progressRepository: repository,
         llmSettings: LlmSettingsRepository(),
-        catalog: CatalogCubit(
-          CatalogRepositoryImpl(baseTopics: questionCatalogFor('en')),
-        ),
+        catalog: CatalogRepositoryImpl(baseTopics: questionCatalogFor('en')),
         settings: settings,
         preferences: preferences,
       ),
@@ -360,17 +346,14 @@ void main() {
     tester,
   ) async {
     final repository = FakeProgressRepository();
-    final model = TrainingCubit(repository);
-    await model.load();
+    await repository.load();
     final preferences = StaticPreferences();
     final settings = SettingsCubit(preferences);
     await tester.pumpWidget(
       DevmateApp(
-        training: model,
+        progressRepository: repository,
         llmSettings: LlmSettingsRepository(),
-        catalog: CatalogCubit(
-          CatalogRepositoryImpl(baseTopics: questionCatalogFor('en')),
-        ),
+        catalog: CatalogRepositoryImpl(baseTopics: questionCatalogFor('en')),
         settings: settings,
         preferences: preferences,
       ),

@@ -2,19 +2,23 @@ import 'dart:async';
 
 import 'package:bloc/bloc.dart';
 import 'package:flutter/foundation.dart';
+import 'package:injectable/injectable.dart';
 
 import '../../../../core/result/result.dart';
 import '../../domain/entities/app_preferences.dart';
 import '../../domain/repositories/preferences_repository.dart';
 import 'settings_state.dart';
 
+Future<void> disposeSettingsCubit(SettingsCubit cubit) => cubit.close();
+
 /// Application-scoped container for the global user preferences.
+@LazySingleton(dispose: disposeSettingsCubit)
 class SettingsCubit extends Cubit<SettingsState> {
   SettingsCubit(
     this._repository, {
-    AppLanguage? language,
-    AppThemePreference? theme,
-    bool? aiDisabled,
+    @ignoreParam AppLanguage? language,
+    @ignoreParam AppThemePreference? theme,
+    @ignoreParam bool? aiDisabled,
   }) : super(
          SettingsState(
            language: language ?? _repository.snapshot.language,

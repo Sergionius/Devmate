@@ -1,4 +1,5 @@
 import 'package:bloc/bloc.dart';
+import 'package:injectable/injectable.dart';
 
 import '../../../../core/result/result.dart';
 import '../../domain/entities/llm_error_kind.dart';
@@ -16,6 +17,7 @@ class AiSettingsValues {
   final SearchConfiguration search;
 }
 
+@injectable
 class AiSettingsCubit extends Cubit<AiSettingsState> {
   AiSettingsCubit(this._repository, this._connectionTester)
     : super(const AiSettingsState());

@@ -9,7 +9,7 @@ import 'package:devmate/features/ai_settings/domain/repositories/ai_settings_rep
 import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
 import 'package:devmate/features/catalog/domain/entities/interview_question.dart';
 import 'package:devmate/features/catalog/domain/entities/interview_topic.dart';
-import 'package:devmate/features/catalog/presentation/cubit/catalog_cubit.dart';
+import 'package:devmate/features/catalog/domain/repositories/catalog_repository.dart';
 import 'package:devmate/features/chat/data/datasources/llm_chat_provider.dart';
 import 'package:devmate/features/chat/data/repositories/chat_reply_parser_impl.dart';
 import 'package:devmate/features/chat/data/repositories/chat_session_factory_impl.dart';
@@ -20,27 +20,28 @@ import 'package:devmate/features/vacancy/presentation/cubit/vacancy_cubit.dart';
 import 'package:devmate/features/vacancy/presentation/screens/vacancy_screen.dart';
 import 'package:devmate/l10n/app_localizations.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/memory_secure_storage.dart';
 import '../support/test_chat_session.dart';
 
-VacancyScreen _vacancyScreen({
+Widget _vacancyScreen({
   required ChatReplyParser replyParser,
-  required CatalogCubit catalog,
+  required CatalogRepository catalog,
   required AiSettingsRepository settings,
   required ChatSessionFactory sessionFactory,
   bool aiDisabled = false,
-}) => VacancyScreen(
-  createCubit: () => VacancyCubit(
+}) => BlocProvider(
+  create: (_) => VacancyCubit(
     settings: settings,
-    catalog: catalog.repository,
-    catalogEditor: catalog.repository,
+    catalog: catalog,
+    catalogEditor: catalog,
     sessionFactory: sessionFactory,
     generateQuestions: GenerateVacancyQuestions(replyParser),
   ),
-  aiDisabled: aiDisabled,
+  child: VacancyScreen(aiDisabled: aiDisabled),
 );
 
 void main() {
@@ -53,7 +54,7 @@ void main() {
       supportedLocales: AppLocalizations.supportedLocales,
       home: _vacancyScreen(
         replyParser: const ChatReplyParserImpl(),
-        catalog: CatalogCubit(CatalogRepositoryImpl()),
+        catalog: CatalogRepositoryImpl(),
         settings: LlmSettingsRepository(storage: MemorySecureStorage()),
         sessionFactory: const ChatSessionFactoryImpl(),
         aiDisabled: aiDisabled,
@@ -97,18 +98,16 @@ void main() {
         supportedLocales: AppLocalizations.supportedLocales,
         home: _vacancyScreen(
           replyParser: const ChatReplyParserImpl(),
-          catalog: CatalogCubit(
-            CatalogRepositoryImpl(
-              baseTopics: [
-                InterviewTopic('existing', 'Flutter', 'UI', [
-                  const InterviewQuestion(
-                    'q',
-                    'What is a widget?',
-                    'An immutable description.',
-                  ),
-                ]),
-              ],
-            ),
+          catalog: CatalogRepositoryImpl(
+            baseTopics: [
+              InterviewTopic('existing', 'Flutter', 'UI', [
+                const InterviewQuestion(
+                  'q',
+                  'What is a widget?',
+                  'An immutable description.',
+                ),
+              ]),
+            ],
           ),
           settings: settings,
           sessionFactory: TestSessionFactory((_, _) => _PreviewSession()),
@@ -156,7 +155,7 @@ void main() {
         supportedLocales: AppLocalizations.supportedLocales,
         home: _vacancyScreen(
           replyParser: const ChatReplyParserImpl(),
-          catalog: CatalogCubit(CatalogRepositoryImpl()),
+          catalog: CatalogRepositoryImpl(),
           settings: settings,
           sessionFactory: TestSessionFactory(
             (_, _) => _PreviewSession(
@@ -206,7 +205,7 @@ void main() {
           supportedLocales: AppLocalizations.supportedLocales,
           home: _vacancyScreen(
             replyParser: const ChatReplyParserImpl(),
-            catalog: CatalogCubit(CatalogRepositoryImpl()),
+            catalog: CatalogRepositoryImpl(),
             settings: settings,
             sessionFactory: TestSessionFactory((_, _) => _PreviewSession()),
           ),
@@ -251,7 +250,7 @@ void main() {
         supportedLocales: AppLocalizations.supportedLocales,
         home: _vacancyScreen(
           replyParser: const ChatReplyParserImpl(),
-          catalog: CatalogCubit(CatalogRepositoryImpl()),
+          catalog: CatalogRepositoryImpl(),
           settings: settings,
           sessionFactory: TestSessionFactory((_, _) => session),
         ),
@@ -296,7 +295,7 @@ void main() {
         supportedLocales: AppLocalizations.supportedLocales,
         home: _vacancyScreen(
           replyParser: const ChatReplyParserImpl(),
-          catalog: CatalogCubit(CatalogRepositoryImpl()),
+          catalog: CatalogRepositoryImpl(),
           settings: settings,
           sessionFactory: TestSessionFactory((_, _) {
             generations++;

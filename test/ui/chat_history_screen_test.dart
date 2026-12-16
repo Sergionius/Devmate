@@ -2,15 +2,22 @@ import 'package:devmate/core/design_system/design_system.dart';
 import 'package:devmate/features/chat/data/datasources/llm_chat_provider.dart';
 import 'package:devmate/features/chat/data/mappers/chat_message_mapper.dart';
 import 'package:devmate/features/chat_history/data/repositories/chat_history_repository.dart';
+import 'package:devmate/features/chat_history/presentation/cubit/chat_history_cubit.dart';
 import 'package:devmate/features/chat_history/presentation/screens/chat_history_screen.dart';
 import 'package:devmate/l10n/app_localizations.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sembast/sembast_memory.dart';
 
 import '../support/result_helpers.dart';
+
+Widget _historyScreen(ChatHistoryRepository history) => BlocProvider(
+  create: (_) => ChatHistoryCubit(history)..load(),
+  child: const ChatHistoryScreen(),
+);
 
 void main() {
   testWidgets('empty history opens a new chat and back does not loop', (
@@ -31,10 +38,7 @@ void main() {
             ),
           ),
         ),
-        GoRoute(
-          path: '/chat/free',
-          builder: (_, _) => ChatHistoryScreen(repository: history),
-        ),
+        GoRoute(path: '/chat/free', builder: (_, _) => _historyScreen(history)),
         GoRoute(
           path: '/chat/free/:chatId',
           builder: (_, _) => const Scaffold(body: Text('Conversation')),
@@ -99,10 +103,7 @@ void main() {
     expect(chat, isNotNull);
     final router = GoRouter(
       routes: [
-        GoRoute(
-          path: '/',
-          builder: (_, _) => ChatHistoryScreen(repository: history),
-        ),
+        GoRoute(path: '/', builder: (_, _) => _historyScreen(history)),
         GoRoute(
           path: '/chat/free/:chatId',
           builder: (_, _) => const Scaffold(body: Text('Conversation')),
@@ -172,10 +173,7 @@ void main() {
       });
       final router = GoRouter(
         routes: [
-          GoRoute(
-            path: '/',
-            builder: (_, _) => ChatHistoryScreen(repository: history),
-          ),
+          GoRoute(path: '/', builder: (_, _) => _historyScreen(history)),
           GoRoute(
             path: '/chat/free/:chatId',
             builder: (_, _) => const Scaffold(body: Text('Conversation')),

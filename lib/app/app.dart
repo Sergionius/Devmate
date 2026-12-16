@@ -6,20 +6,24 @@ import '../core/design_system/design_system.dart';
 import '../core/platform/app_environment.dart';
 import '../features/ai_settings/domain/repositories/ai_settings_repository.dart';
 import '../features/ai_settings/domain/repositories/connection_tester.dart';
+import '../features/ai_settings/presentation/cubit/ai_settings_cubit.dart';
 import '../features/backup/data/repositories/backup_codec_impl.dart';
 import '../features/backup/domain/repositories/backup_codec.dart';
 import '../features/backup/domain/repositories/backup_repository.dart';
+import '../features/backup/presentation/cubit/backup_cubit.dart';
 import '../features/catalog/data/repositories/catalog_codec_impl.dart';
 import '../features/catalog/domain/entities/interview_topic.dart';
 import '../features/catalog/domain/repositories/catalog_codec.dart';
-import '../features/catalog/presentation/cubit/catalog_cubit.dart';
+import '../features/catalog/domain/repositories/catalog_repository.dart';
 import '../features/catalog/presentation/cubit/edit_topic_cubit.dart';
 import '../features/chat/data/repositories/chat_reply_parser_impl.dart';
 import '../features/chat/data/repositories/chat_session_factory_impl.dart';
 import '../features/chat/data/repositories/connection_tester_impl.dart';
 import '../features/chat/domain/repositories/chat_reply_parser.dart';
 import '../features/chat/domain/repositories/chat_session_factory.dart';
+import '../features/chat/presentation/cubit/chat_cubit.dart';
 import '../features/chat_history/data/repositories/chat_history_repository.dart';
+import '../features/chat_history/presentation/cubit/chat_history_cubit.dart';
 import '../features/home/presentation/cubit/home_cubit.dart';
 import '../features/practice/presentation/cubit/practice_cubit.dart';
 import '../features/search/presentation/cubit/search_cubit.dart';
@@ -29,7 +33,6 @@ import '../features/settings/presentation/cubit/settings_state.dart';
 import '../features/settings/presentation/preferences_locale.dart';
 import '../features/training/domain/repositories/progress_repository.dart';
 import '../features/training/presentation/cubit/topic_cubit.dart';
-import '../features/training/presentation/cubit/training_cubit.dart';
 import '../features/vacancy/presentation/cubit/vacancy_cubit.dart';
 import '../l10n/app_localizations.dart';
 import 'router.dart';
@@ -48,10 +51,10 @@ import 'router.dart';
 class DevmateApp extends StatelessWidget {
   DevmateApp({
     super.key,
-    required TrainingCubit training,
-    ProgressRepository? progressRepository,
+    required ProgressRepository progressRepository,
+
     required AiSettingsRepository llmSettings,
-    required CatalogCubit catalog,
+    required CatalogRepository catalog,
     SettingsCubit? settings,
     this.locale,
     this.chatHistory,
@@ -72,12 +75,15 @@ class DevmateApp extends StatelessWidget {
     practiceCubitFactory,
     SearchCubit Function()? searchCubitFactory,
     VacancyCubit Function()? vacancyCubitFactory,
+    AiSettingsCubit Function()? aiSettingsCubitFactory,
+    BackupCubit Function()? backupCubitFactory,
+    ChatHistoryCubit Function()? chatHistoryCubitFactory,
+    ChatCubit Function(ChatCubitParameters parameters)? chatCubitFactory,
   }) : _settings = settings,
        router = createRouter(
-         training,
+         progressRepository,
          llmSettings,
          catalog,
-         progressRepository: progressRepository ?? training.repository,
          settings: settings,
          chatHistory: chatHistory,
          connectionTester: connectionTester,
@@ -93,13 +99,19 @@ class DevmateApp extends StatelessWidget {
          practiceCubitFactory: practiceCubitFactory,
          searchCubitFactory: searchCubitFactory,
          vacancyCubitFactory: vacancyCubitFactory,
-       ) {
+         aiSettingsCubitFactory: aiSettingsCubitFactory,
+         backupCubitFactory: backupCubitFactory,
+         chatHistoryCubitFactory: chatHistoryCubitFactory,
+         chatCubitFactory: chatCubitFactory,
+       ),
+       _progress = progressRepository {
     environment?.attachRouter(router);
   }
 
   final GoRouter router;
   final AppEnvironment? environment;
   final Locale? locale;
+  final ProgressReader _progress;
 
   /// Application-scoped settings; `null` keeps the defaults (dark theme,
   /// system language) for tests that do not exercise preferences.
@@ -112,10 +124,17 @@ class DevmateApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hostTheme = environment?.preferredTheme;
-    if (hostTheme == null) return _buildApp(null);
-    return ValueListenableBuilder<ThemeMode?>(
-      valueListenable: hostTheme,
-      builder: (context, mode, _) => _buildApp(mode),
+    final app = hostTheme == null
+        ? _buildApp(null)
+        : ValueListenableBuilder<ThemeMode?>(
+            valueListenable: hostTheme,
+            builder: (context, mode, _) => _buildApp(mode),
+          );
+    return RepositoryProvider<ProgressReader>.value(
+      value: _progress,
+      child: _settings == null
+          ? app
+          : BlocProvider<SettingsCubit>.value(value: _settings, child: app),
     );
   }
 

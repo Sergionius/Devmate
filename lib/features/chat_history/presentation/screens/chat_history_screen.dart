@@ -9,33 +9,24 @@ import '../../../../core/design_system/design_system.dart';
 import '../../../../core/widgets/platform_ui.dart';
 import '../../../../l10n/l10n.dart';
 import '../../domain/entities/chat_summary.dart';
-import '../../domain/repositories/chat_history_access.dart';
 import '../cubit/chat_history_cubit.dart';
 import '../cubit/chat_history_state.dart';
 
 class ChatHistoryScreen extends StatefulWidget {
-  const ChatHistoryScreen({super.key, required this.repository});
-
-  final ChatHistoryAccess repository;
+  const ChatHistoryScreen({super.key});
 
   @override
   State<ChatHistoryScreen> createState() => _ChatHistoryScreenState();
 }
 
 class _ChatHistoryScreenState extends State<ChatHistoryScreen> {
-  late final ChatHistoryCubit _cubit;
+  ChatHistoryCubit get _cubit => context.read<ChatHistoryCubit>();
   bool _checkedInitialHistory = false;
 
   @override
   void initState() {
     super.initState();
-    _cubit = ChatHistoryCubit(widget.repository)..load();
-  }
-
-  @override
-  void dispose() {
-    _cubit.close();
-    super.dispose();
+    _cubit.load();
   }
 
   void _reload() => _cubit.load();

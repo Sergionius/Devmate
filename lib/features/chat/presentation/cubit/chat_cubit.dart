@@ -2,34 +2,66 @@ import 'dart:async';
 
 import 'package:bloc/bloc.dart';
 import 'package:flutter/services.dart';
+import 'package:injectable/injectable.dart';
 
 import '../../../../core/errors/app_failure.dart';
 import '../../../../core/result/result.dart';
+import '../../../ai_settings/domain/repositories/ai_settings_repository.dart';
+import '../../../catalog/domain/repositories/catalog_editor.dart';
 import '../../../catalog/domain/repositories/catalog_reader.dart';
 import '../../../chat_history/domain/entities/chat_message.dart';
+import '../../../chat_history/domain/repositories/chat_history_access.dart';
+import '../../../training/domain/repositories/progress_repository.dart';
 import '../../domain/entities/chat_context.dart';
 import '../../domain/entities/topic_draft.dart';
 import '../../domain/repositories/chat_reply_parser.dart';
 import '../../domain/repositories/chat_session.dart';
+import '../../domain/repositories/chat_session_factory.dart';
 import '../../domain/usecases/apply_chat_draft.dart';
 import '../../domain/usecases/initialize_chat_session.dart';
 import '../../domain/usecases/send_chat_message.dart';
 import 'chat_state.dart';
 
-class ChatCubit extends Cubit<ChatState> {
-  ChatCubit({
+class ChatCubitParameters {
+  const ChatCubitParameters({
     required this.context,
     required this.systemPrompt,
-    required this.catalog,
-    required this.replyParser,
-    required this._initializeSession,
-    required this._sendMessage,
-    required this._applyChatDraft,
-  }) : super(const ChatState());
+  });
 
   final ChatContext context;
   final String systemPrompt;
-  final CatalogReader? catalog;
+}
+
+@injectable
+class ChatCubit extends Cubit<ChatState> {
+  ChatCubit(
+    @factoryParam ChatCubitParameters parameters, {
+    required AiSettingsRepository settingsRepository,
+    required ChatSessionFactory sessionFactory,
+    required CatalogReader catalog,
+    required CatalogEditor catalogEditor,
+    required ProgressReader progress,
+    required QuestionAnswerRecorder answerRecorder,
+    required ChatHistoryAccess historyRepository,
+    required this.replyParser,
+  }) : context = parameters.context,
+       systemPrompt = parameters.systemPrompt,
+       _catalog = catalog,
+       _initializeSession = InitializeChatSession(
+         settingsRepository: settingsRepository,
+         sessionFactory: sessionFactory,
+         catalog: catalog,
+         progress: progress,
+         answerRecorder: answerRecorder,
+         historyRepository: historyRepository,
+       ),
+       _sendMessage = SendChatMessage(historyRepository: historyRepository),
+       _applyChatDraft = ApplyChatDraft(catalogEditor),
+       super(const ChatState());
+
+  final ChatContext context;
+  final String systemPrompt;
+  final CatalogReader _catalog;
   final ChatReplyParser replyParser;
   final InitializeChatSession _initializeSession;
   final SendChatMessage _sendMessage;
@@ -47,7 +79,7 @@ class ChatCubit extends Cubit<ChatState> {
 
   String? get appendTopicTitle => context.extensionTopicId == null
       ? null
-      : catalog?.topicById(context.extensionTopicId!)?.title ??
+      : _catalog.topicById(context.extensionTopicId!)?.title ??
             context.extensionTopicId;
 
   String? get retryPrompt {
@@ -190,9 +222,7 @@ class ChatCubit extends Cubit<ChatState> {
   }
 
   void _parseReplyActions(ChatSessionPort session) {
-    if (catalog == null ||
-        session.messages.isEmpty ||
-        session.messages.last.failed) {
+    if (session.messages.isEmpty || session.messages.last.failed) {
       return;
     }
     final reply = session.messages.last.text;

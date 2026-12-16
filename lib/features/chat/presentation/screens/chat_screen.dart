@@ -19,19 +19,9 @@ import '../../../../core/errors/failure_localization.dart';
 import '../../../../core/widgets/platform_ui.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../ai_settings/domain/entities/llm_error_kind.dart';
-import '../../../ai_settings/domain/repositories/ai_settings_repository.dart';
-import '../../../catalog/domain/repositories/catalog_editor.dart';
-import '../../../catalog/domain/repositories/catalog_reader.dart';
 import '../../../chat_history/domain/entities/chat_message.dart';
-import '../../../chat_history/domain/repositories/chat_history_access.dart';
-import '../../../training/domain/repositories/progress_repository.dart';
-import '../../domain/entities/chat_context.dart';
 import '../../domain/entities/topic_draft.dart';
 import '../../domain/repositories/chat_reply_parser.dart';
-import '../../domain/repositories/chat_session_factory.dart';
-import '../../domain/usecases/apply_chat_draft.dart';
-import '../../domain/usecases/initialize_chat_session.dart';
-import '../../domain/usecases/send_chat_message.dart';
 import '../cubit/chat_cubit.dart';
 import '../cubit/chat_state.dart';
 import '../widgets/reply_preview.dart';
@@ -40,40 +30,17 @@ class ChatScreen extends StatefulWidget {
   const ChatScreen({
     super.key,
     required this.title,
-    this.chatContext = const NewTopicCreationContext(),
-    required this.systemPrompt,
-    required this.settingsRepository,
-    required this.sessionFactory,
-    required this.replyParser,
     required this.intro,
     this.suggestions = const [],
-    this.catalog,
-    this.catalogEditor,
-    this.answerRecorder,
     this.initialQuestion,
     this.initialInput,
-    this.progress,
-    this.historyRepository,
   });
 
   final String title;
-  final ChatContext chatContext;
-  final String systemPrompt;
-  final AiSettingsRepository settingsRepository;
-
-  final CatalogReader? catalog;
-  final CatalogEditor? catalogEditor;
-
-  final QuestionAnswerRecorder? answerRecorder;
+  final String intro;
+  final List<String> suggestions;
   final String? initialQuestion;
   final String? initialInput;
-  final ProgressReader? progress;
-  final List<String> suggestions;
-  final String intro;
-
-  final ChatSessionFactory sessionFactory;
-  final ChatReplyParser replyParser;
-  final ChatHistoryAccess? historyRepository;
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -88,7 +55,7 @@ class _ChatScreenState extends State<ChatScreen> {
   bool _messagesVisible = false;
   bool _settingsOpen = false;
   int _settleRevision = 0;
-  late final ChatCubit _chatCubit;
+  ChatCubit get _chatCubit => context.read<ChatCubit>();
   ChatMessage? _questionContext;
 
   @override
@@ -101,28 +68,6 @@ class _ChatScreenState extends State<ChatScreen> {
         text: widget.initialQuestion!,
       );
     }
-
-    _chatCubit = ChatCubit(
-      context: widget.chatContext,
-      systemPrompt: widget.systemPrompt,
-      catalog: widget.catalog,
-      replyParser: widget.replyParser,
-      initializeSession: InitializeChatSession(
-        settingsRepository: widget.settingsRepository,
-        sessionFactory: widget.sessionFactory,
-        catalog: widget.catalog,
-        progress: widget.progress,
-        answerRecorder: widget.answerRecorder,
-        historyRepository: widget.historyRepository,
-      ),
-      sendMessage: SendChatMessage(historyRepository: widget.historyRepository),
-      applyChatDraft: ApplyChatDraft(
-        widget.catalogEditor ??
-            (widget.catalog is CatalogEditor
-                ? widget.catalog as CatalogEditor
-                : null),
-      ),
-    )..loadSettings();
   }
 
   Future<void> _openSettings() async {
@@ -194,7 +139,7 @@ class _ChatScreenState extends State<ChatScreen> {
   void _showOutcomeNotice(ChatSaveOutcome outcome) {
     final message = switch (outcome) {
       ChatSaveOutcome.contentAdded =>
-        widget.chatContext.extensionTopicId == null
+        _chatCubit.context.extensionTopicId == null
             ? context.l10n.createAddTopicSuccess
             : context.l10n.appendAddedSuccess(_chatCubit.appendTopicTitle!),
       ChatSaveOutcome.answerReplaced => context.l10n.answerReplaced,
@@ -215,7 +160,7 @@ class _ChatScreenState extends State<ChatScreen> {
       title: Text(widget.title, overflow: TextOverflow.ellipsis),
       automaticallyImplyLeading: !kIsWeb,
       actions: [
-        if (kIsWeb && widget.chatContext.conversationId != null)
+        if (kIsWeb && _chatCubit.context.conversationId != null)
           IconButton(
             tooltip: context.l10n.freeChatTitle,
             onPressed: () => context.go('/chat/free'),
@@ -232,7 +177,6 @@ class _ChatScreenState extends State<ChatScreen> {
       ],
     ),
     body: BlocConsumer<ChatCubit, ChatState>(
-      bloc: _chatCubit,
       listenWhen: (previous, current) => previous.messages != current.messages,
       listener: (context, state) => _followLatestIfNeeded(),
       buildWhen: (previous, current) =>
@@ -288,16 +232,16 @@ class _ChatScreenState extends State<ChatScreen> {
                     : _buildMessages(),
               ),
               if (_chatCubit.state.answerUpdate != null &&
-                  widget.chatContext.editableQuestionId != null)
+                  _chatCubit.context.editableQuestionId != null)
                 _AnswerUpdateCard(
                   update: _chatCubit.state.answerUpdate!,
                   onApply: _replaceAnswer,
                 ),
-              if (_chatCubit.state.draft != null && widget.catalog != null)
+              if (_chatCubit.state.draft != null)
                 _TopicDraftCard(
                   draft: _chatCubit.state.draft!,
                   saving: _chatCubit.state.draftSaving,
-                  appendTitle: widget.chatContext.extensionTopicId == null
+                  appendTitle: _chatCubit.context.extensionTopicId == null
                       ? null
                       : _chatCubit.appendTopicTitle,
                   onAdd: _applyDraft,
@@ -441,7 +385,7 @@ class _ChatScreenState extends State<ChatScreen> {
         child: _Bubble(
           message: message,
           streaming: streaming,
-          replyParser: widget.replyParser,
+          replyParser: _chatCubit.replyParser,
         ),
       ),
       if (!streaming && _messageText(message).isNotEmpty)
@@ -581,7 +525,6 @@ class _ChatScreenState extends State<ChatScreen> {
             return _messageItem(message, streaming: false, retryable: false);
           }
           return BlocSelector<ChatCubit, ChatState, ChatMessage?>(
-            bloc: _chatCubit,
             selector: (state) =>
                 state.messages.isEmpty ? null : state.messages.last,
             builder: (context, latest) => _messageItem(
@@ -669,7 +612,6 @@ class _ChatScreenState extends State<ChatScreen> {
     _messageScroll.dispose();
     _input.dispose();
     _inputFocus.dispose();
-    _chatCubit.close();
     super.dispose();
   }
 }

@@ -27,8 +27,6 @@ class CatalogCubit extends Cubit<CatalogState> {
   /// Catalog storage behind this cubit; screens, AI tools and backup
   /// consumers share the same instance so every mutation is observable
   /// through this cubit's state.
-  CatalogRepository get repository => _repository;
-
   /// Reads user topics, extras and overrides from storage into the state.
   Future<void> load() async {
     await _repository.load();

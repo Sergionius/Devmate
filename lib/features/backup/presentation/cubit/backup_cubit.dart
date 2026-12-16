@@ -1,4 +1,5 @@
 import 'package:bloc/bloc.dart';
+import 'package:injectable/injectable.dart';
 
 import '../../../../core/result/result.dart';
 import '../../domain/entities/backup_document.dart';
@@ -6,6 +7,7 @@ import '../../domain/entities/backup_failure.dart';
 import '../../domain/repositories/backup_repository.dart';
 import 'backup_state.dart';
 
+@injectable
 class BackupCubit extends Cubit<BackupState> {
   BackupCubit(this._repository) : super(const BackupState());
 

@@ -30,10 +30,6 @@ class TrainingCubit extends Cubit<TrainingState> {
   /// being queued as another answer action.
   bool _recording = false;
 
-  /// Shared repository retained for legacy composition/test adapters; new
-  /// consumers should receive the narrow Domain capability they need.
-  ProgressRepository get repository => _repository;
-
   /// Reads persisted scores, dropping entries for questions no longer in the
   /// catalog. A failed read preserves the current snapshot and reports a
   /// failed result.

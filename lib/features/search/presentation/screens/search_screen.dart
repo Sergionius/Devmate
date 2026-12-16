@@ -12,9 +12,7 @@ import '../cubit/search_state.dart';
 /// into the screen-scoped [SearchCubit], which publishes results and
 /// refreshes them when the shared catalog changes.
 class SearchScreen extends StatefulWidget {
-  const SearchScreen({super.key, required this.createCubit});
-
-  final SearchCubit Function() createCubit;
+  const SearchScreen({super.key});
 
   @override
   State<SearchScreen> createState() => _SearchScreenState();
@@ -22,7 +20,7 @@ class SearchScreen extends StatefulWidget {
 
 class _SearchScreenState extends State<SearchScreen> {
   final _controller = TextEditingController();
-  late final SearchCubit _cubit = widget.createCubit();
+  SearchCubit get _cubit => context.read<SearchCubit>();
 
   @override
   void initState() {
@@ -36,7 +34,6 @@ class _SearchScreenState extends State<SearchScreen> {
   void dispose() {
     _controller.removeListener(_onQueryChanged);
     _controller.dispose();
-    _cubit.close();
     super.dispose();
   }
 
