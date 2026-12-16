@@ -195,7 +195,10 @@ GoRouter createRouter(GetIt container) {
               ? null
               : topic.questions[index];
           if (question == null) return const NotFoundScreen();
-          final draft = state.extra is String ? state.extra! as String : '';
+          final draft = switch (state.extra) {
+            String value => value,
+            _ => '',
+          };
           return ChatRouteContent.discussQuestion(
             question: question,
             questionNumber: index + 1,

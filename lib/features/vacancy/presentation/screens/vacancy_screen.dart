@@ -58,9 +58,10 @@ class _VacancyScreenState extends State<VacancyScreen> {
     }
     await _cubit.generate(_vacancy.text, context.l10n.vacancyInstruction);
     if (!mounted) return;
-    if (_cubit.state.draft != null) {
-      _title.text = _cubit.state.draft!.title ?? '';
-      _description.text = _cubit.state.draft!.description ?? '';
+    final draft = _cubit.state.draft;
+    if (draft != null) {
+      _title.text = draft.title ?? '';
+      _description.text = draft.description ?? '';
     }
   }
 
@@ -206,10 +207,10 @@ class _VacancyScreenState extends State<VacancyScreen> {
                     ),
                   ),
                 ],
-                if (state.error != null) ...[
+                if (state.error case final error?) ...[
                   const SizedBox(height: 16),
                   Text(
-                    switch (state.error!) {
+                    switch (error) {
                       VacancyFailure.notConfigured =>
                         context.l10n.vacancyKeyRequired,
                       VacancyFailure.generation =>

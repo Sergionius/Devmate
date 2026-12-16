@@ -87,7 +87,12 @@ class _PracticeScreenState extends State<PracticeScreen> {
 
   void _next() {
     if (!_cubit.hasNext) {
-      Navigator.of(context).pop();
+      final topicPath = '/topic/${_cubit.topic.id}';
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        context.go(topicPath);
+      }
       return;
     }
     _cubit.advance();

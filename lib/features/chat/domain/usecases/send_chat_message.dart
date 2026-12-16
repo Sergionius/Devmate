@@ -113,7 +113,9 @@ class SendChatMessage {
           conversationId,
           messages,
         );
-        if (result.isFailure) return Result.failure(result.failureOrNull!);
+        if (result case Failure<void>(:final failure)) {
+          return Result.failure(failure);
+        }
       } else {
         final result = await history.saveMessages(conversationId, messages);
         if (result.isFailure) return result;

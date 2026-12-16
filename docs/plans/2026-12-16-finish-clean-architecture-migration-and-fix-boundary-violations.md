@@ -690,20 +690,20 @@ Treat these results as a baseline for comparison, not as proof that the remainin
 - Modify: `test/ui/vacancy_screen_test.dart`
 - Modify: `test/widget_test.dart`
 
-- [ ] Replace the PracticeScreen page-level `Navigator.of(context).pop()` with GoRouter navigation.
-- [ ] Verify the final-question exit behavior when practice was opened through normal navigation and when reached through a direct URL.
-- [ ] Preserve the existing intended destination when there is no previous page to pop.
-- [ ] Use `context.push`, `context.go`, `context.pop`, or the corresponding GoRouter API for GoRouter-managed application pages.
-- [ ] Retain `Navigator.pop` for Flutter-managed dialogs, modal sheets, Cupertino action sheets, and form result dismissal.
-- [ ] Verify modal dismissal uses the appropriate modal context and preserves returned values.
-- [ ] Audit forced null assertions in handwritten application, Domain, and Presentation code.
-- [ ] Replace avoidable assertions on repeatedly accessed nullable state properties with local promoted values or Dart patterns.
-- [ ] Replace unsafe typed-result extraction with exhaustive success and failure handling.
-- [ ] Simplify nullable route-extra extraction without redundant forced assertions or casts.
-- [ ] Preserve established route parameter validation and existing unknown-route behavior.
-- [ ] Retain narrowly justified framework assertions only where a documented invariant guarantees the value and a safer representation would not improve correctness.
-- [ ] Do not introduce fallback values that conceal invalid required business data.
-- [ ] Verify application back navigation, nested routes, browser URL behavior, platform back handling, swipe-back gestures, and modal return values.
+- [x] Replace the PracticeScreen page-level `Navigator.of(context).pop()` with GoRouter navigation.
+- [x] Verify the final-question exit behavior when practice was opened through normal navigation and when reached through a direct URL.
+- [x] Preserve the existing intended destination when there is no previous page to pop.
+- [x] Use `context.push`, `context.go`, `context.pop`, or the corresponding GoRouter API for GoRouter-managed application pages.
+- [x] Retain `Navigator.pop` for Flutter-managed dialogs, modal sheets, Cupertino action sheets, and form result dismissal.
+- [x] Verify modal dismissal uses the appropriate modal context and preserves returned values.
+- [x] Audit forced null assertions in handwritten application, Domain, and Presentation code.
+- [x] Replace avoidable assertions on repeatedly accessed nullable state properties with local promoted values or Dart patterns.
+- [x] Replace unsafe typed-result extraction with exhaustive success and failure handling.
+- [x] Simplify nullable route-extra extraction without redundant forced assertions or casts.
+- [x] Preserve established route parameter validation and existing unknown-route behavior.
+- [x] Retain narrowly justified framework assertions only where a documented invariant guarantees the value and a safer representation would not improve correctness.
+- [x] Do not introduce fallback values that conceal invalid required business data.
+- [x] Verify application back navigation, nested routes, browser URL behavior, platform back handling, swipe-back gestures, and modal return values.
 
 ### Task 15: Simplify DevmateApp and organize route composition
 
@@ -1341,3 +1341,10 @@ Test harness ownership: `test/support/test_app.dart` (`testAppWidgets`) creates 
 ### Independently-compilable task sequencing (Task 1 item 13)
 
 Interfaces must change together with their consumers; the inventory above fixes the blast radius for each subsequent task: changing `CatalogRepository`/`load()` (Tasks 2, 7) touches bootstrap, obsolete `CatalogCubit`, impl internals, and the listed fixture tests; changing `ProgressReader.load()`/initialization (Task 4) touches bootstrap, `HomeCubit`, `BackupCoordinator`, `chat_tools`, `FakeProgressRepository`, and `training_cubit_test`; moving practice progress ownership (Task 5) touches `PracticeCubit` ctor call sites in `practice_cubit_test.dart`, `practice_discuss_test.dart`, `visual_test.dart`, `test_app.dart`, `injection_test.dart`, and generated `injection.config.dart` (regenerate via `dart run build_runner build` after any Injectable/Freezed change); removing obsolete Cubits (Task 6) deletes the five migration targets above in the same commit as their test migrations; startup ownership (Task 3) must update both `test_app.dart` and `integration_test/app_smoke_test.dart` in the same change. No contradicting prerequisite was found; no Scope deviations were necessary.
+
+### Task 14 verification
+
+- Practice final-question exit now uses GoRouter: pop to the originating topic when a page exists, otherwise navigate to the topic URL. Added coverage for both pushed navigation and direct-URL entry.
+- Kept `Navigator.pop` for Flutter-managed modals/forms. Replaced redundant assertions in Vacancy state handling, route extras, chat send result extraction, and backup restoration result/payload handling with local promotions or typed pattern matching. Route path parameters and `_transitionPage`'s `ModalRoute` assertion remain tied to GoRouter/framework invariants; existing unknown-route behavior is unchanged.
+- Validation passed: focused practice/navigation suites (`practice_discuss_test.dart`, `swipe_back_test.dart`, `chat_screen_test.dart`, `vacancy_screen_test.dart`, `widget_test.dart`); `dart format --output=none --set-exit-if-changed lib test tools integration_test`; `flutter analyze --no-pub`; `dart run tools/check_architecture.dart` (142 Dart files); `git diff --check`.
+- Limitations: no device or manual browser URL/platform-back run was performed. Automated coverage exercised direct URL vs pushed practice entry, GoRouter swipe-back, and modal flows.

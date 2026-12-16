@@ -156,10 +156,12 @@ class BackupCoordinator implements BackupRepository {
         if (restoredProgress.isFailure) {
           return _restoreFailure(restoredProgress, mutationStarted);
         }
-        if (backup.chats != null) {
-          final chats = await chatHistory?.import(backup.chats!, merge: true);
-          if (chats?.isFailure ?? false) {
-            return _restoreFailure(chats!, mutationStarted);
+        final backupChats = backup.chats;
+        final history = chatHistory;
+        if (backupChats != null && history != null) {
+          final chats = await history.import(backupChats, merge: true);
+          if (chats.isFailure) {
+            return _restoreFailure(chats, mutationStarted);
           }
         }
         return Result.voidSuccess();
@@ -174,25 +176,33 @@ class BackupCoordinator implements BackupRepository {
       if (progressResult.isFailure) {
         return _restoreFailure(progressResult, mutationStarted);
       }
-      final preferencesResult = await preferences?.restoreBackup(
-        backup.preferences,
-      );
-      if (preferencesResult?.isFailure ?? false) {
-        return _restoreFailure(preferencesResult!, mutationStarted);
+      final preferenceRepository = preferences;
+      if (preferenceRepository != null) {
+        final preferencesResult = await preferenceRepository.restoreBackup(
+          backup.preferences,
+        );
+        if (preferencesResult.isFailure) {
+          return _restoreFailure(preferencesResult, mutationStarted);
+        }
       }
-      if (backup.chats != null) {
-        final chats = await chatHistory?.import(backup.chats!, merge: false);
-        if (chats?.isFailure ?? false) {
-          return _restoreFailure(chats!, mutationStarted);
+      final backupChats = backup.chats;
+      final history = chatHistory;
+      if (backupChats != null && history != null) {
+        final chats = await history.import(backupChats, merge: false);
+        if (chats.isFailure) {
+          return _restoreFailure(chats, mutationStarted);
         }
       }
       final ai = backup.ai;
       if (ai != null && !ai.isEmpty) {
         final currentResult = await aiSettings.load();
-        if (currentResult case Failure<LlmSettings>(:final failure)) {
-          return _partial(failure, mutationStarted);
+        late final LlmSettings current;
+        switch (currentResult) {
+          case Success<LlmSettings>(:final value):
+            current = value;
+          case Failure<LlmSettings>(:final failure):
+            return _partial(failure, mutationStarted);
         }
-        final current = (currentResult as Success<LlmSettings>).value;
         final saveResult = await aiSettings.save(
           current.copyWith(
             baseUrl: ai.baseUrl ?? current.baseUrl,
@@ -212,7 +222,10 @@ class BackupCoordinator implements BackupRepository {
   }
 
   Result<void> _restoreFailure<T>(Result<T> result, bool mutationStarted) =>
-      _partial(result.failureOrNull!, mutationStarted);
+      switch (result) {
+        Failure<T>(:final failure) => _partial(failure, mutationStarted),
+        Success<T>() => throw StateError('Expected a failed restore result'),
+      };
 
   Result<void> _partial(AppFailure failure, bool mutationStarted) =>
       mutationStarted && failure.code == AppFailureCode.storageWrite

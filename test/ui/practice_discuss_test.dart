@@ -18,12 +18,29 @@ void main() {
   Future<GoRouter> pumpPractice(
     WidgetTester tester, {
     bool aiDisabled = false,
+    bool directUrl = true,
     FakeProgressRepository? progress,
   }) async {
     final effectiveProgress = progress ?? FakeProgressRepository();
     final router = GoRouter(
-      initialLocation: '/topic/t1/practice/0',
+      initialLocation: directUrl ? '/topic/t1/practice/0' : '/topic/t1',
       routes: [
+        GoRoute(
+          path: '/topic/:topicId',
+          builder: (context, state) => Scaffold(
+            body: Center(
+              child: Column(
+                children: [
+                  const Text('topic-page-marker'),
+                  TextButton(
+                    onPressed: () => context.push('/topic/t1/practice/0'),
+                    child: const Text('Start practice'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
         GoRoute(
           path: '/topic/:topicId/practice/:index',
           builder: (context, state) => BlocProvider(
@@ -120,6 +137,26 @@ void main() {
     expect(find.text('question-chat-marker'), findsOneWidget);
     expect(find.text('draft:Rewrite draft'), findsOneWidget);
   });
+
+  testWidgets(
+    'final question exits to its topic from normal and direct entry',
+    (tester) async {
+      for (final directUrl in [false, true]) {
+        final router = await pumpPractice(tester, directUrl: directUrl);
+        if (!directUrl) await tapVisible(tester, find.text('Start practice'));
+        await tester.enterText(
+          find.byKey(const Key('answer-field')),
+          'My answer',
+        );
+        await tapVisible(tester, find.text('Compare with reference'));
+        await tapVisible(tester, find.text('Knew it · +10 XP'));
+        await tester.pumpAndSettle();
+        await tapVisible(tester, find.text('Back to topic'));
+        expect(find.text('topic-page-marker'), findsOneWidget);
+        expect(router.routeInformationProvider.value.uri.path, '/topic/t1');
+      }
+    },
+  );
 
   testWidgets(
     'completion in chat shows success and XP on return without advancing',
