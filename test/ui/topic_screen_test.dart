@@ -1,8 +1,8 @@
 import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
-import 'package:devmate/features/catalog/presentation/cubit/catalog_cubit.dart';
-import 'package:devmate/features/catalog/presentation/screens/topic_screen.dart';
-import 'package:devmate/features/training/presentation/cubit/training_cubit.dart';
+import 'package:devmate/features/training/presentation/cubit/topic_cubit.dart';
+import 'package:devmate/features/training/presentation/screens/topic_screen.dart';
 import 'package:devmate/l10n/app_localizations.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -14,16 +14,17 @@ void main() {
   ) async {
     final catalog = CatalogRepositoryImpl(baseTopics: []);
     final topic = await catalog.addUserTopic('My topic', 'Description', []);
-    final model = TrainingCubit(FakeProgressRepository());
-    await model.load();
-    final catalogCubit = CatalogCubit(catalog);
+    final progress = FakeProgressRepository();
 
     await tester.pumpWidget(
       MaterialApp(
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: TopicScreen(topic: topic, training: model, catalog: catalogCubit),
+        home: BlocProvider(
+          create: (_) => TopicCubit(catalog, progress, progress, topic.id),
+          child: const TopicScreen(),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -51,18 +52,19 @@ void main() {
     final topic = catalog.topics.first;
     final other = catalog.topics[1];
     final repository = FakeProgressRepository();
-    final model = TrainingCubit(repository);
-    final catalogCubit = CatalogCubit(catalog);
-    await model.load();
-    await model.record(topic.questions.first, knewAnswer: true);
-    await model.record(other.questions.first, knewAnswer: false);
+    await repository.load();
+    await repository.recordAnswer(topic.questions.first, knewAnswer: true);
+    await repository.recordAnswer(other.questions.first, knewAnswer: false);
 
     await tester.pumpWidget(
       MaterialApp(
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: TopicScreen(topic: topic, training: model, catalog: catalogCubit),
+        home: BlocProvider(
+          create: (_) => TopicCubit(catalog, repository, repository, topic.id),
+          child: const TopicScreen(),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -77,13 +79,13 @@ void main() {
     expect(find.textContaining('Frontend'), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
-    expect(model.state.progress.completedIn(topic), 1);
+    expect(repository.progress.completedIn(topic), 1);
     await tester.tap(button.first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Reset topic progress').last);
     await tester.pumpAndSettle();
-    expect(model.state.progress.completedIn(topic), 0);
-    expect(model.state.progress.completedIn(other), 1);
+    expect(repository.progress.completedIn(topic), 0);
+    expect(repository.progress.completedIn(other), 1);
     expect(
       catalog.topicById(topic.id)!.questions.length,
       topic.questions.length,

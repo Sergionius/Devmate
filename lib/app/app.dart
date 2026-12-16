@@ -19,11 +19,13 @@ import '../features/chat/data/repositories/connection_tester_impl.dart';
 import '../features/chat/domain/repositories/chat_reply_parser.dart';
 import '../features/chat/domain/repositories/chat_session_factory.dart';
 import '../features/chat_history/data/repositories/chat_history_repository.dart';
+import '../features/home/presentation/cubit/home_cubit.dart';
 import '../features/settings/domain/repositories/preferences_repository.dart';
 import '../features/settings/presentation/cubit/settings_cubit.dart';
 import '../features/settings/presentation/cubit/settings_state.dart';
 import '../features/settings/presentation/preferences_locale.dart';
 import '../features/training/domain/repositories/progress_repository.dart';
+import '../features/training/presentation/cubit/topic_cubit.dart';
 import '../features/training/presentation/cubit/training_cubit.dart';
 import '../l10n/app_localizations.dart';
 import 'router.dart';
@@ -60,6 +62,8 @@ class DevmateApp extends StatelessWidget {
     ChatReplyParser replyParser = const ChatReplyParserImpl(),
     ChatSessionFactory sessionFactory = const ChatSessionFactoryImpl(),
     EditTopicCubit Function(String topicId)? editTopicCubitFactory,
+    HomeCubit Function()? homeCubitFactory,
+    TopicCubit Function(String topicId)? topicCubitFactory,
   }) : _settings = settings,
        router = createRouter(
          training,
@@ -76,6 +80,8 @@ class DevmateApp extends StatelessWidget {
          replyParser: replyParser,
          sessionFactory: sessionFactory,
          editTopicCubitFactory: editTopicCubitFactory,
+         homeCubitFactory: homeCubitFactory,
+         topicCubitFactory: topicCubitFactory,
        ) {
     environment?.attachRouter(router);
   }

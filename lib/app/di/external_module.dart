@@ -39,6 +39,10 @@ abstract class ExternalModule {
       repository;
 
   @lazySingleton
+  ProgressResetter progressResetter(ProgressRepository repository) =>
+      repository;
+
+  @lazySingleton
   CatalogEditor catalogEditor(CatalogRepository repository) => repository;
 
   @lazySingleton

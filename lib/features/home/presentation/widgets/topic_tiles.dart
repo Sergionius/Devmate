@@ -2,8 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/design_system/design_system.dart';
 import '../../../../core/widgets/platform_ui.dart';
+import '../../../../core/widgets/topic_icon.dart';
 import '../../../../features/catalog/domain/entities/interview_topic.dart';
-import '../../../../features/catalog/presentation/widgets/topic_icon.dart';
 import '../../../../l10n/l10n.dart';
 
 /// Library tile of one topic: number, icon, title, description and the

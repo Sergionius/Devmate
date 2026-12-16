@@ -16,12 +16,14 @@ import '../features/catalog/presentation/cubit/edit_topic_cubit.dart';
 import '../features/chat/domain/repositories/chat_reply_parser.dart';
 import '../features/chat/domain/repositories/chat_session_factory.dart';
 import '../features/chat_history/data/repositories/chat_history_repository.dart';
+import '../features/home/presentation/cubit/home_cubit.dart';
 import '../features/settings/domain/repositories/preferences_repository.dart';
 import '../features/settings/presentation/cubit/settings_cubit.dart';
 import '../features/settings/presentation/preferences_locale.dart';
 import '../features/training/data/datasources/progress_local_datasource.dart';
 import '../features/training/data/repositories/progress_repository_impl.dart';
 import '../features/training/domain/repositories/progress_repository.dart';
+import '../features/training/presentation/cubit/topic_cubit.dart';
 import '../features/training/presentation/cubit/training_cubit.dart';
 import 'app.dart';
 import 'di/injection.dart';
@@ -117,5 +119,7 @@ Future<DevmateApp> bootstrap() async {
     replyParser: getIt<ChatReplyParser>(),
     sessionFactory: getIt<ChatSessionFactory>(),
     editTopicCubitFactory: (topicId) => getIt<EditTopicCubit>(param1: topicId),
+    homeCubitFactory: getIt.call<HomeCubit>,
+    topicCubitFactory: (topicId) => getIt<TopicCubit>(param1: topicId),
   );
 }

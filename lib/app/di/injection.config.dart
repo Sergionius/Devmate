@@ -52,6 +52,7 @@ import '../../features/chat_history/data/repositories/chat_history_repository.da
     as _i123;
 import '../../features/chat_history/domain/repositories/chat_history_access.dart'
     as _i274;
+import '../../features/home/presentation/cubit/home_cubit.dart' as _i9;
 import '../../features/settings/data/datasources/preferences_local_datasource.dart'
     as _i480;
 import '../../features/settings/data/repositories/preferences_repository_impl.dart'
@@ -62,6 +63,7 @@ import '../../features/training/data/datasources/progress_local_datasource.dart'
     as _i1043;
 import '../../features/training/domain/repositories/progress_repository.dart'
     as _i135;
+import '../../features/training/presentation/cubit/topic_cubit.dart' as _i582;
 import 'external_module.dart' as _i489;
 
 const String _prod = 'prod';
@@ -109,6 +111,9 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i135.QuestionAnswerRecorder>(
       () => externalModule.answerRecorder(gh<_i135.ProgressRepository>()),
     );
+    gh.lazySingleton<_i135.ProgressResetter>(
+      () => externalModule.progressResetter(gh<_i135.ProgressRepository>()),
+    );
     gh.lazySingleton<_i304.AiSettingsRepository>(
       () =>
           _i74.LlmSettingsRepository(storage: gh<_i558.FlutterSecureStorage>()),
@@ -128,6 +133,14 @@ extension GetItInjectableX on _i174.GetIt {
       ),
       dispose: (i) => i.dispose(),
     );
+    gh.factoryParam<_i582.TopicCubit, String, dynamic>(
+      (topicId, _) => _i582.TopicCubit(
+        gh<_i971.CatalogReader>(),
+        gh<_i135.ProgressReader>(),
+        gh<_i135.ProgressResetter>(),
+        topicId,
+      ),
+    );
     gh.singleton<_i204.AppEnvironment>(
       () => externalModule.appEnvironment,
       registerFor: {_prod},
@@ -144,6 +157,13 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i274.ChatHistoryAccess>(
       () => externalModule.chatHistoryAccess(gh<_i123.ChatHistoryRepository>()),
+    );
+    gh.factory<_i9.HomeCubit>(
+      () => _i9.HomeCubit(
+        gh<_i971.CatalogReader>(),
+        gh<_i6.CatalogEditor>(),
+        gh<_i135.ProgressReader>(),
+      ),
     );
     gh.lazySingleton<_i979.BackupRepository>(
       () => externalModule.backupRepository(

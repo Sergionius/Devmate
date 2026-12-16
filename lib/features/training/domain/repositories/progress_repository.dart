@@ -21,6 +21,11 @@ abstract interface class QuestionAnswerRecorder {
   });
 }
 
+/// Capability for clearing progress associated with one topic.
+abstract interface class ProgressResetter {
+  Future<Result<void>> resetTopicProgress(InterviewTopic topic);
+}
+
 /// Single source of truth for the training progress.
 ///
 /// The implementation owns the in-memory snapshot and persists every change
@@ -30,10 +35,7 @@ abstract interface class QuestionAnswerRecorder {
 /// persisted change is lost. Expected failures are returned as typed results;
 /// unexpected programming errors still throw.
 abstract interface class ProgressRepository
-    implements ProgressReader, QuestionAnswerRecorder {
-  /// Clears the scores of [topic]'s questions and keeps all other progress.
-  Future<Result<void>> resetTopicProgress(InterviewTopic topic);
-
+    implements ProgressReader, QuestionAnswerRecorder, ProgressResetter {
   /// Clears all progress.
   Future<Result<void>> resetProgress();
 

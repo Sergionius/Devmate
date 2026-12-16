@@ -2,17 +2,22 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/design_system/design_system.dart';
+import '../../../../core/result/result.dart';
 import '../../../../core/widgets/platform_ui.dart';
-import '../../../../features/catalog/domain/repositories/catalog_editor.dart';
+import '../../../../features/catalog/domain/entities/interview_topic.dart';
 import '../../../../l10n/l10n.dart';
 
 /// Modal form of the home screen's "Add topic" tile: title and
-/// description for a new user topic, saved through the shared catalog
-/// repository when confirmed.
+/// description for a new user topic. Creation is delegated to the owning
+/// Home Cubit through [onCreateTopic].
 class NewTopicForm extends StatefulWidget {
-  const NewTopicForm({super.key, required this.catalog});
+  const NewTopicForm({super.key, required this.onCreateTopic});
 
-  final CatalogEditor catalog;
+  final Future<Result<InterviewTopic>> Function(
+    String title,
+    String description,
+  )
+  onCreateTopic;
 
   @override
   State<NewTopicForm> createState() => _NewTopicFormState();
@@ -41,28 +46,15 @@ class _NewTopicFormState extends State<NewTopicForm> {
       _saving = true;
       _error = null;
     });
-    try {
-      final result = await widget.catalog.createTopic(
-        _title.text,
-        _description.text,
-        [],
-      );
-      final topic = result.valueOrNull;
-      if (topic != null) {
-        if (mounted) Navigator.pop(context, topic);
-      } else if (mounted) {
-        setState(() {
-          _saving = false;
-          _error = context.l10n.createSaveError;
-        });
-      }
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          _saving = false;
-          _error = context.l10n.createSaveError;
-        });
-      }
+    final result = await widget.onCreateTopic(_title.text, _description.text);
+    final topic = result.valueOrNull;
+    if (topic != null) {
+      if (mounted) Navigator.pop(context, topic);
+    } else if (mounted) {
+      setState(() {
+        _saving = false;
+        _error = context.l10n.createSaveError;
+      });
     }
   }
 

@@ -19,11 +19,13 @@ import 'package:devmate/features/chat/domain/repositories/chat_reply_parser.dart
 import 'package:devmate/features/chat/domain/repositories/chat_session_factory.dart';
 import 'package:devmate/features/chat_history/data/repositories/chat_history_repository.dart';
 import 'package:devmate/features/chat_history/domain/repositories/chat_history_access.dart';
+import 'package:devmate/features/home/presentation/cubit/home_cubit.dart';
 import 'package:devmate/features/settings/data/repositories/preferences_repository_impl.dart';
 import 'package:devmate/features/settings/domain/repositories/preferences_repository.dart';
 import 'package:devmate/features/training/data/datasources/progress_local_datasource.dart';
 import 'package:devmate/features/training/data/repositories/progress_repository_impl.dart';
 import 'package:devmate/features/training/domain/repositories/progress_repository.dart';
+import 'package:devmate/features/training/presentation/cubit/topic_cubit.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/test_dependencies.dart';
@@ -67,11 +69,23 @@ void main() {
       expect(identical(dependencies<CatalogEditor>(), catalog), isTrue);
       expect(identical(dependencies<CatalogTransfer>(), catalog), isTrue);
       expect(dependencies.isRegistered<ProgressRepository>(), isTrue);
+      expect(
+        identical(
+          dependencies<ProgressResetter>(),
+          dependencies<ProgressRepository>(),
+        ),
+        isTrue,
+      );
 
       final topic = await catalog.addUserTopic('Docker', '', const []);
       final editor = dependencies<EditTopicCubit>(param1: topic.id);
       expect(editor.state.topic?.id, topic.id);
       await editor.close();
+      final home = dependencies<HomeCubit>();
+      await home.close();
+      final topicCubit = dependencies<TopicCubit>(param1: topic.id);
+      expect(topicCubit.state.topic?.id, topic.id);
+      await topicCubit.close();
     },
   );
 

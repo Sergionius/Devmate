@@ -216,6 +216,7 @@ void main() {
         preferences: preferences,
       ),
     );
+    await tester.pumpAndSettle();
 
     final grid = tester.widget<SliverGrid>(find.byType(SliverGrid));
     expect(grid.delegate.estimatedChildCount, catalog.topics.length + 1);
@@ -265,6 +266,7 @@ void main() {
         locale: const Locale('en'),
       ),
     );
+    await tester.pumpAndSettle();
 
     await tester.scrollUntilVisible(
       find.text('Pick a topic'),

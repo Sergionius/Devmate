@@ -630,19 +630,19 @@ Neither direct imports nor indirect callbacks may be used to connect one feature
 - Create: `test/features/home/home_cubit_test.dart`
 - Create: `test/features/training/topic_cubit_test.dart`
 
-- [ ] Give Home its own immutable state derived from shared catalog and progress Domain contracts.
-- [ ] Replace Home imports of `CatalogCubit`, `TrainingCubit`, and foreign Presentation states.
-- [ ] Preserve catalog loading, progress loading, progress retry, progress summaries, and next-question selection.
-- [ ] Move new-topic creation out of `NewTopicForm` into Home business commands.
-- [ ] Keep the new-topic form responsible only for input, validation presentation, and dialog behavior.
-- [ ] Move the reusable topic icon into feature-independent shared UI without introducing Core dependencies on feature implementations.
-- [ ] Place the progress-oriented topic screen in Training so the Catalog feature does not introduce a dependency back to Training.
-- [ ] Give the topic screen its own Cubit consuming Catalog Domain and Training Domain contracts.
-- [ ] Preserve topic lookup, progress display, question status, progress reset, navigation, and catalog refresh after editing.
-- [ ] Preserve all current topic URLs and route names despite the source file move.
-- [ ] Ensure both Home and Topic react to progress changes made by practice, AI completion, backup restoration, and resets.
-- [ ] Cancel repository subscriptions when route-scoped Cubits are closed.
-- [ ] Avoid maintaining a second mutable catalog or progress store inside Presentation.
+- [x] Give Home its own immutable state derived from shared catalog and progress Domain contracts.
+- [x] Replace Home imports of `CatalogCubit`, `TrainingCubit`, and foreign Presentation states.
+- [x] Preserve catalog loading, progress loading, progress retry, progress summaries, and next-question selection.
+- [x] Move new-topic creation out of `NewTopicForm` into Home business commands.
+- [x] Keep the new-topic form responsible only for input, validation presentation, and dialog behavior.
+- [x] Move the reusable topic icon into feature-independent shared UI without introducing Core dependencies on feature implementations.
+- [x] Place the progress-oriented topic screen in Training so the Catalog feature does not introduce a dependency back to Training.
+- [x] Give the topic screen its own Cubit consuming Catalog Domain and Training Domain contracts.
+- [x] Preserve topic lookup, progress display, question status, progress reset, navigation, and catalog refresh after editing.
+- [x] Preserve all current topic URLs and route names despite the source file move.
+- [x] Ensure both Home and Topic react to progress changes made by practice, AI completion, backup restoration, and resets.
+- [x] Cancel repository subscriptions when route-scoped Cubits are closed.
+- [x] Avoid maintaining a second mutable catalog or progress store inside Presentation.
 
 ### Task 15: Isolate Practice, Search, and Vacancy presentation
 

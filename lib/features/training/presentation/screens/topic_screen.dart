@@ -5,31 +5,19 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/design_system/design_system.dart';
 import '../../../../core/widgets/platform_ui.dart';
+import '../../../../core/widgets/topic_icon.dart';
 import '../../../../l10n/l10n.dart';
+import '../../../catalog/domain/entities/interview_topic.dart';
 import '../../../practice/domain/usecases/select_next_question.dart';
-import '../../../training/presentation/cubit/training_cubit.dart';
-import '../../domain/entities/interview_topic.dart';
-import '../cubit/catalog_cubit.dart';
-import '../cubit/catalog_state.dart';
-import '../widgets/topic_icon.dart';
+import '../cubit/topic_cubit.dart';
+import '../cubit/topic_state.dart';
 
 /// Topic overview: description, progress, actions and the question list.
 ///
-/// Catalog and progress truth live in the application-scoped cubits; this
-/// screen renders their snapshots, runs mutations through the training
-/// cubit, and keeps scrolling, dialogs, and navigation as local UI state.
-/// The first practice question is selected with the shared Domain rule.
+/// The route-scoped [TopicCubit] provides current catalog and progress
+/// snapshots; this screen owns confirmations, navigation, and scrolling.
 class TopicScreen extends StatefulWidget {
-  const TopicScreen({
-    super.key,
-    required this.topic,
-    required this.training,
-    required this.catalog,
-    this.aiDisabled = false,
-  });
-  final InterviewTopic topic;
-  final TrainingCubit training;
-  final CatalogCubit catalog;
+  const TopicScreen({super.key, this.aiDisabled = false});
 
   final bool aiDisabled;
 
@@ -39,8 +27,6 @@ class TopicScreen extends StatefulWidget {
 
 class _TopicScreenState extends State<TopicScreen> {
   final _scrollController = ScrollController();
-  bool _resettingProgress = false;
-
   Future<void> _resetTopicProgress(InterviewTopic topic) async {
     final l10n = context.l10n;
     final confirmed = await showDevmateConfirm(
@@ -52,26 +38,21 @@ class _TopicScreenState extends State<TopicScreen> {
       destructive: true,
     );
     if (confirmed != true || !mounted) return;
-    setState(() => _resettingProgress = true);
-    try {
-      final result = await widget.training.resetTopicProgress(topic);
-      if (!mounted) return;
-      if (result.isFailure) {
-        showDevmateNotice(
-          context,
-          l10n.resetProgressFailed,
-          kind: DevmateNoticeKind.error,
-        );
-      } else {
-        DevmateHaptics.destructiveActionCompleted(context);
-        showDevmateNotice(
-          context,
-          l10n.resetTopicProgressDone,
-          kind: DevmateNoticeKind.success,
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _resettingProgress = false);
+    final result = await context.read<TopicCubit>().resetTopicProgress();
+    if (!mounted) return;
+    if (result.isFailure) {
+      showDevmateNotice(
+        context,
+        l10n.resetProgressFailed,
+        kind: DevmateNoticeKind.error,
+      );
+    } else {
+      DevmateHaptics.destructiveActionCompleted(context);
+      showDevmateNotice(
+        context,
+        l10n.resetTopicProgressDone,
+        kind: DevmateNoticeKind.success,
+      );
     }
   }
 
@@ -88,14 +69,13 @@ class _TopicScreenState extends State<TopicScreen> {
 
       automaticallyImplyLeading: !kIsWeb,
     ),
-    body: BlocBuilder<CatalogCubit, CatalogState>(
-      bloc: widget.catalog,
-      builder: (context, catalogState) {
-        final topic =
-            catalogState.topics
-                .where((t) => t.id == widget.topic.id)
-                .firstOrNull ??
-            widget.topic;
+    body: BlocBuilder<TopicCubit, TopicState>(
+      builder: (context, state) {
+        final topic = state.topic;
+        if (topic == null) {
+          return Center(child: Text(context.l10n.pageNotFound));
+        }
+        final progress = state.progress;
         return Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
@@ -110,7 +90,7 @@ class _TopicScreenState extends State<TopicScreen> {
                       Eyebrow(context.l10n.topicEyebrow),
                       const Spacer(),
                       Icon(
-                        iconForTopic(widget.topic.id),
+                        iconForTopic(topic.id),
                         color: context.colors.lavender,
                         size: 28,
                       ),
@@ -131,13 +111,12 @@ class _TopicScreenState extends State<TopicScreen> {
                   ProgressTrack(
                     value: topic.questions.isEmpty
                         ? 0
-                        : widget.training.state.progress.completedIn(topic) /
-                              topic.questions.length,
+                        : progress.completedIn(topic) / topic.questions.length,
                   ),
                   const SizedBox(height: 8),
                   Text(
                     context.l10n.topicProgress(
-                      widget.training.state.progress.completedIn(topic),
+                      progress.completedIn(topic),
                       topic.questions.length,
                     ),
                     style: TextStyle(color: context.colors.muted, fontSize: 13),
@@ -147,18 +126,13 @@ class _TopicScreenState extends State<TopicScreen> {
                     onPressed: topic.questions.isEmpty
                         ? null
                         : () {
-                            final next = nextUnansweredIndex(
-                              topic,
-                              widget.training.state.progress,
-                            );
-                            _openPractice(context, next);
+                            final next = nextUnansweredIndex(topic, progress);
+                            _openPractice(context, next, topic.id);
                           },
                     icon: const Icon(Icons.arrow_forward_rounded),
                     label: Text(
                       topic.questions.isNotEmpty &&
-                              widget.training.state.progress.completedIn(
-                                    topic,
-                                  ) ==
+                              progress.completedIn(topic) ==
                                   topic.questions.length
                           ? context.l10n.repeatTopic
                           : context.l10n.continueTraining,
@@ -191,9 +165,8 @@ class _TopicScreenState extends State<TopicScreen> {
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
                     onPressed:
-                        _resettingProgress ||
-                            widget.training.state.progress.completedIn(topic) ==
-                                0
+                        state.resettingProgress ||
+                            progress.completedIn(topic) == 0
                         ? null
                         : () => _resetTopicProgress(topic),
                     icon: const Icon(Icons.restart_alt_rounded, size: 20),
@@ -212,7 +185,7 @@ class _TopicScreenState extends State<TopicScreen> {
                   ) ...[
                     DevmatePressable(
                       borderRadius: BorderRadius.circular(12),
-                      onTap: () => _openPractice(context, index),
+                      onTap: () => _openPractice(context, index, topic.id),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
                           vertical: 18,
@@ -245,13 +218,13 @@ class _TopicScreenState extends State<TopicScreen> {
                                       height: 1.35,
                                     ),
                                   ),
-                                  if (widget.training.state.progress.scoreFor(
+                                  if (progress.scoreFor(
                                         topic.questions[index],
                                       ) !=
                                       null) ...[
                                     const SizedBox(height: 6),
                                     Text(
-                                      widget.training.state.progress.scoreFor(
+                                      progress.scoreFor(
                                                 topic.questions[index],
                                               ) ==
                                               10
@@ -287,7 +260,7 @@ class _TopicScreenState extends State<TopicScreen> {
     ),
   );
 
-  void _openPractice(BuildContext context, int index) {
-    context.push('/topic/${widget.topic.id}/practice/$index');
+  void _openPractice(BuildContext context, int index, String topicId) {
+    context.push('/topic/$topicId/practice/$index');
   }
 }

@@ -17,7 +17,6 @@ import '../features/catalog/domain/repositories/catalog_codec.dart';
 import '../features/catalog/presentation/cubit/catalog_cubit.dart';
 import '../features/catalog/presentation/cubit/edit_topic_cubit.dart';
 import '../features/catalog/presentation/screens/edit_topic_screen.dart';
-import '../features/catalog/presentation/screens/topic_screen.dart';
 import '../features/chat/data/repositories/chat_reply_parser_impl.dart';
 import '../features/chat/data/repositories/chat_session_factory_impl.dart';
 import '../features/chat/data/repositories/connection_tester_impl.dart';
@@ -27,6 +26,7 @@ import '../features/chat/domain/repositories/chat_session_factory.dart';
 import '../features/chat/presentation/screens/chat_screen.dart';
 import '../features/chat_history/data/repositories/chat_history_repository.dart';
 import '../features/chat_history/presentation/screens/chat_history_screen.dart';
+import '../features/home/presentation/cubit/home_cubit.dart';
 import '../features/home/presentation/screens/home_screen.dart';
 import '../features/practice/presentation/screens/practice_screen.dart';
 import '../features/search/presentation/screens/search_screen.dart';
@@ -37,7 +37,9 @@ import '../features/settings/presentation/cubit/settings_cubit.dart';
 import '../features/settings/presentation/cubit/settings_state.dart';
 import '../features/settings/presentation/screens/settings_screen.dart';
 import '../features/training/domain/repositories/progress_repository.dart';
+import '../features/training/presentation/cubit/topic_cubit.dart';
 import '../features/training/presentation/cubit/training_cubit.dart';
+import '../features/training/presentation/screens/topic_screen.dart';
 import '../features/vacancy/presentation/screens/vacancy_screen.dart';
 import '../l10n/l10n.dart';
 
@@ -111,6 +113,8 @@ GoRouter createRouter(
   ChatReplyParser replyParser = const ChatReplyParserImpl(),
   ChatSessionFactory sessionFactory = const ChatSessionFactoryImpl(),
   EditTopicCubit Function(String topicId)? editTopicCubitFactory,
+  HomeCubit Function()? homeCubitFactory,
+  TopicCubit Function(String topicId)? topicCubitFactory,
 }) {
   chatHistory ??= ChatHistoryRepository();
   if (settings != null &&
@@ -134,6 +138,17 @@ GoRouter createRouter(
       editTopicCubitFactory ??
       (topicId) =>
           EditTopicCubit(catalog.repository, catalog.repository, topicId);
+  final createHomeCubit =
+      homeCubitFactory ??
+      () => HomeCubit(catalog.repository, catalog.repository, sharedProgress);
+  final createTopicCubit =
+      topicCubitFactory ??
+      (topicId) => TopicCubit(
+        catalog.repository,
+        sharedProgress,
+        sharedProgress,
+        topicId,
+      );
   final backupRepo =
       backupRepository ??
       BackupCoordinator(
@@ -152,12 +167,11 @@ GoRouter createRouter(
     routes: [
       _route(
         path: '/',
-        builder: (context, state) => _aiAware(
-          settingsCubit,
-          (aiDisabled) => HomeScreen(
-            training: training,
-            catalog: catalog,
-            aiDisabled: aiDisabled,
+        builder: (context, state) => BlocProvider(
+          create: (_) => createHomeCubit()..loadProgress(),
+          child: _aiAware(
+            settingsCubit,
+            (aiDisabled) => HomeScreen(aiDisabled: aiDisabled),
           ),
         ),
       ),
@@ -352,11 +366,9 @@ GoRouter createRouter(
           if (topic == null) return const NotFoundScreen();
           return _aiAware(
             settingsCubit,
-            (aiDisabled) => TopicScreen(
-              topic: topic,
-              training: training,
-              catalog: catalog,
-              aiDisabled: aiDisabled,
+            (aiDisabled) => BlocProvider(
+              create: (_) => createTopicCubit(topic.id),
+              child: TopicScreen(aiDisabled: aiDisabled),
             ),
           );
         },
