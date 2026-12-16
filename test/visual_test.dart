@@ -12,9 +12,7 @@ import 'package:devmate/features/home/presentation/cubit/home_cubit.dart';
 import 'package:devmate/features/home/presentation/screens/home_screen.dart';
 import 'package:devmate/features/practice/presentation/cubit/practice_cubit.dart';
 import 'package:devmate/features/practice/presentation/screens/practice_screen.dart';
-import 'package:devmate/features/training/domain/repositories/progress_repository.dart';
 import 'package:devmate/features/training/presentation/cubit/topic_cubit.dart';
-import 'package:devmate/features/training/presentation/cubit/training_cubit.dart';
 import 'package:devmate/features/training/presentation/screens/topic_screen.dart';
 import 'package:devmate/l10n/app_localizations.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -56,16 +54,12 @@ void main() {
     tester,
   ) async {
     final progress = FakeProgressRepository();
-    final model = TrainingCubit(progress);
-    await model.load();
     await pumpCompactAtLargerText(
       tester,
-      RepositoryProvider<ProgressReader>.value(
-        value: progress,
-        child: BlocProvider(
-          create: (_) => PracticeCubit(questionCatalog.first, 0, progress),
-          child: const PracticeScreen(),
-        ),
+      BlocProvider(
+        create: (_) =>
+            PracticeCubit(questionCatalog.first, 0, progress, progress),
+        child: const PracticeScreen(),
       ),
     );
     expect(find.byKey(const Key('answer-field')), findsOneWidget);
@@ -75,16 +69,12 @@ void main() {
     tester,
   ) async {
     final progress = FakeProgressRepository();
-    final model = TrainingCubit(progress);
-    await model.load();
     await pumpCompactAtLargerText(
       tester,
-      RepositoryProvider<ProgressReader>.value(
-        value: progress,
-        child: BlocProvider(
-          create: (_) => PracticeCubit(questionCatalog.first, 0, progress),
-          child: const PracticeScreen(),
-        ),
+      BlocProvider(
+        create: (_) =>
+            PracticeCubit(questionCatalog.first, 0, progress, progress),
+        child: const PracticeScreen(),
       ),
     );
     final field = find.byKey(const Key('answer-field'));

@@ -7,8 +7,6 @@ import '../../../../core/design_system/design_system.dart';
 import '../../../../core/widgets/platform_ui.dart';
 import '../../../../l10n/l10n.dart';
 import '../../../catalog/domain/entities/interview_question.dart';
-import '../../../training/domain/entities/training_progress.dart';
-import '../../../training/domain/repositories/progress_repository.dart';
 import '../cubit/practice_cubit.dart';
 import '../cubit/practice_state.dart';
 import '../widgets/answer_card.dart';
@@ -18,8 +16,8 @@ import '../widgets/answer_card.dart';
 ///
 /// The session stages live in the screen-scoped [PracticeCubit]; this
 /// screen owns only the text controllers, scrolling, focus, and
-/// navigation. Answer records and progress observation use the shared Domain
-/// contracts so all screens observe the same durable progress snapshot.
+/// navigation. The cubit observes the shared progress snapshot and owns
+/// the completion rule, so the screen renders state and forwards intents.
 class PracticeScreen extends StatefulWidget {
   const PracticeScreen({super.key, this.aiDisabled = false});
 
@@ -31,7 +29,6 @@ class PracticeScreen extends StatefulWidget {
 
 class _PracticeScreenState extends State<PracticeScreen> {
   PracticeCubit get _cubit => context.read<PracticeCubit>();
-  ProgressReader get _progress => context.read<ProgressReader>();
   final _answer = TextEditingController();
   final _rewrite = TextEditingController();
   final _scroll = ScrollController();
@@ -73,15 +70,15 @@ class _PracticeScreenState extends State<PracticeScreen> {
   }
 
   Future<void> _discussWithAi(String draft) async {
+    // Captured before navigation so a stale return can never complete a
+    // different question; the cubit validates it against current progress.
+    final question = _cubit.question;
     await context.push(
       '/chat/question/${_cubit.topic.id}/${_cubit.state.index}',
       extra: draft,
     );
-    if (!mounted || _progress.progress.scoreFor(_cubit.question) != 10) {
-      return;
-    }
-    _cubit.completeFromChat();
-    _scrollToTop();
+    if (!mounted) return;
+    if (_cubit.completeFromChat(question)) _scrollToTop();
   }
 
   void _scrollToTop() {
@@ -134,11 +131,10 @@ class _PracticeScreenState extends State<PracticeScreen> {
                     color: context.colors.accent,
                     size: 19,
                   ),
-                  StreamBuilder<TrainingProgress>(
-                    stream: _progress.updates,
-                    initialData: _progress.progress,
-                    builder: (context, snapshot) => Text(
-                      '${(snapshot.data ?? _progress.progress).points} XP',
+                  BlocSelector<PracticeCubit, PracticeState, int>(
+                    selector: (state) => state.points,
+                    builder: (context, points) => Text(
+                      '$points XP',
                       style: TextStyle(
                         color: context.colors.accent,
                         fontWeight: FontWeight.w700,

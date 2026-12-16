@@ -72,6 +72,5 @@ Future<DevmateApp> bootstrap() async {
     startup: startup,
     environment: environment,
     settings: settings,
-    progress: getIt<ProgressReader>(),
   );
 }

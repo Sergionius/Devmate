@@ -204,6 +204,14 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i792.SettingsCubit(gh<_i45.PreferencesRepository>()),
       dispose: _i792.disposeSettingsCubit,
     );
+    gh.factoryParam<_i411.PracticeCubit, _i614.InterviewTopic, int>(
+      (topic, initialIndex) => _i411.PracticeCubit(
+        topic,
+        initialIndex,
+        gh<_i135.ProgressReader>(),
+        gh<_i135.QuestionAnswerRecorder>(),
+      ),
+    );
     gh.lazySingleton<_i274.ChatHistoryAccess>(
       () => externalModule.chatHistoryAccess(gh<_i123.ChatHistoryRepository>()),
     );
@@ -218,13 +226,6 @@ extension GetItInjectableX on _i174.GetIt {
         answerRecorder: gh<_i135.QuestionAnswerRecorder>(),
         historyRepository: gh<_i274.ChatHistoryAccess>(),
         replyParser: gh<_i1072.ChatReplyParser>(),
-      ),
-    );
-    gh.factoryParam<_i411.PracticeCubit, _i614.InterviewTopic, int>(
-      (topic, initialIndex) => _i411.PracticeCubit(
-        topic,
-        initialIndex,
-        gh<_i135.QuestionAnswerRecorder>(),
       ),
     );
     gh.factory<_i9.HomeCubit>(

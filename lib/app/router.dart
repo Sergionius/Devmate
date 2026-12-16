@@ -24,7 +24,6 @@ import '../features/search/presentation/screens/search_screen.dart';
 import '../features/settings/presentation/cubit/settings_cubit.dart';
 import '../features/settings/presentation/cubit/settings_state.dart';
 import '../features/settings/presentation/screens/settings_screen.dart';
-import '../features/training/domain/repositories/progress_repository.dart';
 import '../features/training/presentation/cubit/topic_cubit.dart';
 import '../features/training/presentation/screens/topic_screen.dart';
 import '../features/vacancy/presentation/cubit/vacancy_cubit.dart';
@@ -87,7 +86,6 @@ GoRoute _route({
 GoRouter createRouter(GetIt container) {
   final settings = container<SettingsCubit>();
   final catalog = container<CatalogReader>();
-  final progress = container<ProgressReader>();
   ChatCubit createChatCubit(ChatCubitParameters parameters) =>
       container<ChatCubit>(param1: parameters);
 
@@ -259,15 +257,12 @@ GoRouter createRouter(GetIt container) {
               final index = int.tryParse(state.pathParameters['index']!) ?? 0;
               return _aiAware(
                 settings,
-                (aiDisabled) => RepositoryProvider<ProgressReader>.value(
-                  value: progress,
-                  child: BlocProvider(
-                    create: (_) => container<PracticeCubit>(
-                      param1: topic,
-                      param2: index.clamp(0, topic.questions.length - 1),
-                    ),
-                    child: PracticeScreen(aiDisabled: aiDisabled),
+                (aiDisabled) => BlocProvider(
+                  create: (_) => container<PracticeCubit>(
+                    param1: topic,
+                    param2: index.clamp(0, topic.questions.length - 1),
                   ),
+                  child: PracticeScreen(aiDisabled: aiDisabled),
                 ),
               );
             },

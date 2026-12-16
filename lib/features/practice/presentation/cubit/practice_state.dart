@@ -12,9 +12,10 @@ enum PracticeStage { answer, compare, rewrite, finished }
 /// A session covers a single topic: [index] is the question currently
 /// shown, [stage] is the step of the answer flow for that question, and
 /// [knewAnswer] selects the success title of the finished panel. [saving]
-/// is `true` while an answer record is in flight; answer drafts and the
-/// rewrite draft stay in the screen's text controllers and never enter
-/// this state.
+/// is `true` while an answer record is in flight. [points] mirrors the XP
+/// of the authoritative shared progress snapshot so the screen renders it
+/// from this state; answer drafts and the rewrite draft stay in the
+/// screen's text controllers and never enter this state.
 @freezed
 abstract class PracticeState with _$PracticeState {
   const factory PracticeState({
@@ -22,5 +23,6 @@ abstract class PracticeState with _$PracticeState {
     @Default(PracticeStage.answer) PracticeStage stage,
     @Default(false) bool knewAnswer,
     @Default(false) bool saving,
+    @Default(0) int points,
   }) = _PracticeState;
 }

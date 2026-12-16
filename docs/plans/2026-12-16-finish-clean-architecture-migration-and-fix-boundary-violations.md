@@ -346,29 +346,29 @@ Treat these results as a baseline for comparison, not as proof that the remainin
 - Modify: `test/app/di/injection_test.dart`
 - Modify: `integration_test/app_smoke_test.dart`
 
-- [ ] Inject `ProgressReader` into `PracticeCubit` alongside the existing `QuestionAnswerRecorder` capability.
-- [ ] Preserve Injectable runtime parameters for the practice topic and initial question index.
-- [ ] Initialize practice state from the authoritative shared progress snapshot.
-- [ ] Subscribe to progress updates inside `PracticeCubit`.
-- [ ] Expose the XP information required by the screen through immutable `PracticeState`.
-- [ ] Preserve current practice stage, question index, saving state, and assessment outcome when progress updates arrive.
-- [ ] Cancel the progress subscription when the route-scoped Cubit closes.
-- [ ] Encapsulate the existing maximum-score completion rule in Training Domain rather than duplicating the numeric threshold inside a widget.
-- [ ] Replace unconditional `completeFromChat()` behavior with a Cubit command that validates the relevant question against authoritative progress.
-- [ ] Preserve completion only when the current question satisfies the existing required score.
-- [ ] Ensure progress updates for unrelated questions cannot complete the active practice question.
-- [ ] Prevent stale chat-return callbacks from completing a different or already advanced question.
-- [ ] Keep navigation to Chat, text controllers, focus, scrolling, and presentation-only effects in `PracticeScreen`.
-- [ ] Remove direct `ProgressReader` access and repository `StreamBuilder` usage from `PracticeScreen`.
-- [ ] Render XP from Bloc state using `BlocBuilder` or `BlocSelector` as appropriate.
-- [ ] Remove the redundant route-level `RepositoryProvider<ProgressReader>`.
-- [ ] Remove the application-level `RepositoryProvider<ProgressReader>` after verifying that no other production widget consumes it.
-- [ ] Remove the obsolete `progress` constructor parameter and field from `DevmateApp`.
-- [ ] Update bootstrap, the application test harness, and integration tests to resolve progress through the appropriate test or application composition boundary rather than exposing it through `DevmateApp`.
-- [ ] Update every direct `PracticeCubit` constructor call in tests.
-- [ ] Remove test-only dependencies on `TrainingCubit` from practice and visual scenarios.
-- [ ] Verify self-assessment, comparison, rewrite, next-question behavior, AI completion, non-completing AI discussions, failed persistence, and XP updates.
-- [ ] Verify the practice screen remains functional when the progress repository publishes updates from AI tools, backup restoration, or another consumer.
+- [x] Inject `ProgressReader` into `PracticeCubit` alongside the existing `QuestionAnswerRecorder` capability.
+- [x] Preserve Injectable runtime parameters for the practice topic and initial question index.
+- [x] Initialize practice state from the authoritative shared progress snapshot.
+- [x] Subscribe to progress updates inside `PracticeCubit`.
+- [x] Expose the XP information required by the screen through immutable `PracticeState`.
+- [x] Preserve current practice stage, question index, saving state, and assessment outcome when progress updates arrive.
+- [x] Cancel the progress subscription when the route-scoped Cubit closes.
+- [x] Encapsulate the existing maximum-score completion rule in Training Domain rather than duplicating the numeric threshold inside a widget.
+- [x] Replace unconditional `completeFromChat()` behavior with a Cubit command that validates the relevant question against authoritative progress.
+- [x] Preserve completion only when the current question satisfies the existing required score.
+- [x] Ensure progress updates for unrelated questions cannot complete the active practice question.
+- [x] Prevent stale chat-return callbacks from completing a different or already advanced question.
+- [x] Keep navigation to Chat, text controllers, focus, scrolling, and presentation-only effects in `PracticeScreen`.
+- [x] Remove direct `ProgressReader` access and repository `StreamBuilder` usage from `PracticeScreen`.
+- [x] Render XP from Bloc state using `BlocBuilder` or `BlocSelector` as appropriate.
+- [x] Remove the redundant route-level `RepositoryProvider<ProgressReader>`.
+- [x] Remove the application-level `RepositoryProvider<ProgressReader>` after verifying that no other production widget consumes it.
+- [x] Remove the obsolete `progress` constructor parameter and field from `DevmateApp`.
+- [x] Update bootstrap, the application test harness, and integration tests to resolve progress through the appropriate test or application composition boundary rather than exposing it through `DevmateApp`.
+- [x] Update every direct `PracticeCubit` constructor call in tests.
+- [x] Remove test-only dependencies on `TrainingCubit` from practice and visual scenarios.
+- [x] Verify self-assessment, comparison, rewrite, next-question behavior, AI completion, non-completing AI discussions, failed persistence, and XP updates.
+- [x] Verify the practice screen remains functional when the progress repository publishes updates from AI tools, backup restoration, or another consumer.
 
 ### Task 6: Remove obsolete CatalogCubit and TrainingCubit implementations
 
@@ -1123,6 +1123,21 @@ Validation: `dart format --output=none --set-exit-if-changed` 229 files, 0 chang
 Diagnosis note: the first suite run failed `test/app/di/injection_test.dart` (startup fires the read fire-and-forget against a real `LocalProgressDatasource` whose `SharedPreferencesAsyncPlatform` is unset, so the read throws `StateError`). A `git stash` comparison proved the failure was introduced by this task, not pre-existing: the old `load()` path was silently absorbed by `_enqueueWrite`'s internal error-handling listener, while the new `whenComplete` wrapper had no listener on its rethrown error. Fixed with `.ignore()` on the shared in-flight future (errors still propagate to awaiting callers); the failing test and the full suite then passed.
 
 Limitations: `integration_test/app_smoke_test.dart` requires a device/emulator and was not run; the Chrome keyboard scenario was not run (chat platform behavior is untouched; chat logic is covered by the offline chat suite). Manual startup/data-safety scenarios are covered indirectly by the controlled-datasource tests above, not by device runs.
+
+### Task 5 verification (2026-12-16)
+
+Implementation:
+
+- `TrainingProgress.isMastered(question)` now encapsulates the maximum-score completion rule (`knownAnswerScore`) in Training Domain; the widget no longer compares `scoreFor(...) != 10`.
+- `PracticeCubit` takes `ProgressReader` alongside the existing `QuestionAnswerRecorder` (Injectable runtime params `topic`/`initialIndex` preserved; `injection.config.dart` and `practice_state.freezed.dart` regenerated via `dart run build_runner build`). It seeds `PracticeState.points` from the authoritative snapshot at construction, subscribes to `updates`, mirrors each published snapshot into the XP projection only (stage, index, saving, and assessment outcome untouched; emit guarded by `isClosed`), and cancels the subscription in `close()`. `advance()` now preserves `points` (a fresh state would have reset the displayed XP after advancing).
+- `completeFromChat(question)` replaces the unconditional command: completion requires (a) the discussed question still to be the active one (id match against the current index, so a stale return after advancing is ignored) and (b) the authoritative snapshot to satisfy the Domain `isMastered` rule. It returns whether the session completed so the screen keeps its scroll-to-top effect. Progress updates never complete questions; only this explicit chat-return command does, so updates for unrelated questions cannot complete the active question.
+- `PracticeScreen` no longer imports repositories: the `context.read<ProgressReader>` getter, the `StreamBuilder<TrainingProgress>` XP widget, and the numeric threshold are gone; XP renders through `BlocSelector<PracticeCubit, PracticeState, int>`; `_discussWithAi` captures the discussed question before pushing the chat route and calls the validating cubit command; navigation, text controllers, focus, and scrolling stay in the screen.
+- Composition: the practice-route and application-level `RepositoryProvider<ProgressReader>` are removed (verified `PracticeScreen` was the only production widget consuming the provider; remaining consumers are Cubits/use cases injected through constructor DI), the obsolete `DevmateApp.progress` parameter/field is removed, bootstrap and `test/support/test_app.dart` no longer pass progress to `DevmateApp`, and the integration smoke test resolves `getIt<ProgressReader>()` from the composition boundary instead of `app.progress`.
+- Tests: every direct `PracticeCubit` constructor call updated (`practice_cubit_test.dart`, `practice_discuss_test.dart`, `visual_test.dart`); `TrainingCubit` dependencies removed from practice/visual scenarios (the shared-store test asserts against the repository itself). New cubit coverage: initial XP from the authoritative snapshot, mirrored shared updates (including an unrelated question's update moving only XP), subscription cancellation on close (listener-counting double), chat completion rules (non-mastered discussion does not complete, 5→10 improvement completes, unrelated and stale questions ignored). New widget coverage: returning from a non-completing AI discussion keeps the comparison stage with no success panel, and chat completion renders the success panel plus '10 XP' from Bloc state. Existing state sequences gained the intermediate XP-only emission (both the real repository and the fake publish `updates` synchronously during a successful record).
+
+Validation: `dart format --output=none --set-exit-if-changed` 229 files, 0 changed; `flutter analyze --no-pub` no issues; `dart run tools/check_architecture.dart` verified (146 production Dart files); offline suite `flutter test $(find test -name '*_test.dart' ! -path 'test/manual/*')` — 450 passed, 1 skipped (Task 4 baseline 444+1; +6 new tests, no pre-existing failures).
+
+Limitations: `integration_test/app_smoke_test.dart` requires a device/emulator and was not run (its progress resolution was updated in this task); the Chrome keyboard scenario was not run (chat platform behavior untouched; the offline chat suite passed). The behavioral verification items are covered by the new cubit/widget tests above, not by device runs.
 
 ### Obsolete Cubit inventory (Task 6 targets)
 

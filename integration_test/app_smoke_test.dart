@@ -1,6 +1,7 @@
 import 'package:devmate/app/bootstrap.dart';
 import 'package:devmate/app/di/injection.dart';
 import 'package:devmate/features/practice/presentation/screens/practice_screen.dart';
+import 'package:devmate/features/training/domain/repositories/progress_repository.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -22,7 +23,9 @@ void main() {
       // exactly once together with the repositories.
       await getIt.reset();
     });
-    final progress = app.progress;
+    // Progress is resolved through the application composition boundary
+    // (the repository bootstrap registered), not through the app widget.
+    final progress = getIt<ProgressReader>();
 
     await tester.pumpWidget(app);
     await tester.pumpAndSettle();

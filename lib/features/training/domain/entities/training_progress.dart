@@ -1,5 +1,6 @@
 import '../../../catalog/domain/entities/interview_question.dart';
 import '../../../catalog/domain/entities/interview_topic.dart';
+import '../usecases/record_answer.dart';
 
 /// Immutable snapshot of the training progress: question id to earned score.
 ///
@@ -33,4 +34,10 @@ class TrainingProgress {
 
   /// Score earned for [question], or `null` when it was never answered.
   int? scoreFor(InterviewQuestion question) => _scores[question.id];
+
+  /// Whether [question] earned the maximum score. This is the completion
+  /// rule of the practice flow: a question counts as completed through an
+  /// AI discussion only once it reached [knownAnswerScore] XP.
+  bool isMastered(InterviewQuestion question) =>
+      _scores[question.id] == knownAnswerScore;
 }

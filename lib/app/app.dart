@@ -7,7 +7,6 @@ import '../core/platform/app_environment.dart';
 import '../features/settings/presentation/cubit/settings_cubit.dart';
 import '../features/settings/presentation/cubit/settings_state.dart';
 import '../features/settings/presentation/preferences_locale.dart';
-import '../features/training/domain/repositories/progress_repository.dart';
 import '../l10n/app_localizations.dart';
 import 'startup/startup_cubit.dart';
 import 'startup/startup_error_screen.dart';
@@ -26,14 +25,12 @@ class DevmateApp extends StatelessWidget {
     required this.startup,
     required this.environment,
     required this.settings,
-    required this.progress,
     this.locale,
   });
 
   final StartupCubit startup;
   final AppEnvironment environment;
   final SettingsCubit settings;
-  final ProgressReader progress;
   final Locale? locale;
 
   /// The application router created after startup readiness.
@@ -49,40 +46,37 @@ class DevmateApp extends StatelessWidget {
     final hostTheme = environment.preferredTheme;
     return BlocProvider<StartupCubit>.value(
       value: startup,
-      child: RepositoryProvider<ProgressReader>.value(
-        value: progress,
-        child: BlocProvider<SettingsCubit>.value(
-          value: settings,
-          child: ValueListenableBuilder<ThemeMode?>(
-            valueListenable: hostTheme,
-            builder: (context, hostMode, _) =>
-                BlocBuilder<SettingsCubit, SettingsState>(
-                  bloc: settings,
-                  builder: (context, state) {
-                    final localeOverride = state.language.locale ?? locale;
-                    final mode = effectiveThemeMode(state.theme.mode, hostMode);
-                    return BlocBuilder<StartupCubit, StartupState>(
-                      builder: (context, startup) => switch (startup) {
-                        StartupReady(:final router) => _materialApp(
-                          localeOverride: localeOverride,
-                          mode: mode,
-                          router: router,
-                        ),
-                        StartupFailed() => _materialApp(
-                          localeOverride: localeOverride,
-                          mode: mode,
-                          home: const StartupErrorScreen(),
-                        ),
-                        StartupInitializing() => _materialApp(
-                          localeOverride: localeOverride,
-                          mode: mode,
-                          home: const _StartupLoading(),
-                        ),
-                      },
-                    );
-                  },
-                ),
-          ),
+      child: BlocProvider<SettingsCubit>.value(
+        value: settings,
+        child: ValueListenableBuilder<ThemeMode?>(
+          valueListenable: hostTheme,
+          builder: (context, hostMode, _) =>
+              BlocBuilder<SettingsCubit, SettingsState>(
+                bloc: settings,
+                builder: (context, state) {
+                  final localeOverride = state.language.locale ?? locale;
+                  final mode = effectiveThemeMode(state.theme.mode, hostMode);
+                  return BlocBuilder<StartupCubit, StartupState>(
+                    builder: (context, startup) => switch (startup) {
+                      StartupReady(:final router) => _materialApp(
+                        localeOverride: localeOverride,
+                        mode: mode,
+                        router: router,
+                      ),
+                      StartupFailed() => _materialApp(
+                        localeOverride: localeOverride,
+                        mode: mode,
+                        home: const StartupErrorScreen(),
+                      ),
+                      StartupInitializing() => _materialApp(
+                        localeOverride: localeOverride,
+                        mode: mode,
+                        home: const _StartupLoading(),
+                      ),
+                    },
+                  );
+                },
+              ),
         ),
       ),
     );

@@ -96,7 +96,6 @@ class TestAppHarness {
       startup: startup,
       environment: environment,
       settings: dependencies<SettingsCubit>(),
-      progress: dependencies<ProgressReader>(),
       locale: locale,
     );
   }
