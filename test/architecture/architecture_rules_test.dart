@@ -6,10 +6,16 @@ import 'package:flutter_test/flutter_test.dart';
 const _checker = 'tools/check_architecture.dart';
 
 void main() {
-  test('production dependency graph satisfies architecture rules', () async {
-    final result = await _run(Directory.current.path);
-    expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
-  });
+  test(
+    'production dependency graph satisfies architecture rules',
+    () async {
+      final result = await _run(Directory.current.path);
+      expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
+    },
+    // Resolving all production libraries in a fresh Dart process competes
+    // with parallel coverage workers on CI.
+    timeout: const Timeout(Duration(seconds: 90)),
+  );
 
   test('generated implementation files are excluded', () async {
     final root = await _fixture();
