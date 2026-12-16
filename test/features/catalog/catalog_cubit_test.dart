@@ -119,6 +119,7 @@ void main() {
     final repository = CatalogRepositoryImpl(
       userTopicsRepository: _FailingUserTopics(),
     );
+    await repository.load();
     final cubit = CatalogCubit(repository);
     addTearDown(cubit.close);
     final before = cubit.state.topics.length;

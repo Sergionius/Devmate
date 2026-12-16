@@ -223,23 +223,23 @@ Treat these results as a baseline for comparison, not as proof that the remainin
 - Modify: affected persistent catalog fixtures identified in Task 1
 - Create: `test/features/catalog/catalog_initialization_test.dart`
 
-- [ ] Define explicit catalog initialization semantics that distinguish an unread snapshot, a successful load, and a failed initial load.
-- [ ] Preserve the existing behavior of intentionally in-memory catalog repositories used by isolated tests.
-- [ ] Establish a repository-level initialization barrier using the existing serialized mutation infrastructure.
-- [ ] Prevent mutations, destructive transfers, resets, and replacement operations from operating on an unread persistent catalog.
-- [ ] Ensure a storage read failure cannot be interpreted as a successfully loaded empty user catalog.
-- [ ] Distinguish an absent storage record from an inaccessible storage record.
-- [ ] Distinguish undecodable persisted catalog documents from legitimately empty documents where treating corruption as empty could cause destructive overwrites.
-- [ ] Preserve existing supported legacy record formats and tolerant handling of individually invalid entries where compatibility requires it.
-- [ ] Read user topics, extra questions, and catalog overrides into temporary values before replacing the published snapshot.
-- [ ] Publish a new catalog snapshot only after all required reads have succeeded.
-- [ ] Preserve the previous successfully loaded snapshot if a subsequent refresh fails.
-- [ ] Define explicit retry behavior after a failed initial read.
-- [ ] Prevent overlapping initialization attempts from publishing inconsistent snapshots.
-- [ ] Keep mutation ordering deterministic and avoid recursively waiting on the same mutation queue.
-- [ ] Ensure failed initialization does not silently permit export or backup operations based on incomplete catalog data.
-- [ ] Add controlled datasource tests for delayed initialization, read failure at each storage stage, queued mutations, failed initialization followed by retry, and refresh failure after a successful load.
-- [ ] Verify that existing persisted user topics, extra questions, and overrides remain untouched after an unsuccessful initialization attempt.
+- [x] Define explicit catalog initialization semantics that distinguish an unread snapshot, a successful load, and a failed initial load.
+- [x] Preserve the existing behavior of intentionally in-memory catalog repositories used by isolated tests.
+- [x] Establish a repository-level initialization barrier using the existing serialized mutation infrastructure.
+- [x] Prevent mutations, destructive transfers, resets, and replacement operations from operating on an unread persistent catalog.
+- [x] Ensure a storage read failure cannot be interpreted as a successfully loaded empty user catalog.
+- [x] Distinguish an absent storage record from an inaccessible storage record.
+- [x] Distinguish undecodable persisted catalog documents from legitimately empty documents where treating corruption as empty could cause destructive overwrites.
+- [x] Preserve existing supported legacy record formats and tolerant handling of individually invalid entries where compatibility requires it.
+- [x] Read user topics, extra questions, and catalog overrides into temporary values before replacing the published snapshot.
+- [x] Publish a new catalog snapshot only after all required reads have succeeded.
+- [x] Preserve the previous successfully loaded snapshot if a subsequent refresh fails.
+- [x] Define explicit retry behavior after a failed initial read.
+- [x] Prevent overlapping initialization attempts from publishing inconsistent snapshots.
+- [x] Keep mutation ordering deterministic and avoid recursively waiting on the same mutation queue.
+- [x] Ensure failed initialization does not silently permit export or backup operations based on incomplete catalog data.
+- [x] Add controlled datasource tests for delayed initialization, read failure at each storage stage, queued mutations, failed initialization followed by retry, and refresh failure after a successful load.
+- [x] Verify that existing persisted user topics, extra questions, and overrides remain untouched after an unsuccessful initialization attempt.
 
 ### Task 3: Introduce blocking startup failure handling with an explicit Retry action
 
@@ -1058,6 +1058,24 @@ Windows-specific verification requires a Windows host. Record unavailable checks
 - `flutter analyze --no-pub`: no issues.
 - `dart run tools/check_architecture.dart`: verified (143 production Dart files).
 - Non-manual suite `flutter test $(find test -name '*_test.dart' ! -path 'test/manual/*')`: 410 passed, 1 skipped. Matches the audit baseline exactly; no pre-existing failures.
+
+### Task 2 verification (2026-12-16)
+
+Implementation:
+
+- `CatalogReader` now exposes a `CatalogInitialization` enum (`unread`, `failed`, `loaded`) and documents `loadSnapshot()` as the explicit typed load/retry operation; in-memory repositories (no `UserTopicsDataSource`) are `loaded` from construction, preserving their behavior.
+- `CatalogRepositoryImpl` tracks the state inside the existing serialized mutation queue (`_initialization` only mutated by enqueued entries), so loads, retries, refreshes, and mutations are deterministically ordered and overlapping initializations serialize into consistent snapshots without nested queue waits (`mergeImport` stays outside the queue and checks the barrier before scheduling its per-topic mutations).
+- Barrier sites: `addUserTopic`, `addQuestionsToTopic`, `updateQuestion`, `deleteQuestion`, `updateTopicMeta`, `reset`, `replaceWithImport`, `restoreSnapshot`, `mergeImport` (reject before any scheduled mutation), and the synchronous `exportSnapshot` (so backup export cannot silently produce a built-in-only snapshot; `BackupCoordinator` maps the rejection to `operationFailed` via its existing `on Exception` catches). Legacy throwing operations surface a private `_CatalogNotInitializedException`; `_capture` maps it to `StorageFailure.unavailable('catalog not initialized')`. `app_failure.dart` needed no change.
+- `loadSnapshot()` reads topics, extras, and overrides into definite-assignment temporaries and publishes only after all reads succeed; a failed initial read sets `failed` (`StorageFailure.read` for inaccessible storage, `ValidationFailure.malformed` for undecodable/wrongly-shaped documents), while a failed refresh after a successful load keeps the published snapshot and stays `loaded`. Retry = calling `loadSnapshot()` again.
+- `LocalUserTopicsDataSource` now distinguishes absent records (`null` → empty), inaccessible storage (exception propagates), and undecodable/wrongly-shaped documents (`FormatException`) while keeping tolerant skipping of individually invalid entries; DTO parsing, entry-level tolerance, and storage keys are untouched.
+
+Fixture updates (persistent-backed repositories now load before mutating, preserving each test's original intent): `topic_catalog_test.dart` (4 sites), `catalog_cubit_test.dart`, `home_cubit_test.dart` (also completed `_FailingUserTopics` with real `loadExtra`/`loadOverrides`/`saveExtra`/`saveOverrides` implementations instead of a throwing `noSuchMethod`, which initialization now legitimately exercises), `chat_view_model_test.dart` (5 sites), `backup_repository_impl_test.dart` (3 `failingCatalog` sites). `catalog_contracts_test.dart` gained an in-memory-initialization contract test.
+
+New coverage: `test/features/catalog/catalog_initialization_test.dart` (12 tests) — delayed initialization with queued mutations, read failure at each storage stage, corrupted documents per stage, failed initialization → queued mutation rejections → successful retry, failed refresh preserving the previous snapshot, storage untouched after unsuccessful initialization, overlapping initializations, uninitialized rejection of mutations/transfers/resets/export (legacy and typed), in-memory behavior, and real-datasource distinctions (absent vs corrupt vs tolerant entries) via `InMemorySharedPreferencesAsync`.
+
+Validation: `dart format --output=none --set-exit-if-changed` 224 files, 0 changed; `flutter analyze --no-pub` no issues; `dart run tools/check_architecture.dart` verified (143 files); offline suite `flutter test $(find test -name '*_test.dart' ! -path 'test/manual/*')` — 423 passed, 1 skipped (baseline 410+1; +13 new tests, no pre-existing failures).
+
+Limitations: `integration_test/app_smoke_test.dart` requires a device/emulator and was not run; the Chrome keyboard scenario is unaffected by this task and was not run. The startup-level blocking error screen and progress-initialization gating are Task 3/Task 4 scope; `bootstrap.dart` still calls the legacy `catalog.load()` wrapper until Task 7 removes it.
 
 ### Obsolete Cubit inventory (Task 6 targets)
 

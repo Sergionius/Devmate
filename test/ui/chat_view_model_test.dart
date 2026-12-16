@@ -659,6 +659,7 @@ void main() {
       userTopicsRepository: repo,
       baseTopics: [],
     );
+    await catalog.load();
     final session = _ProposalSession(
       topic: TopicDraft('Dart', null, [
         ('What is an isolate?', 'A separate memory heap.'),
@@ -687,6 +688,7 @@ void main() {
     final repo = await _configuredRepo();
     final topics = _MemoryTopicsRepository();
     final catalog = CatalogRepositoryImpl(userTopicsRepository: topics);
+    await catalog.load();
     final session = _FakeSession(['Here is a topic: $_draftJson']);
     final viewModel = _chatCubit(
       settingsRepository: repo,
@@ -727,6 +729,7 @@ void main() {
     final repo = await _configuredRepo();
     final topics = _MemoryTopicsRepository();
     final catalog = CatalogRepositoryImpl(userTopicsRepository: topics);
+    await catalog.load();
     final topicId = catalog.topics.first.id;
     const questionsJson =
         '{"questions":[{"prompt":"What is a pod?","answer":"A group of containers"}]}';
@@ -751,6 +754,7 @@ void main() {
   test('answer-edit tool proposal waits for approval', () async {
     final topics = _MemoryTopicsRepository();
     final catalog = CatalogRepositoryImpl(userTopicsRepository: topics);
+    await catalog.load();
     final question = catalog.topics.first.questions.first;
     final session = _ProposalSession(
       answer: AnswerUpdate(question.prompt, 'Updated answer'),
@@ -775,6 +779,7 @@ void main() {
     final repo = await _configuredRepo();
     final topics = _MemoryTopicsRepository();
     final catalog = CatalogRepositoryImpl(userTopicsRepository: topics);
+    await catalog.load();
     final question = catalog.topics.first.questions.first;
     final reply =
         '{"action":"update_answer","prompt":"Refined question",'

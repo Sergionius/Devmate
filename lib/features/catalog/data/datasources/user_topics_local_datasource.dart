@@ -31,8 +31,17 @@ abstract interface class UserTopicsDataSource {
 /// Key names and value shapes are part of the persisted contract with
 /// previous application versions and must not change:
 /// `devmate.user_topics.v1`, `devmate.user_questions.v1` and
-/// `devmate.catalog_overrides.v1`. Undecodable documents fall back to
-/// empty data instead of crashing catalog startup.
+/// `devmate.catalog_overrides.v1`. Read behavior distinguishes three
+/// situations:
+///
+/// - an absent record is legitimate empty data (`null` → empty result),
+/// - an inaccessible record (platform error) propagates the exception,
+/// - an undecodable or wrongly shaped document throws [FormatException] so
+///   the repository can report corruption instead of mistaking it for an
+///   empty catalog and overwriting persisted data.
+///
+/// Individually invalid entries inside a decodable document stay tolerant:
+/// they are skipped, matching the historical lenient entry decoding.
 @LazySingleton(as: UserTopicsDataSource)
 class LocalUserTopicsDataSource implements UserTopicsDataSource {
   /// Storage opens lazily on the first access so that constructing the
@@ -56,17 +65,17 @@ class LocalUserTopicsDataSource implements UserTopicsDataSource {
   @override
   Future<List<Map<String, dynamic>>> load() async {
     final raw = await _preferences.getString(_topicsKey);
+    // An absent record is a legitimate empty user catalog.
     if (raw == null) return [];
-    try {
-      final decoded = jsonDecode(raw);
-      if (decoded is! List) return [];
-      return [
-        for (final item in decoded)
-          if (item is Map<String, dynamic>) item,
-      ];
-    } on FormatException {
-      return [];
+    // jsonDecode throws FormatException for undecodable documents.
+    final decoded = jsonDecode(raw);
+    if (decoded is! List) {
+      throw const FormatException('Stored user topics document is not a list');
     }
+    return [
+      for (final item in decoded)
+        if (item is Map<String, dynamic>) item,
+    ];
   }
 
   @override
@@ -77,20 +86,20 @@ class LocalUserTopicsDataSource implements UserTopicsDataSource {
   Future<Map<String, List<Map<String, dynamic>>>> loadExtra() async {
     final raw = await _preferences.getString(_extraKey);
     if (raw == null) return {};
-    try {
-      final decoded = jsonDecode(raw);
-      if (decoded is! Map<String, dynamic>) return {};
-      return {
-        for (final entry in decoded.entries)
-          if (entry.value is List)
-            entry.key: [
-              for (final item in entry.value as List)
-                if (item is Map<String, dynamic>) item,
-            ],
-      };
-    } on FormatException {
-      return {};
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map<String, dynamic>) {
+      throw const FormatException(
+        'Stored extra questions document is not an object',
+      );
     }
+    return {
+      for (final entry in decoded.entries)
+        if (entry.value is List)
+          entry.key: [
+            for (final item in entry.value as List)
+              if (item is Map<String, dynamic>) item,
+          ],
+    };
   }
 
   @override
@@ -101,13 +110,13 @@ class LocalUserTopicsDataSource implements UserTopicsDataSource {
   Future<Map<String, dynamic>> loadOverrides() async {
     final raw = await _preferences.getString(_overridesKey);
     if (raw == null) return {};
-    try {
-      final decoded = jsonDecode(raw);
-      if (decoded is! Map<String, dynamic>) return {};
-      return decoded;
-    } on FormatException {
-      return {};
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map<String, dynamic>) {
+      throw const FormatException(
+        'Stored catalog overrides document is not an object',
+      );
     }
+    return decoded;
   }
 
   @override

@@ -21,6 +21,15 @@ void main() {
     expect(repository.snapshot.topics.clear, throwsUnsupportedError);
   });
 
+  test('in-memory repositories are initialized from construction', () async {
+    // Intentionally in-memory repositories (no datasource) have no storage
+    // to read: mutations and exports work immediately.
+    expect(repository.initialization, CatalogInitialization.loaded);
+    final created = await repository.createTopic('Immediate', '', []);
+    expect(created.isSuccess, isTrue);
+    expect(repository.exportSnapshot().topics.single.title, 'Immediate');
+  });
+
   test(
     'typed edit operations return validation failures without mutation',
     () async {

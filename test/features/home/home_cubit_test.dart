@@ -65,6 +65,8 @@ void main() {
       baseTopics: [],
       userTopicsRepository: _FailingUserTopics(),
     );
+    // The initial load succeeds; the failure is in persistence.
+    expect((await catalog.loadSnapshot()).isSuccess, isTrue);
     final progress = FakeProgressRepository();
     final cubit = HomeCubit(catalog, catalog, progress);
     addTearDown(cubit.close);
@@ -88,5 +90,18 @@ class _FailingUserTopics implements UserTopicsDataSource {
   }
 
   @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+  Future<Map<String, List<Map<String, dynamic>>>> loadExtra() async => const {};
+
+  @override
+  Future<void> saveExtra(Map<String, List<Map<String, dynamic>>> extra) async {
+    throw Exception('save failed');
+  }
+
+  @override
+  Future<Map<String, dynamic>> loadOverrides() async => const {};
+
+  @override
+  Future<void> saveOverrides(Map<String, dynamic> overrides) async {
+    throw Exception('save failed');
+  }
 }

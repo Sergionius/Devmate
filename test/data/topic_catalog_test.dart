@@ -117,6 +117,7 @@ void main() {
       userTopicsRepository: repo,
       baseTopics: [],
     );
+    await catalog.load();
     final adding = catalog.addUserTopic('Temporary', '', []);
     await repo.started.future;
     final resetting = catalog.reset();
@@ -129,6 +130,7 @@ void main() {
   test('empty manual topic survives reload and JSON export/import', () async {
     final repo = MemoryUserTopics();
     final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
+    await catalog.load();
     final added = await catalog.addUserTopic(
       'Empty',
       'Add questions later',
@@ -146,6 +148,7 @@ void main() {
   test('parallel topic creations retain both saved topics', () async {
     final repo = MemoryUserTopics();
     final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
+    await catalog.load();
     await Future.wait([
       catalog.addUserTopic('First', '', []),
       catalog.addUserTopic('Second', '', []),
@@ -160,6 +163,7 @@ void main() {
   test('failed writes do not change the visible catalog', () async {
     final repo = FailingUserTopics();
     final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
+    await catalog.load();
     final original = catalog.topics.first;
     await expectLater(catalog.addUserTopic('New', '', []), throwsStateError);
     expect(catalog.hasTitle('New'), isFalse);

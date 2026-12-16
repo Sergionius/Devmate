@@ -29,6 +29,13 @@ import '../models/user_topic_models.dart';
 /// a failed write leaves the visible catalog untouched. After every
 /// applied change the [updates] stream fires (replacing the old
 /// `ChangeNotifier` notifications) and observers re-read the snapshot.
+///
+/// Persistent repositories track an explicit initialization state
+/// ([_initialization]): mutations, transfers, resets, and exports are
+/// rejected until [loadSnapshot] completed successfully once, so an
+/// unread or failed initial read can never be treated as an empty user
+/// catalog and destroy persisted data. Intentionally in-memory
+/// repositories (no [UserTopicsDataSource]) are always initialized.
 class CatalogRepositoryImpl
     implements
         CatalogRepository,
@@ -39,7 +46,14 @@ class CatalogRepositoryImpl
     UserTopicsDataSource? userTopicsRepository,
     List<InterviewTopic>? baseTopics,
   }) : _userTopics = userTopicsRepository,
-       _baseTopics = baseTopics ?? questionCatalog;
+       _baseTopics = baseTopics ?? questionCatalog {
+    // An in-memory repository has no storage to read: its snapshot is
+    // authoritative from construction. A persistent repository starts
+    // unread so mutations stay rejected until the first successful load.
+    if (_userTopics == null) {
+      _initialization = CatalogInitialization.loaded;
+    }
+  }
 
   final UserTopicsDataSource? _userTopics;
   final List<InterviewTopic> _baseTopics;
@@ -49,6 +63,11 @@ class CatalogRepositoryImpl
   Future<void> _pendingMutation = Future<void>.value();
   bool _disposed = false;
   Future<void>? _disposeFuture;
+
+  /// Initialization state of the persisted snapshot; see
+  /// [CatalogInitialization]. Only mutated inside the serialized mutation
+  /// queue, so loads, retries, and refreshes never interleave.
+  CatalogInitialization _initialization = CatalogInitialization.unread;
 
   final StreamController<void> _updates = StreamController<void>.broadcast(
     sync: true,
@@ -76,9 +95,35 @@ class CatalogRepositoryImpl
   /// failures never reach this point.
   void _notify() => _updates.add(null);
 
+  @override
+  CatalogInitialization get initialization => _initialization;
+
+  /// Rejects operations that must not run against storage content that was
+  /// never read successfully. Called inside the serialized mutation queue
+  /// so the check is deterministically ordered with respect to
+  /// initialization and refresh operations.
+  void _requireInitialized() {
+    if (_initialization != CatalogInitialization.loaded) {
+      throw const _CatalogNotInitializedException();
+    }
+  }
+
+  /// Marks a failed read as such. Only the initial load can fail into the
+  /// [CatalogInitialization.failed] state: a failing refresh after a
+  /// successful load keeps the previously published snapshot usable.
+  void _markReadFailed() {
+    if (_initialization != CatalogInitialization.loaded) {
+      _initialization = CatalogInitialization.failed;
+    }
+  }
+
   Future<Result<T>> _capture<T>(Future<T> Function() operation) async {
     try {
       return Result<T>.success(await operation());
+    } on _CatalogNotInitializedException catch (_) {
+      return Failure<T>(
+        const StorageFailure.unavailable(message: 'catalog not initialized'),
+      );
     } on ArgumentError catch (_) {
       return Failure<T>(const ValidationFailure.malformed());
     } on FormatException catch (_) {
@@ -174,6 +219,7 @@ class CatalogRepositoryImpl
     String description,
     List<(String prompt, String answer)> questions,
   ) => _enqueueMutation(() async {
+    _requireInitialized();
     final uniqueTitle = nextUniqueTitle(title, hasTitle);
     final topicId = _uuid.v4();
     final added = InterviewTopic(
@@ -197,6 +243,7 @@ class CatalogRepositoryImpl
     String topicId,
     List<(String prompt, String answer)> questions,
   ) => _enqueueMutation(() async {
+    _requireInitialized();
     final topic = topicById(topicId);
     if (topic == null) {
       throw ArgumentError.value(topicId, 'topicId', 'Topic not found');
@@ -235,6 +282,7 @@ class CatalogRepositoryImpl
     String prompt,
     String answer,
   ) => _enqueueMutation(() async {
+    _requireInitialized();
     final question = topicById(_questionOwner(questionId))?.questions
         .where((q) => q.id == questionId)
         .firstOrNull;
@@ -296,6 +344,7 @@ class CatalogRepositoryImpl
 
   @override
   Future<void> deleteQuestion(String questionId) => _enqueueMutation(() async {
+    _requireInitialized();
     final isBuiltin = _userList.every(
       (topic) => topic.questions.every((q) => q.id != questionId),
     );
@@ -334,6 +383,7 @@ class CatalogRepositoryImpl
     String title,
     String description,
   ) => _enqueueMutation(() async {
+    _requireInitialized();
     final index = _userList.indexWhere((t) => t.id == topicId);
     if (index >= 0) {
       final stored = _userList[index];
@@ -397,11 +447,17 @@ class CatalogRepositoryImpl
   }
 
   @override
-  CatalogSnapshot exportSnapshot() => CatalogSnapshot(topics);
+  CatalogSnapshot exportSnapshot() {
+    // Exporting an unread persistent catalog would silently produce a
+    // backup of built-in topics only, hiding persisted user data.
+    _requireInitialized();
+    return CatalogSnapshot(topics);
+  }
 
   @override
   Future<Result<void>> replaceWithImport(CatalogImport catalog) => _capture(
     () => _enqueueMutation(() async {
+      _requireInitialized();
       final imported = [
         for (final parsed in catalog.topics)
           InterviewTopic(_uuid.v4(), parsed.title, parsed.description, [
@@ -433,6 +489,7 @@ class CatalogRepositoryImpl
   @override
   Future<Result<void>> restoreSnapshot(CatalogSnapshot snapshot) => _capture(
     () => _enqueueMutation(() async {
+      _requireInitialized();
       final restored = List<InterviewTopic>.of(snapshot.topics);
       final overrides = CatalogOverrides(
         deletedQuestionIds: {
@@ -457,6 +514,10 @@ class CatalogRepositoryImpl
 
   @override
   Future<Result<void>> mergeImport(CatalogImport catalog) => _capture(() async {
+    // Merged topics are appended through the enqueued mutations below; the
+    // barrier check here rejects the whole merge before any mutation is
+    // scheduled when the persistent catalog was never loaded.
+    _requireInitialized();
     for (final parsed in catalog.topics) {
       final existing = _visibleTopicByTitle(parsed.title);
       if (existing == null) {
@@ -469,6 +530,7 @@ class CatalogRepositoryImpl
 
   @override
   Future<void> reset() => _enqueueMutation(() async {
+    _requireInitialized();
     final repository = _userTopics;
     if (repository != null) {
       await repository.saveOverrides({});
@@ -493,13 +555,19 @@ class CatalogRepositoryImpl
   Future<Result<void>> loadSnapshot() => _enqueueMutation(() async {
     final repository = _userTopics;
     if (repository == null) return Result.voidSuccess();
+    // Read everything into temporary values first: the published snapshot
+    // is only replaced when every read succeeded, so a failed refresh
+    // preserves the previous successfully loaded snapshot.
+    final List<InterviewTopic> loadedTopics;
+    final Map<String, List<InterviewQuestion>> loadedExtra;
+    final CatalogOverrides loadedOverrides;
     try {
-      final loadedTopics = [
+      loadedTopics = [
         for (final raw in await repository.load())
           if (UserTopicDto.tryParse(raw) case final UserTopicDto dto)
             dto.toEntity(),
       ];
-      final loadedExtra = {
+      loadedExtra = {
         for (final entry in (await repository.loadExtra()).entries)
           entry.key: [
             for (final question in entry.value)
@@ -508,21 +576,40 @@ class CatalogRepositoryImpl
                 dto.toEntity(),
           ],
       };
-      final loadedOverrides = catalogOverridesFromJson(
+      loadedOverrides = catalogOverridesFromJson(
         await repository.loadOverrides(),
       );
-      _userList = loadedTopics;
-      _extraQuestions
-        ..clear()
-        ..addAll(loadedExtra);
-      _overrides = loadedOverrides;
-      _notify();
-      return Result.voidSuccess();
+    } on FormatException catch (_) {
+      // An undecodable persisted document is corruption, not an empty
+      // catalog: report a typed failure so callers never treat the
+      // snapshot as a successfully read, legitimately empty user catalog.
+      _markReadFailed();
+      return const Failure<void>(ValidationFailure.malformed());
     } on Exception catch (_) {
-      // A read failure must not discard topics already loaded in memory.
+      // Storage itself is unreadable (platform error). Same rule: this is
+      // never a successful empty read.
+      _markReadFailed();
       return const Failure<void>(StorageFailure.read());
     }
+    _userList = loadedTopics;
+    _extraQuestions
+      ..clear()
+      ..addAll(loadedExtra);
+    _overrides = loadedOverrides;
+    _initialization = CatalogInitialization.loaded;
+    _notify();
+    return Result.voidSuccess();
   });
+}
+
+/// Signals that an operation was rejected because the persistent catalog
+/// was never successfully loaded. Legacy throwing operations surface it
+/// directly; [_capture] maps it to a typed `StorageFailure.unavailable`.
+class _CatalogNotInitializedException implements Exception {
+  const _CatalogNotInitializedException();
+
+  @override
+  String toString() => 'Catalog is not initialized';
 }
 
 const _uuid = Uuid();
