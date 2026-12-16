@@ -1,0 +1,1165 @@
+<!-- ralphex-base: 513931a912d36785190e8a92923246109dfb6f3c -->
+
+# Finish Clean Architecture Migration and Fix Architectural Violations
+
+<!-- plan-slug: finish-clean-architecture-migration-and-fix-boundary-violations -->
+
+## Goal
+
+Complete the architectural migration started in `docs/plans/2026-12-15-complete-clean-architecture-and-enforce-feature-isolation.md` by addressing the remaining implementation gaps identified during the subsequent architecture audit.
+
+Prevent potential user data loss during initialization, remove remaining legacy APIs and obsolete Cubits, establish consistent Bloc-based presentation patterns, eliminate business logic from widgets, complete typed failure handling, simplify application composition, and strengthen automated architectural enforcement.
+
+Preserve existing application functionality, visual appearance, navigation, AI capabilities, persisted data, and supported platforms, except for the explicitly approved introduction of a blocking startup error screen with a Retry action when catalog initialization fails.
+
+The resulting codebase must consistently follow the architectural conventions it documents and automatically detect meaningful regressions.
+
+## Context
+
+The previous migration established a feature-first architecture with Domain contracts, repository implementations, Freezed states, Cubits, Injectable dependency registration, GoRouter navigation, and automated architecture checks.
+
+However, a subsequent audit identified several remaining inconsistencies despite all implementation tasks in the previous plan being marked complete.
+
+### Current implementation gaps
+
+- `bootstrap.dart` calls `catalog.load()`, which discards the typed result returned by `loadSnapshot()`.
+- Progress initialization can proceed against an incomplete catalog after a catalog storage read failure.
+- Catalog mutations can operate on an incomplete initial snapshot and potentially overwrite previously persisted user data.
+- Progress is loaded independently by bootstrap and HomeCubit, causing redundant storage reads.
+- `PracticeScreen` directly consumes `ProgressReader`, subscribes to repository updates, and evaluates the business rule determining whether AI discussion completed a question.
+- `ProgressReader` is unnecessarily provided through both `DevmateApp` and the practice route.
+- `CatalogCubit` and `TrainingCubit` remain in the source tree despite no longer being used by production screens.
+- `CatalogRepository` exposes legacy exception-based operations alongside the newer typed `CatalogReader`, `CatalogEditor`, and `CatalogTransfer` contracts.
+- Several Cubits convert typed failures back into exceptions and subsequently reduce them to nullable values or booleans.
+- `SendChatMessage` catches every thrown object, including unexpected programming errors.
+- Some screens continue using ViewModel-style state-forwarding getters instead of consuming immutable Bloc states.
+- Several `BlocBuilder` instances explicitly receive a Cubit already available through an ancestor `BlocProvider`.
+- `ChatRouteContent` duplicates chat scenario information through `_ChatRouteKind`, nullable fields, forced null assertions, and placeholder values.
+- `PracticeScreen` uses `Navigator.pop` to close a GoRouter-managed page.
+- Catalog and progress repositories are manually registered in bootstrap despite the existing Injectable infrastructure.
+- The router contains presentation composition, route declarations, and shared routing infrastructure in a single file.
+- The architecture checker relies partly on regular expressions and incomplete dependency restrictions.
+- The checker accepts deliberately invalid Domain dependencies and public repository forwarding under alternative getter names.
+
+### Existing technology and conventions
+
+Retain the existing packages and infrastructure:
+
+- `bloc`
+- `flutter_bloc`
+- `get_it`
+- `injectable`
+- `injectable_generator`
+- `freezed`
+- `freezed_annotation`
+- `build_runner`
+- `go_router`
+- `analyzer`
+- `bloc_test`
+- `mocktail`
+- Flutter `gen-l10n`
+
+Reuse the existing typed failure infrastructure:
+
+- `lib/core/result/result.dart`
+- `lib/core/errors/app_failure.dart`
+- `lib/core/errors/failure_localization.dart`
+
+Reuse the existing application composition infrastructure:
+
+- `lib/app/bootstrap.dart`
+- `lib/app/app.dart`
+- `lib/app/router.dart`
+- `lib/app/di/injection.dart`
+- `lib/app/di/external_module.dart`
+- `lib/app/di/injection.config.dart`
+
+### Architectural direction
+
+The intended dependency flow is:
+
+```text
+Application Composition
+        │
+        ▼
+   BlocProvider
+        │
+        ▼
+ Screen / Widget
+        │
+        ▼
+      Cubit
+        │
+        ▼
+ Domain Operations
+        │
+        ▼
+ Repository Contracts
+        ▲
+        │
+ Repository Implementations
+        │
+        ▼
+    Datasources
+```
+
+A Cubit may consume a narrow Domain repository contract directly when no additional business policy or coordination is required.
+
+Widgets must not bypass their Cubit to read repositories, perform business mutations, coordinate multiple Domain operations, or evaluate business completion rules.
+
+Cross-feature dependencies remain restricted to public Domain contracts.
+
+The application composition root is the only location permitted to assemble implementations from multiple features and resolve dependencies from GetIt.
+
+### Approved startup failure behavior
+
+When initial catalog loading fails:
+
+- Show a blocking, localized startup error screen.
+- Provide an explicit Retry action.
+- Do not expose the normal application routes until catalog initialization succeeds.
+- Do not initialize progress against an incomplete catalog.
+- Do not permit catalog or progress mutations based on unread storage.
+- Preserve all persisted data.
+- Retry using the existing application dependencies rather than rebuilding the entire dependency container.
+- Resume normal application startup after successful initialization.
+
+Do not introduce a read-only fallback or automatic retry loop.
+
+### Current verification baseline
+
+The architecture audit established the following baseline on the current implementation:
+
+- `flutter analyze --no-pub` completed without issues.
+- Dart formatting reported no changes across 223 files.
+- The architecture checker accepted 143 production Dart files.
+- The offline automated suite passed 410 tests with one skip.
+- The existing Chrome keyboard scenario passed.
+- A deliberately invalid architecture fixture containing `dart:io`, `go_router`, and a publicly forwarded repository was incorrectly accepted.
+
+Treat these results as a baseline for comparison, not as proof that the remaining architectural requirements are satisfied.
+
+## Scope
+
+- Safe catalog initialization and explicit startup failure recovery.
+- Prevention of destructive writes against incompletely initialized repositories.
+- Deduplicated progress initialization with explicit retry and reload semantics.
+- Consistent typed catalog repository APIs.
+- Removal of obsolete Catalog and Training presentation components.
+- Migration of practice business rules and progress observation into Domain and Cubit.
+- Removal of unnecessary repository providers from the widget tree.
+- Consistent Bloc-based state consumption across feature screens.
+- Removal of redundant state-forwarding getters and obsolete ViewModel terminology.
+- Consistent typed failure handling across the audited application workflows.
+- Explicit separation of expected failures from unexpected programming errors.
+- Type-safe chat route presentation models without invalid nullable combinations.
+- Consistent navigation through GoRouter for application pages.
+- Injectable-managed production repositories with explicit runtime configuration and ownership.
+- Simplification and organization of application composition and routing.
+- Stronger architecture enforcement based on Dart syntax and resolved types where necessary.
+- Regression tests, compatibility verification, and updated architecture documentation.
+
+## Out of Scope
+
+- Redesigning existing application screens or changing established interaction behavior.
+- Introducing new features, training modes, AI providers, or search providers.
+- Changing XP values, assessment rules, or training eligibility.
+- Changing question catalog content.
+- Changing persisted storage schemas, storage keys, or backup format versions.
+- Replacing SharedPreferences, secure storage, Sembast, GoRouter, Bloc, GetIt, Injectable, or Freezed.
+- Introducing additional state-management, navigation, or dependency-injection frameworks.
+- Replacing Flutter localization or the existing design system.
+- Changing platform-specific dependency management or build configuration.
+- Introducing automatic startup retries or a read-only application mode.
+- Replacing legitimate modal Navigator operations with GoRouter calls.
+- Removing every null assertion mechanically regardless of whether an invariant is already guaranteed.
+- Introducing use cases that merely forward trivial repository operations.
+- Rewriting working features solely to achieve uniform file sizes or reduce import counts.
+
+## Implementation Steps
+
+### Task 1: Establish regression coverage and inventory remaining architectural dependencies
+
+**Files:**
+- Inspect: `ARCHITECTURE.md`
+- Inspect: `CONTRIBUTING.md`
+- Inspect: `docs/adr/0007-feature-first-clean-architecture-and-cubit.md`
+- Inspect: `docs/plans/2026-12-15-complete-clean-architecture-and-enforce-feature-isolation.md`
+- Inspect: `pubspec.yaml`
+- Inspect: `analysis_options.yaml`
+- Inspect: `.github/workflows/ci.yml`
+- Inspect: `lib/main.dart`
+- Inspect: `lib/app/`
+- Inspect: `lib/features/`
+- Inspect: `tools/check_architecture.dart`
+- Inspect: `test/`
+- Inspect: `integration_test/app_smoke_test.dart`
+
+- [x] Verify the current analyzer, formatting, architecture checker, and non-manual automated test baseline.
+- [x] Inventory all production and test references to `CatalogCubit`, `CatalogState`, `TrainingCubit`, `TrainingState`, and their associated error types.
+- [x] Inventory consumers of legacy catalog methods alongside consumers of `CatalogReader`, `CatalogEditor`, and `CatalogTransfer`.
+- [x] Identify every production and test implementation of `ProgressReader`, `ProgressRepository`, and related narrow progress capabilities.
+- [x] Trace catalog initialization, repository mutation queues, progress initialization, backup operations, AI progress tools, and Home retry behavior.
+- [x] Distinguish application startup initialization from deliberate storage refresh operations that must continue reading persisted data.
+- [x] Inventory repository access from screens, widgets, dialog builders, and route definitions.
+- [x] Identify redundant Cubit state-forwarding getters, duplicate Bloc providers, explicit BlocBuilder instances, and obsolete ViewModel terminology.
+- [x] Trace expected failure handling through AI Settings, Chat, Chat History, Backup, Settings, and Vacancy.
+- [x] Inventory application page navigation separately from modal dialog, popup, and bottom-sheet dismissal.
+- [x] Verify existing route paths, runtime parameters, deep-link behavior, and test harness ownership before restructuring composition.
+- [x] Identify the existing automated tests that protect each behavior affected by subsequent tasks.
+- [x] Keep subsequent tasks independently compilable by updating changed interfaces, generated files, test doubles, and all affected consumers together.
+
+### Task 2: Prevent catalog mutations against an uninitialized or failed snapshot
+
+**Files:**
+- Modify: `lib/features/catalog/domain/repositories/catalog_reader.dart`
+- Modify: `lib/features/catalog/domain/repositories/catalog_repository.dart`
+- Modify: `lib/features/catalog/data/repositories/catalog_repository_impl.dart`
+- Modify: `lib/features/catalog/data/datasources/user_topics_local_datasource.dart` where necessary to preserve read failure distinctions
+- Modify: `lib/core/errors/app_failure.dart` only if an existing failure cannot represent the required distinction
+- Modify: `test/data/topic_catalog_test.dart`
+- Modify: `test/features/catalog/catalog_contracts_test.dart`
+- Modify: `test/features/backup/backup_repository_impl_test.dart`
+- Modify: affected persistent catalog fixtures identified in Task 1
+- Create: `test/features/catalog/catalog_initialization_test.dart`
+
+- [ ] Define explicit catalog initialization semantics that distinguish an unread snapshot, a successful load, and a failed initial load.
+- [ ] Preserve the existing behavior of intentionally in-memory catalog repositories used by isolated tests.
+- [ ] Establish a repository-level initialization barrier using the existing serialized mutation infrastructure.
+- [ ] Prevent mutations, destructive transfers, resets, and replacement operations from operating on an unread persistent catalog.
+- [ ] Ensure a storage read failure cannot be interpreted as a successfully loaded empty user catalog.
+- [ ] Distinguish an absent storage record from an inaccessible storage record.
+- [ ] Distinguish undecodable persisted catalog documents from legitimately empty documents where treating corruption as empty could cause destructive overwrites.
+- [ ] Preserve existing supported legacy record formats and tolerant handling of individually invalid entries where compatibility requires it.
+- [ ] Read user topics, extra questions, and catalog overrides into temporary values before replacing the published snapshot.
+- [ ] Publish a new catalog snapshot only after all required reads have succeeded.
+- [ ] Preserve the previous successfully loaded snapshot if a subsequent refresh fails.
+- [ ] Define explicit retry behavior after a failed initial read.
+- [ ] Prevent overlapping initialization attempts from publishing inconsistent snapshots.
+- [ ] Keep mutation ordering deterministic and avoid recursively waiting on the same mutation queue.
+- [ ] Ensure failed initialization does not silently permit export or backup operations based on incomplete catalog data.
+- [ ] Add controlled datasource tests for delayed initialization, read failure at each storage stage, queued mutations, failed initialization followed by retry, and refresh failure after a successful load.
+- [ ] Verify that existing persisted user topics, extra questions, and overrides remain untouched after an unsuccessful initialization attempt.
+
+### Task 3: Introduce blocking startup failure handling with an explicit Retry action
+
+**Files:**
+- Modify: `lib/main.dart`
+- Modify: `lib/app/bootstrap.dart`
+- Modify: `lib/app/app.dart`
+- Modify: `lib/app/router.dart` where startup ownership requires adjustment
+- Modify: `lib/app/di/injection.dart`
+- Modify: `lib/app/di/external_module.dart`
+- Modify: `lib/app/di/injection.config.dart` through code generation
+- Modify: `lib/core/platform/app_environment.dart` only where lifecycle ownership requires adjustment
+- Modify: `lib/l10n/app_en.arb`
+- Modify: `lib/l10n/app_ru.arb`
+- Modify: generated localization files through `flutter gen-l10n`
+- Modify: `test/support/test_app.dart`
+- Modify: `test/support/test_dependencies.dart`
+- Modify: `test/app/di/injection_test.dart`
+- Modify: `test/widget_test.dart`
+- Modify: `integration_test/app_smoke_test.dart`
+- Create: `lib/app/startup/startup_cubit.dart`
+- Create: `lib/app/startup/startup_state.dart`
+- Create: `lib/app/startup/startup_error_screen.dart`
+- Create: `test/app/startup/startup_cubit_test.dart`
+- Create: `test/app/startup/startup_error_screen_test.dart`
+
+- [ ] Replace the ignored catalog initialization result in bootstrap with an explicitly observed typed operation.
+- [ ] Introduce a small application-level startup state representing initialization in progress, catalog initialization failure, and successful readiness.
+- [ ] Keep startup business coordination outside widget build methods and route builders.
+- [ ] Create the startup Cubit through application composition and define a single owner for its lifetime.
+- [ ] Preserve loading saved preferences before selecting the built-in catalog language.
+- [ ] Keep application dependency configuration separate from retryable catalog initialization.
+- [ ] Ensure the initial catalog attempt completes successfully before starting progress initialization.
+- [ ] Prevent normal application routes from being constructed against an incomplete catalog.
+- [ ] Preserve the existing successful startup experience without adding unnecessary intermediate screens or visible loading delays.
+- [ ] Display a blocking error screen when catalog initialization fails.
+- [ ] Use existing design-system components, application theme, saved locale, and English and Russian Flutter localization strings.
+- [ ] Provide a clear explanation that application data could not be loaded and a localized Retry action.
+- [ ] Do not display raw exception messages, storage details, or sensitive diagnostics.
+- [ ] Disable or suppress duplicate retry requests while initialization is in progress.
+- [ ] Retry catalog initialization using the existing application dependencies without repeating container registration.
+- [ ] Resume normal application startup automatically after a successful explicit retry.
+- [ ] Preserve the initially requested route or deep link while startup is blocked.
+- [ ] Prevent browser navigation, platform back handling, or deep links from bypassing the startup error state.
+- [ ] Create and attach the normal application router exactly once after readiness, or retain an equivalent single-router ownership model that prevents premature feature construction.
+- [ ] Preserve Telegram host initialization and call `ready()` exactly once after the first usable rendered frame, including a startup failure frame.
+- [ ] Keep application teardown and test container reset deterministic when initialization fails, retries, or succeeds.
+- [ ] Test failed startup, repeated failures, successful retry, prevented duplicate retry, preserved locale and theme, and retained initial navigation intent.
+- [ ] Verify through controlled dependencies that progress loading and feature mutations never begin before successful catalog initialization.
+
+### Task 4: Deduplicate progress initialization and separate it from deliberate reloads
+
+**Files:**
+- Modify: `lib/features/training/domain/repositories/progress_repository.dart`
+- Modify: `lib/features/training/data/repositories/progress_repository_impl.dart`
+- Modify: `lib/features/training/presentation/cubit/training_cubit.dart` while it remains in use by tests
+- Modify: `lib/features/home/presentation/cubit/home_cubit.dart`
+- Modify: `lib/features/home/presentation/cubit/home_state.dart` if required
+- Modify: `lib/features/backup/domain/usecases/backup_coordinator.dart`
+- Modify: `lib/features/chat/data/datasources/chat_tools.dart`
+- Modify: `lib/app/bootstrap.dart`
+- Modify: `lib/app/startup/startup_cubit.dart`
+- Modify: `lib/app/router.dart`
+- Modify: `test/support/fake_progress_repository.dart`
+- Modify: `test/features/training/training_cubit_test.dart`
+- Modify: `test/features/home/home_cubit_test.dart`
+- Modify: `test/features/backup/backup_repository_impl_test.dart`
+- Modify: `test/data/chat_tools_test.dart`
+- Modify: affected progress repository callers and test doubles identified in Task 1
+
+- [ ] Introduce an explicit idempotent progress initialization capability such as `ensureInitialized()`.
+- [ ] Retain a clearly distinguished operation for deliberate storage reloads where existing behavior requires them.
+- [ ] Ensure multiple simultaneous initialization requests share the same in-flight operation.
+- [ ] Return the existing successful initialization result without rereading storage unnecessarily.
+- [ ] Clear failed in-flight initialization state so an explicit retry can attempt a new read.
+- [ ] Preserve the existing progress mutation queue and persistence-before-publication guarantees.
+- [ ] Ensure progress initialization never races with queued answer recording, reset, restore, or merge operations.
+- [ ] Preserve the requirement that progress is normalized only against a successfully initialized catalog.
+- [ ] Keep the existing Home progress error and retry experience separate from the newly introduced blocking catalog error.
+- [ ] Remove redundant initial storage reads caused by bootstrap and Home initialization.
+- [ ] Ensure Home can still observe an in-progress initialization and present its existing progress loading state.
+- [ ] Preserve intentional refresh behavior for backup creation, restoration safeguards, and AI progress queries where a fresh storage read is required.
+- [ ] Avoid implicit destructive recovery after progress read failures.
+- [ ] Verify that a failed refresh does not replace a previously published durable snapshot with empty progress.
+- [ ] Test concurrent initialization requests, one successful startup read, explicit retry, deliberate reload, queued mutations, and backup ordering.
+- [ ] Verify existing XP limits, improvement rules, duplicate-action handling, and deleted-question protection remain unchanged.
+
+### Task 5: Move practice progress observation and completion rules out of PracticeScreen
+
+**Files:**
+- Modify: `lib/features/practice/presentation/cubit/practice_cubit.dart`
+- Modify: `lib/features/practice/presentation/cubit/practice_state.dart`
+- Modify: `lib/features/practice/presentation/cubit/practice_state.freezed.dart` through code generation
+- Modify: `lib/features/practice/presentation/screens/practice_screen.dart`
+- Modify: `lib/features/training/domain/entities/training_progress.dart`
+- Modify: `lib/app/app.dart`
+- Modify: `lib/app/bootstrap.dart`
+- Modify: `lib/app/router.dart`
+- Modify: `lib/app/di/injection.config.dart` through code generation
+- Modify: `test/features/practice/practice_cubit_test.dart`
+- Modify: `test/ui/practice_discuss_test.dart`
+- Modify: `test/visual_test.dart`
+- Modify: `test/support/test_app.dart`
+- Modify: `test/app/di/injection_test.dart`
+- Modify: `integration_test/app_smoke_test.dart`
+
+- [ ] Inject `ProgressReader` into `PracticeCubit` alongside the existing `QuestionAnswerRecorder` capability.
+- [ ] Preserve Injectable runtime parameters for the practice topic and initial question index.
+- [ ] Initialize practice state from the authoritative shared progress snapshot.
+- [ ] Subscribe to progress updates inside `PracticeCubit`.
+- [ ] Expose the XP information required by the screen through immutable `PracticeState`.
+- [ ] Preserve current practice stage, question index, saving state, and assessment outcome when progress updates arrive.
+- [ ] Cancel the progress subscription when the route-scoped Cubit closes.
+- [ ] Encapsulate the existing maximum-score completion rule in Training Domain rather than duplicating the numeric threshold inside a widget.
+- [ ] Replace unconditional `completeFromChat()` behavior with a Cubit command that validates the relevant question against authoritative progress.
+- [ ] Preserve completion only when the current question satisfies the existing required score.
+- [ ] Ensure progress updates for unrelated questions cannot complete the active practice question.
+- [ ] Prevent stale chat-return callbacks from completing a different or already advanced question.
+- [ ] Keep navigation to Chat, text controllers, focus, scrolling, and presentation-only effects in `PracticeScreen`.
+- [ ] Remove direct `ProgressReader` access and repository `StreamBuilder` usage from `PracticeScreen`.
+- [ ] Render XP from Bloc state using `BlocBuilder` or `BlocSelector` as appropriate.
+- [ ] Remove the redundant route-level `RepositoryProvider<ProgressReader>`.
+- [ ] Remove the application-level `RepositoryProvider<ProgressReader>` after verifying that no other production widget consumes it.
+- [ ] Remove the obsolete `progress` constructor parameter and field from `DevmateApp`.
+- [ ] Update bootstrap, the application test harness, and integration tests to resolve progress through the appropriate test or application composition boundary rather than exposing it through `DevmateApp`.
+- [ ] Update every direct `PracticeCubit` constructor call in tests.
+- [ ] Remove test-only dependencies on `TrainingCubit` from practice and visual scenarios.
+- [ ] Verify self-assessment, comparison, rewrite, next-question behavior, AI completion, non-completing AI discussions, failed persistence, and XP updates.
+- [ ] Verify the practice screen remains functional when the progress repository publishes updates from AI tools, backup restoration, or another consumer.
+
+### Task 6: Remove obsolete CatalogCubit and TrainingCubit implementations
+
+**Files:**
+- Remove: `lib/features/catalog/presentation/cubit/catalog_cubit.dart`
+- Remove: `lib/features/catalog/presentation/cubit/catalog_state.dart`
+- Remove: `lib/features/catalog/presentation/cubit/catalog_state.freezed.dart`
+- Remove: `lib/features/training/presentation/cubit/training_cubit.dart`
+- Remove: `lib/features/training/presentation/cubit/training_state.dart`
+- Remove: `lib/features/training/presentation/cubit/training_state.freezed.dart`
+- Migrate: `test/features/catalog/catalog_cubit_test.dart` → `test/features/catalog/catalog_repository_impl_test.dart`
+- Migrate: `test/features/training/training_cubit_test.dart` → `test/features/training/progress_repository_impl_test.dart`
+- Modify: `test/features/home/home_cubit_test.dart`
+- Modify: `test/features/training/topic_cubit_test.dart`
+- Modify: `test/features/practice/practice_cubit_test.dart`
+- Modify: `test/ui/practice_discuss_test.dart`
+- Modify: `test/visual_test.dart`
+- Modify: remaining callers identified in Task 1
+
+- [ ] Confirm that production startup, progress retry, topic progress, catalog observation, answer recording, and editing responsibilities are covered by active repositories and feature Cubits.
+- [ ] Identify valuable behavioral tests currently exercised through obsolete Cubits.
+- [ ] Move catalog persistence, mutation ordering, initialization, and failure tests to the active catalog repository implementation.
+- [ ] Move progress initialization, concurrency, persistence, duplicate-action, XP, and failure tests to the active progress repository implementation.
+- [ ] Move remaining presentation-specific assertions to HomeCubit, TopicCubit, PracticeCubit, or EditTopicCubit tests as appropriate.
+- [ ] Remove tests that exclusively assert obsolete forwarding behavior without discarding meaningful product coverage.
+- [ ] Delete obsolete Cubit implementations, states, generated files, and unused error declarations.
+- [ ] Remove stale imports, comments, and references suggesting that an application-scoped TrainingCubit or CatalogCubit still owns shared data.
+- [ ] Verify there are no remaining production or test references to the deleted declarations.
+- [ ] Regenerate affected generated outputs and verify that deleted declarations are not recreated.
+
+### Task 7: Consolidate catalog operations into a single typed public API
+
+**Files:**
+- Modify: `lib/features/catalog/domain/repositories/catalog_repository.dart`
+- Modify: `lib/features/catalog/domain/repositories/catalog_reader.dart`
+- Modify: `lib/features/catalog/domain/repositories/catalog_editor.dart`
+- Modify: `lib/features/catalog/domain/repositories/catalog_transfer.dart`
+- Modify: `lib/features/catalog/data/repositories/catalog_repository_impl.dart`
+- Modify: `lib/app/bootstrap.dart`
+- Modify: `lib/app/startup/startup_cubit.dart`
+- Modify: `lib/app/di/external_module.dart`
+- Modify: `test/data/topic_catalog_test.dart`
+- Modify: `test/features/catalog/catalog_contracts_test.dart`
+- Modify: `test/features/catalog/catalog_repository_impl_test.dart`
+- Modify: `test/features/catalog/catalog_initialization_test.dart`
+- Modify: `test/features/catalog/edit_topic_cubit_test.dart`
+- Modify: `test/features/home/home_cubit_test.dart`
+- Modify: `test/features/search/search_cubit_test.dart`
+- Modify: `test/features/training/topic_cubit_test.dart`
+- Modify: `test/features/training/progress_repository_impl_test.dart`
+- Modify: `test/app/di/injection_test.dart`
+- Modify: `test/widget_test.dart`
+- Modify: `test/ui/settings_screen_test.dart`
+- Modify: `test/ui/topic_screen_test.dart`
+- Modify: `test/ui/edit_topic_screen_test.dart`
+- Modify: `test/ui/vacancy_view_model_test.dart`
+- Modify: additional legacy catalog callers identified in Task 1
+
+- [ ] Retain `CatalogRepository` only as the aggregate contract combining the narrow catalog capabilities where required by application composition.
+- [ ] Remove legacy public exception-based operations from the aggregate Domain interface.
+- [ ] Remove the legacy `load()` wrapper that discards `loadSnapshot()` failures.
+- [ ] Make `loadSnapshot()` the explicit typed catalog-loading operation.
+- [ ] Replace public `addUserTopic` calls with `createTopic`.
+- [ ] Replace public `addQuestionsToTopic` calls with `appendQuestions`.
+- [ ] Replace public `updateQuestion` calls with `editQuestion`.
+- [ ] Replace public `deleteQuestion` calls with `removeQuestion`.
+- [ ] Replace public `updateTopicMeta` calls with `editTopic`.
+- [ ] Replace public catalog `reset()` calls with `resetCatalog()`.
+- [ ] Convert implementation-only mutation helpers to private methods where they remain useful.
+- [ ] Preserve narrow interfaces for consumers that only need reading, editing, or transfer capabilities.
+- [ ] Handle expected validation and missing-entity failures explicitly rather than using broad programming-error catches as validation control flow.
+- [ ] Preserve serialized mutation ordering, title conflict handling, ID generation, overrides, and extra questions.
+- [ ] Ensure merge operations propagate individual failures rather than silently continuing after unsuccessful typed operations.
+- [ ] Preserve partial-persistence reporting for operations that write multiple catalog documents.
+- [ ] Avoid nested queue operations that could deadlock during merge or replacement.
+- [ ] Update test fixtures to explicitly unwrap successful typed results or assert expected failures through existing test conventions.
+- [ ] Verify that no production caller can accidentally select a legacy throwing API instead of the typed contract.
+- [ ] Verify compatibility with existing catalog persistence, question import, backup replacement, backup merge, and application initialization.
+
+### Task 8: Complete Injectable ownership of production catalog and progress repositories
+
+**Files:**
+- Modify: `lib/app/bootstrap.dart`
+- Modify: `lib/app/di/injection.dart`
+- Modify: `lib/app/di/external_module.dart`
+- Modify: `lib/app/di/injection.config.dart` through code generation
+- Modify: `lib/features/catalog/data/repositories/catalog_repository_impl.dart` where construction or disposal annotations are required
+- Modify: `lib/features/training/data/repositories/progress_repository_impl.dart` where construction or disposal annotations are required
+- Modify: `lib/app/startup/startup_cubit.dart`
+- Modify: `test/support/test_dependencies.dart`
+- Modify: `test/support/test_app.dart`
+- Modify: `test/app/di/injection_test.dart`
+- Modify: `test/app/startup/startup_cubit_test.dart`
+
+- [ ] Move production catalog and progress repository construction into Injectable-managed application composition.
+- [ ] Register the authoritative catalog and progress repository implementations against their aggregate Domain interfaces.
+- [ ] Keep the production registrations separate from test-environment repository overrides.
+- [ ] Resolve the selected catalog language through an application-owned runtime configuration or equivalent lazy composition mechanism initialized after preference loading.
+- [ ] Keep Flutter locale resolution and generated catalog selection outside Domain.
+- [ ] Ensure generated registration does not eagerly construct the catalog before saved settings are available.
+- [ ] Ensure progress receives the same authoritative `CatalogReader` used by the rest of the application.
+- [ ] Retain narrow interface bindings as aliases of the same authoritative repository instances.
+- [ ] Remove manual production `registerSingleton<CatalogRepository>` and `registerSingleton<ProgressRepository>` calls from bootstrap.
+- [ ] Remove obsolete `ignoreUnregisteredTypesInPackages` exceptions for catalog and progress contracts once generated registrations resolve them.
+- [ ] Preserve legitimate external platform dependency configuration and test-specific overrides.
+- [ ] Register repository disposal exactly once against the owning registration rather than each narrow alias.
+- [ ] Preserve disposal ordering, pending mutation completion, stream closure, and independent test container resets.
+- [ ] Regenerate Injectable configuration and verify the resulting production and test dependency graphs.
+- [ ] Test identity across all catalog and progress capability aliases.
+- [ ] Test that separate route-scoped Cubit resolutions remain independent while sharing authoritative repositories.
+- [ ] Verify bootstrap no longer constructs application-owned catalog or progress Data implementations directly.
+
+### Task 9: Standardize typed failures in AI Settings, Settings, and Chat History
+
+**Files:**
+- Modify: `lib/core/result/result.dart` only if shared result operations are genuinely missing
+- Modify: `lib/core/errors/app_failure.dart`
+- Modify: `lib/core/errors/failure_localization.dart`
+- Modify: `lib/features/ai_settings/presentation/cubit/ai_settings_cubit.dart`
+- Modify: `lib/features/ai_settings/presentation/cubit/ai_settings_state.dart`
+- Modify: `lib/features/ai_settings/presentation/screens/ai_settings_screen.dart`
+- Modify: `lib/features/ai_settings/data/repositories/llm_settings_repository.dart`
+- Modify: `lib/features/settings/data/repositories/preferences_repository_impl.dart`
+- Modify: `lib/features/settings/presentation/cubit/settings_cubit.dart`
+- Modify: `lib/features/settings/presentation/screens/settings_screen.dart`
+- Modify: `lib/features/chat_history/presentation/cubit/chat_history_cubit.dart`
+- Modify: `lib/features/chat_history/presentation/cubit/chat_history_state.dart`
+- Modify: `lib/features/chat_history/presentation/screens/chat_history_screen.dart`
+- Modify: `lib/l10n/app_en.arb` where required
+- Modify: `lib/l10n/app_ru.arb` where required
+- Modify: affected generated states and localization outputs through their generators
+- Modify: `test/core/result_test.dart`
+- Modify: `test/features/ai_settings/ai_settings_cubit_test.dart`
+- Modify: `test/features/settings/settings_cubit_test.dart`
+- Modify: `test/features/chat_history/chat_history_cubit_test.dart`
+- Modify: `test/ui/settings_screen_test.dart`
+- Modify: `test/ui/chat_history_screen_test.dart`
+
+- [ ] Establish a consistent convention for consuming `Success<T>` and `Failure<T>` using Dart pattern matching or existing result helpers.
+- [ ] Remove conversions from expected typed failures into thrown `AppFailure` objects.
+- [ ] Remove broad catch blocks used only to translate those same expected failures into booleans or nullable values.
+- [ ] Return explicit typed outcomes from fallible Cubit commands where callers need success or failure information.
+- [ ] Reserve nullable results for genuinely absent optional values rather than using them as generic error signals.
+- [ ] Preserve independently loaded settings preferences and their existing fallback behavior.
+- [ ] Preserve immediate application of settings changes while retaining explicit persistence failure information.
+- [ ] Keep AI credential values outside emitted Cubit states, generated string representations, backups, logs, and diagnostics.
+- [ ] Preserve the ephemeral AI settings form-values mechanism or an equivalent non-state representation.
+- [ ] Preserve existing provider selection, credentials, connection testing, and independent search-provider configuration.
+- [ ] Distinguish failed Chat History creation from an intentionally absent or empty conversation.
+- [ ] Preserve active-operation guards, stale-load protection, and cleanup when Cubits close.
+- [ ] Catch expected infrastructure failures at the appropriate Data boundary without swallowing unrelated programming errors.
+- [ ] Keep user-facing failures localized and free of internal exception messages.
+- [ ] Add regression coverage proving expected failures produce typed outcomes while unexpected `StateError` and equivalent programming errors remain observable.
+
+### Task 10: Correct Chat streaming failure propagation and interruption semantics
+
+**Files:**
+- Modify: `lib/features/chat/domain/usecases/send_chat_message.dart`
+- Modify: `lib/features/chat/domain/usecases/initialize_chat_session.dart`
+- Modify: `lib/features/chat/domain/repositories/chat_session.dart`
+- Modify: `lib/features/chat/data/repositories/provider_chat_session.dart`
+- Modify: `lib/features/chat/data/datasources/llm_chat_provider.dart` where failure adaptation requires changes
+- Modify: `lib/features/chat/presentation/cubit/chat_cubit.dart`
+- Modify: `lib/features/chat/presentation/cubit/chat_state.dart`
+- Modify: `lib/features/chat/presentation/screens/chat_screen.dart`
+- Modify: `lib/features/vacancy/domain/usecases/generate_vacancy_questions.dart`
+- Modify: `lib/features/vacancy/presentation/cubit/vacancy_cubit.dart`
+- Modify: `test/support/test_chat_session.dart`
+- Modify: `test/features/chat/chat_cubit_test.dart`
+- Modify: `test/features/chat/provider_chat_session_test.dart`
+- Modify: `test/data/llm_chat_provider_cancel_test.dart`
+- Modify: `test/ui/chat_screen_test.dart`
+- Modify: `test/ui/chat_view_model_test.dart`
+- Modify: `test/ui/vacancy_view_model_test.dart`
+- Create: `test/features/chat/send_chat_message_test.dart`
+
+- [ ] Trace provider failure events, failed message snapshots, thrown stream errors, cancellation, and persistence failures through the existing session contract.
+- [ ] Define one consistent distinction between expected provider failures, interrupted generation, persistence failures, and unexpected session programming errors.
+- [ ] Remove the unconditional `catch (_)` that currently suppresses all errors from `session.send`.
+- [ ] Preserve expected provider failures through existing typed message information, typed session events, or typed operation failures as appropriate.
+- [ ] Ensure an unrepresented provider failure cannot become a successful send merely because chat history is absent.
+- [ ] Propagate unexpected programming errors with their original stack traces.
+- [ ] Preserve legitimate cancellation and disposal behavior without misclassifying normal interruption as a programming error.
+- [ ] Ensure unexpected failures clear in-flight presentation state through reliable cleanup before propagating.
+- [ ] Prevent a generic failed send result from being incorrectly classified as a history persistence failure in `ChatCubit`.
+- [ ] Preserve pending-message persistence before a new send.
+- [ ] Preserve retry behavior without duplicating pending messages.
+- [ ] Preserve final persistence, conditional interrupted-message replacement, and existing interrupted conversation recovery.
+- [ ] Preserve incremental streaming events and avoid buffering complete responses.
+- [ ] Preserve cancellation, deferred settings reload, session replacement, and stale asynchronous completion protection.
+- [ ] Update Vacancy generation where required by shared session failure contract changes.
+- [ ] Test expected provider failure with and without history, history write failure, cancellation, disposed-session misuse, overlapping send misuse, retry, and unexpected thrown errors.
+- [ ] Verify that user-visible failures never expose credentials, raw provider payloads, or sensitive diagnostics.
+
+### Task 11: Complete typed backup failure handling and remove exception-based UI control flow
+
+**Files:**
+- Modify: `lib/features/backup/domain/entities/backup_failure.dart`
+- Modify: `lib/features/backup/domain/usecases/backup_coordinator.dart`
+- Modify: `lib/features/backup/presentation/cubit/backup_cubit.dart`
+- Modify: `lib/features/backup/presentation/cubit/backup_state.dart`
+- Modify: `lib/features/backup/presentation/screens/data_settings_screen.dart`
+- Modify: `lib/core/errors/failure_localization.dart`
+- Modify: `lib/l10n/app_en.arb` where required
+- Modify: `lib/l10n/app_ru.arb` where required
+- Modify: affected generated states and localization outputs through their generators
+- Modify: `test/features/backup/backup_cubit_test.dart`
+- Modify: `test/features/backup/backup_repository_impl_test.dart`
+- Modify: `test/data/data_transfer_test.dart`
+- Modify: `test/ui/settings_screen_test.dart`
+- Create: `test/ui/data_settings_screen_test.dart` if no existing widget test covers these operation outcomes
+
+- [ ] Remove artificial `StateError` exceptions used to handle expected backup and progress reset failures.
+- [ ] Consume typed backup command results directly in the presentation layer.
+- [ ] Keep operation coordination, mutation sequencing, and outcome classification in Backup Domain and BackupCubit.
+- [ ] Keep file selection, file sharing, clipboard access, dialogs, confirmations, navigation, and haptics in appropriate UI or platform adapters.
+- [ ] Narrow exception handling around platform adapters to the errors they can legitimately produce.
+- [ ] Preserve distinctions between invalid input, storage failure, cancellation, unavailable initialization, and potentially partial restoration.
+- [ ] Ensure operations rejected before any mutation are not reported as partial restoration solely because an operation was requested.
+- [ ] Preserve conservative partial-failure reporting when a multi-document catalog operation may already have modified storage.
+- [ ] Preserve the existing sequential restore semantics without claiming transactional rollback.
+- [ ] Retain guards against overlapping destructive operations.
+- [ ] Preserve current backup version, question import ID behavior, full restoration IDs, merge behavior, preference restoration, and secret exclusions.
+- [ ] Ensure failed or cancelled operations never trigger success notifications or destructive-completion haptics.
+- [ ] Test expected failures without throwing synthetic exceptions and verify that unexpected programming errors are not silently reduced to normal operation failures.
+
+### Task 12: Standardize Bloc state consumption across feature screens
+
+**Files:**
+- Modify: `lib/features/vacancy/presentation/cubit/vacancy_cubit.dart`
+- Modify: `lib/features/vacancy/presentation/screens/vacancy_screen.dart`
+- Modify: `lib/features/practice/presentation/cubit/practice_cubit.dart`
+- Modify: `lib/features/practice/presentation/screens/practice_screen.dart`
+- Modify: `lib/features/search/presentation/screens/search_screen.dart`
+- Modify: `lib/features/ai_settings/presentation/screens/ai_settings_screen.dart`
+- Modify: `lib/features/backup/presentation/screens/data_settings_screen.dart`
+- Modify: `lib/features/chat_history/presentation/screens/chat_history_screen.dart`
+- Modify: `lib/features/chat/presentation/screens/chat_screen.dart`
+- Modify: `lib/features/settings/presentation/screens/settings_screen.dart`
+- Modify: `lib/features/catalog/presentation/screens/edit_topic_screen.dart`
+- Modify: `lib/features/home/presentation/screens/home_screen.dart`
+- Modify: `lib/features/training/presentation/screens/topic_screen.dart`
+- Modify: `lib/app/app.dart`
+- Modify: affected additional Cubits and widgets identified in Task 1
+- Modify: `test/ui/vacancy_screen_test.dart`
+- Migrate: `test/ui/vacancy_view_model_test.dart` → `test/features/vacancy/vacancy_cubit_test.dart` for Cubit-level coverage
+- Migrate: `test/ui/chat_view_model_test.dart` → appropriate existing or new Chat Cubit test files according to covered behavior
+- Modify: `test/ui/chat_screen_test.dart`
+- Modify: `test/ui/chat_history_screen_test.dart`
+- Modify: `test/ui/practice_discuss_test.dart`
+- Modify: `test/ui/settings_screen_test.dart`
+- Modify: `test/visual_test.dart`
+
+- [ ] Establish the standard screen convention: immutable Bloc state for rendering, Cubit commands for user intents, and listeners or explicit command outcomes for one-time UI effects.
+- [ ] Remove redundant `phase`, `error`, `draft`, and `questions` state-forwarding getters from `VacancyCubit` after migrating their callers.
+- [ ] Replace the obsolete `_model` naming in `VacancyScreen` with direct Cubit access or a consistently named `_cubit` command accessor.
+- [ ] Render Vacancy questions, errors, topic selection, preview state, and button availability from the `VacancyState` supplied to the builder.
+- [ ] Avoid mixing builder-provided state with independent reads of the Cubit's current state during the same render.
+- [ ] Use stable local snapshots or appropriate listening mechanisms for modal content rather than repeatedly reading a potentially changed parent context.
+- [ ] Remove unnecessary explicit `bloc:` arguments when a matching ancestor `BlocProvider` already supplies the intended instance.
+- [ ] Retain explicit Bloc instances where a genuine ownership or scope distinction requires them.
+- [ ] Use `BlocSelector` where a widget depends on a small immutable state projection and unnecessary rebuilds are meaningful.
+- [ ] Retain useful computed presentation properties where they express actual derived behavior rather than duplicate a state field.
+- [ ] Ensure business decisions remain outside widgets while presentation-only validation, focus, scrolling, controller management, and navigation remain supported.
+- [ ] Keep navigation, snackbar display, haptics, and other one-time effects outside state builders.
+- [ ] Preserve existing user input during state changes, theme changes, language changes, validation failures, and streaming updates.
+- [ ] Preserve generation cancellation when AI becomes disabled and existing Vacancy preview editing and saving behavior.
+- [ ] Verify modal dialogs continue using the correct existing Cubit without creating duplicate instances.
+- [ ] Remove obsolete ViewModel terminology from affected test names, source comments, and declarations.
+- [ ] Verify no existing form field, command, interaction, or visual state is removed during the refactor.
+
+### Task 13: Replace nullable chat route combinations with type-safe presentation scenarios
+
+**Files:**
+- Modify: `lib/features/chat/presentation/chat_route_content.dart`
+- Modify: `lib/features/chat/domain/entities/chat_context.dart` only if a shared capability requires adjustment
+- Modify: `lib/features/chat/presentation/cubit/chat_cubit.dart` only where runtime parameter structure requires adjustment
+- Modify: `lib/app/router.dart`
+- Modify: `test/features/chat/chat_cubit_test.dart`
+- Modify: `test/ui/chat_screen_test.dart`
+- Modify: `test/ui/practice_discuss_test.dart`
+- Create: `test/features/chat/chat_route_content_test.dart`
+
+- [ ] Replace `_ChatRouteKind` and its shared nullable payload fields with typed presentation scenarios or equivalent scenario-specific immutable widgets.
+- [ ] Keep scenario-specific required data non-nullable.
+- [ ] Represent free conversation with its optional conversation identifier.
+- [ ] Represent new-topic creation without unrelated topic, question, or question-number fields.
+- [ ] Represent topic extension with a required `InterviewTopic`.
+- [ ] Represent topic discussion with a required `InterviewTopic`.
+- [ ] Represent question discussion with a required `InterviewQuestion`, required question number, and an optional draft with an appropriate default.
+- [ ] Represent question editing with the required topic and question.
+- [ ] Remove placeholder `questionNumber = 0` assignments from unrelated scenarios.
+- [ ] Remove `topic!` and `question!` assertions caused by the current nullable scenario representation.
+- [ ] Preserve the existing public named construction API where practical to minimize router changes.
+- [ ] Derive the appropriate existing sealed Domain `ChatContext` from each presentation scenario without maintaining independently mutable or contradictory scenario information.
+- [ ] Keep localized titles, system prompts, introductions, suggestions, initial questions, and input drafts in Presentation.
+- [ ] Preserve the exact existing capabilities and restrictions of every chat context, including authorized AI question completion.
+- [ ] Use exhaustive Dart pattern matching where a sealed presentation representation is selected.
+- [ ] Remove file-level lint suppressions made unnecessary by the redesigned constructors.
+- [ ] Preserve route-scoped ChatCubit ownership and avoid recreation during ordinary theme or locale rebuilds.
+- [ ] Verify all six scenarios construct the expected localized content and Domain context.
+- [ ] Verify question numbers remain one-based in displayed titles and draft text remains unchanged across navigation.
+
+### Task 14: Standardize GoRouter page navigation and audit unsafe null assertions
+
+**Files:**
+- Modify: `lib/features/practice/presentation/screens/practice_screen.dart`
+- Modify: `lib/app/router.dart`
+- Modify: `lib/features/vacancy/presentation/screens/vacancy_screen.dart`
+- Modify: `lib/features/ai_settings/presentation/cubit/ai_settings_cubit.dart`
+- Modify: `lib/features/backup/domain/usecases/backup_coordinator.dart`
+- Modify: `lib/features/chat/domain/usecases/send_chat_message.dart`
+- Modify: `lib/features/chat_history/presentation/cubit/chat_history_cubit.dart`
+- Modify: additional affected handwritten files identified in Task 1
+- Modify: `test/ui/practice_discuss_test.dart`
+- Modify: `test/ui/swipe_back_test.dart`
+- Modify: `test/ui/chat_screen_test.dart`
+- Modify: `test/ui/vacancy_screen_test.dart`
+- Modify: `test/widget_test.dart`
+
+- [ ] Replace the PracticeScreen page-level `Navigator.of(context).pop()` with GoRouter navigation.
+- [ ] Verify the final-question exit behavior when practice was opened through normal navigation and when reached through a direct URL.
+- [ ] Preserve the existing intended destination when there is no previous page to pop.
+- [ ] Use `context.push`, `context.go`, `context.pop`, or the corresponding GoRouter API for GoRouter-managed application pages.
+- [ ] Retain `Navigator.pop` for Flutter-managed dialogs, modal sheets, Cupertino action sheets, and form result dismissal.
+- [ ] Verify modal dismissal uses the appropriate modal context and preserves returned values.
+- [ ] Audit forced null assertions in handwritten application, Domain, and Presentation code.
+- [ ] Replace avoidable assertions on repeatedly accessed nullable state properties with local promoted values or Dart patterns.
+- [ ] Replace unsafe typed-result extraction with exhaustive success and failure handling.
+- [ ] Simplify nullable route-extra extraction without redundant forced assertions or casts.
+- [ ] Preserve established route parameter validation and existing unknown-route behavior.
+- [ ] Retain narrowly justified framework assertions only where a documented invariant guarantees the value and a safer representation would not improve correctness.
+- [ ] Do not introduce fallback values that conceal invalid required business data.
+- [ ] Verify application back navigation, nested routes, browser URL behavior, platform back handling, swipe-back gestures, and modal return values.
+
+### Task 15: Simplify DevmateApp and organize route composition
+
+**Files:**
+- Modify: `lib/app/app.dart`
+- Modify: `lib/app/bootstrap.dart`
+- Modify: `lib/app/router.dart`
+- Modify: `lib/app/di/injection.dart` where composition boundaries require adjustment
+- Modify: `lib/features/chat/presentation/chat_route_content.dart`
+- Create: `lib/app/routes/route_page.dart`
+- Create: `lib/app/routes/home_routes.dart`
+- Create: `lib/app/routes/chat_routes.dart`
+- Create: `lib/app/routes/settings_routes.dart`
+- Create: `lib/app/routes/training_routes.dart`
+- Modify: `test/support/test_app.dart`
+- Modify: `test/app/di/injection_test.dart`
+- Modify: `test/widget_test.dart`
+- Modify: `test/ui/swipe_back_test.dart`
+- Modify: `test/ui/chat_screen_test.dart`
+- Modify: `test/ui/practice_discuss_test.dart`
+- Modify: `test/ui/settings_screen_test.dart`
+- Modify: `integration_test/app_smoke_test.dart`
+
+- [ ] Keep `DevmateApp` responsible for application-level state provision, theme selection, localization, startup gating, and router hosting.
+- [ ] Remove obsolete repository imports, constructor parameters, and duplicate providers left after the Practice migration.
+- [ ] Remove redundant explicit `bloc: settings` usage where the ancestor SettingsCubit provider already establishes the intended scope.
+- [ ] Remove unnecessary route-level SettingsCubit providers where the application-level provider is sufficient, while preserving standalone test composition.
+- [ ] Extract common route-page construction and transition behavior into `route_page.dart`.
+- [ ] Preserve the existing platform-specific transition duration, page keys, restoration IDs, arguments, and custom transition behavior.
+- [ ] Group Home, Search, and Vacancy route declarations in `home_routes.dart`.
+- [ ] Group Chat History, free chat, topic creation, topic extension, topic discussion, and question discussion routes in `chat_routes.dart`.
+- [ ] Group Settings, AI Settings, and Data Settings routes in `settings_routes.dart`.
+- [ ] Group Topic, topic editing, question editing, and Practice routes in `training_routes.dart`.
+- [ ] Preserve existing nested route relationships, including question-editing Chat routes nested under Topic.
+- [ ] Keep `router.dart` as the central GoRouter factory responsible for global routing configuration, route assembly, and unknown-route handling.
+- [ ] Keep dependency resolution inside explicitly approved application composition files.
+- [ ] Prefer narrow typed factory callbacks or application-owned route composition helpers where they avoid exposing GetIt unnecessarily.
+- [ ] Do not introduce feature-to-feature Presentation imports by moving composition logic into feature implementations.
+- [ ] Avoid barrel exports whose sole purpose is hiding import counts or concealing dependency direction.
+- [ ] Preserve AI availability observation without recreating route-scoped Cubits or losing active screen state.
+- [ ] Preserve existing route paths, deep links, route parameters, browser URL reflection, platform back behavior, and navigation results.
+- [ ] Verify theme, locale, and AI availability changes reuse the existing router and active Cubit instances.
+- [ ] Verify startup failure recovery creates or activates only one normal application router.
+
+### Task 16: Strengthen architecture enforcement using semantic Dart analysis
+
+**Files:**
+- Modify: `tools/check_architecture.dart`
+- Modify: `test/architecture/architecture_rules_test.dart`
+- Modify: `pubspec.yaml` only if an additional direct development dependency is necessary
+- Modify: `pubspec.lock` only if dependencies change
+- Modify: `.github/workflows/ci.yml` only if the existing architecture invocation requires adjustment
+- Create: additional checker implementation files under `tools/architecture/` only where separating dependency analysis from declaration analysis improves maintainability
+
+- [ ] Retain the current deterministic architecture checker command and production source discovery behavior.
+- [ ] Reuse the installed `analyzer` package for Dart AST inspection and resolved declaration analysis where syntax alone is insufficient.
+- [ ] Replace source-text regular expressions for repository exposure, Cubit dependencies, and manual construction with declaration and expression inspection.
+- [ ] Resolve public field, getter, method-return, and constructor-parameter types where required to identify actual Domain repository capabilities.
+- [ ] Detect public repository forwarding regardless of whether a member is named `repository`, `data`, `reader`, `service`, or another arbitrary identifier.
+- [ ] Include narrow repository capabilities such as `CatalogReader`, `CatalogEditor`, `CatalogTransfer`, `ProgressReader`, `ProgressResetter`, and `QuestionAnswerRecorder`.
+- [ ] Detect repository exposure through inferred getter types and relevant type aliases.
+- [ ] Reject direct repository access from feature screens and widgets, including `context.read<ProgressReader>()`, `RepositoryProvider.of`, and equivalent resolved provider lookups.
+- [ ] Reject repository dependencies supplied through widget constructors.
+- [ ] Reject manual Cubit construction inside screens and widgets while permitting registered factory callbacks at approved composition boundaries.
+- [ ] Detect direct Cubit-to-Cubit dependencies through constructor arguments, fields, getters, and equivalent resolved references.
+- [ ] Preserve legitimate application-level ownership, existing-instance providers, and modal access to an already owned Cubit.
+- [ ] Reject direct Domain dependencies on `dart:io`, `dart:ui`, Flutter, GoRouter, project UI packages, Bloc, DI infrastructure, serialization libraries, HTTP clients, storage plugins, and platform implementation packages.
+- [ ] Prefer a small explicit policy for permitted Domain dependencies over an incomplete expanding blacklist of known infrastructure packages.
+- [ ] Preserve legitimate pure Dart dependencies used by existing Domain code.
+- [ ] Detect prohibited dependencies hidden behind handwritten barrel exports and transitive Core utilities.
+- [ ] Preserve relative import, package import, export, conditional directive, generated-file, and feature-cycle handling.
+- [ ] Enforce the application composition boundary for GetIt using resolved imports and references rather than matching comments or string literals.
+- [ ] Update the approved composition boundary to reflect the final router organization without allowing unrestricted service location throughout `lib/app/`.
+- [ ] Keep the distinction between architectural rules and stylistic preferences; do not mechanically prohibit every null assertion, explicit Bloc instance, or Navigator operation.
+- [ ] Avoid false positives from documentation comments, string literals, variable names, and unrelated classes with similar names.
+- [ ] Preserve useful diagnostics containing source path, line number, offending type or dependency, and violated rule.
+- [ ] Ensure isolated architecture fixtures have sufficient package and analysis context for semantic checks.
+- [ ] Fail clearly when semantic resolution required for a rule is unavailable rather than silently treating unresolved code as compliant.
+- [ ] Add failing fixtures reproducing the audit's accepted `dart:io`, `go_router`, and `DemoRepository get data` violations.
+- [ ] Add failing fixtures for renamed repository fields, inferred getters, narrow capability forwarding, direct repository provider lookup, manual Cubit construction, and Cubit-to-Cubit dependencies.
+- [ ] Add passing fixtures for correct Cubit constructor injection, BlocProvider-based screen composition, legal Domain dependencies, modal dismissal, and application route composition.
+- [ ] Verify intentionally invalid fixtures are rejected for the intended rule rather than merely failing due to unresolved imports.
+- [ ] Verify the final production dependency graph passes the strengthened checker.
+- [ ] Preserve the existing CI architecture check and keep its execution practical for local development.
+
+### Task 17: Align documentation and complete compatibility verification
+
+**Files:**
+- Modify: `ARCHITECTURE.md`
+- Modify: `CONTRIBUTING.md`
+- Modify: `docs/adr/0007-feature-first-clean-architecture-and-cubit.md`
+- Modify: `README.md` only where existing architecture descriptions require correction
+- Modify: `test/widget_test.dart`
+- Modify: `test/visual_test.dart`
+- Modify: `integration_test/app_smoke_test.dart`
+- Modify: affected existing regression tests and generated outputs through their corresponding generators
+
+- [ ] Document the final application startup sequence, blocking catalog failure state, explicit retry, and independent progress recovery behavior.
+- [ ] Document initialization barriers and the distinction between initialization and deliberate storage refresh.
+- [ ] Document the final ownership rules for application-scoped dependencies, authoritative repositories, and route-scoped Cubits.
+- [ ] Document Injectable runtime configuration, shared capability aliases, and disposal ownership.
+- [ ] Document the standard Bloc screen pattern using immutable state for rendering and Cubit commands for user intents.
+- [ ] Document when BlocBuilder, BlocSelector, BlocListener, and `context.read` are appropriate.
+- [ ] Document that widgets must not access repositories directly or implement business completion rules.
+- [ ] Document the distinction between GoRouter page navigation and Navigator-managed modal dismissal.
+- [ ] Document typed expected failure handling and propagation of unexpected programming errors.
+- [ ] Document type-safe presentation scenarios and the policy against avoidable forced null assertions and placeholder required values.
+- [ ] Document the final route organization and permitted application composition boundaries.
+- [ ] Document the strengthened architecture checker, its semantic rules, legitimate exceptions, and local validation commands.
+- [ ] Remove obsolete references to application-scoped CatalogCubit, TrainingCubit, legacy repository APIs, and superseded ViewModel conventions.
+- [ ] Ensure architecture documentation describes the actual final implementation rather than an intended future structure.
+- [ ] Regenerate affected Injectable, Freezed, and localization outputs.
+- [ ] Verify deterministic generation and the absence of obsolete generated declarations.
+- [ ] Execute the full offline regression suite and existing browser-specific scenario.
+- [ ] Verify the approved startup failure and retry behavior with controlled dependencies.
+- [ ] Verify compatibility with existing persisted catalog data, progress, preferences, secure settings, chat history, and version 1 backup fixtures.
+- [ ] Record unavailable device, browser, or platform checks separately without treating them as passed.
+
+## Validation
+
+### Validation after each task
+
+Run the applicable checks after every implementation task:
+
+```bash
+dart format --output=none --set-exit-if-changed lib test tools integration_test
+flutter analyze --no-pub
+dart run tools/check_architecture.dart
+```
+
+Run the affected existing tests and newly added regression tests.
+
+When Injectable or Freezed declarations change:
+
+```bash
+dart run build_runner build
+```
+
+When localization declarations change:
+
+```bash
+flutter gen-l10n
+```
+
+Every task must leave the application compilable, with compatible interfaces, updated callers, valid generated outputs, and passing applicable tests.
+
+### Final automated validation
+
+```bash
+flutter pub get
+flutter gen-l10n
+dart run build_runner build
+
+dart format --output=none --set-exit-if-changed lib test tools integration_test
+
+flutter analyze
+
+dart run tools/check_architecture.dart
+
+flutter test --coverage $(find test -name '*_test.dart' ! -path 'test/manual/*')
+```
+
+Run the existing Web keyboard scenario separately:
+
+```bash
+flutter test --platform chrome test/ui/chat_screen_test.dart \
+  --plain-name 'web Enter sends and Shift+Enter keeps a multiline draft'
+```
+
+Repeat code generation and verify that no additional generated content is produced.
+
+Do not run metered AI tests under `test/manual/` without explicit authorization.
+
+Use `testAppWidgets` and the existing application test harness for tests that create the application router and dependency container. Preserve cleanup inside the widget-test callback rather than relying on teardown after the virtual clock has stopped.
+
+If the offline suite exceeds the existing documented five-minute investigation threshold, identify the stalled tests using the expanded reporter instead of increasing timeouts.
+
+### Startup and data safety validation
+
+Verify through controlled datasource and application tests:
+
+- A successful initial catalog load permits normal startup.
+- An absent user catalog record is handled as a legitimate empty user catalog.
+- A failed initial catalog read displays the blocking error screen.
+- Failure while reading user topics, extra questions, or overrides never publishes a partially initialized catalog.
+- A failed catalog initialization does not start progress initialization.
+- A failed catalog initialization does not permit mutations, replacement, reset, or backup creation against incomplete data.
+- Existing storage remains unchanged after unsuccessful initialization.
+- The Retry action starts a new initialization attempt without duplicating the dependency container.
+- Repeated Retry taps do not start concurrent initialization operations.
+- A successful retry restores normal startup with the existing user data.
+- A failed refresh preserves the last successfully published snapshot.
+- Saved language and theme settings are respected on the startup error screen.
+- A requested deep link remains available after successful recovery.
+- Telegram host readiness and router attachment are not duplicated.
+- Initial progress loading performs one storage read when bootstrap and Home request the same initialization.
+- Explicit progress retry after failure performs a new read.
+- Deliberate storage refresh remains available where required.
+
+### Architectural validation
+
+Verify automatically that:
+
+- Domain has no Flutter, UI framework, routing, DI, network-client, serialization, or platform implementation dependencies.
+- Feature modules access other features exclusively through public Domain contracts.
+- The feature dependency graph remains acyclic.
+- Core does not depend on feature implementations.
+- Screens and widgets do not directly consume repository capabilities.
+- Cubits do not expose repositories through public members.
+- Cubits do not depend on other Cubits.
+- Screens do not manually construct Cubits.
+- Application pages obtain route-scoped Cubits through BlocProvider.
+- GetIt is used only at approved composition boundaries.
+- All production application-owned repositories resolve through Injectable-generated registrations.
+- Narrow repository capability aliases resolve to the same authoritative instances.
+- Separate route-scoped Cubit resolutions produce independent instances.
+- Application and test teardown release owned resources exactly once.
+- No obsolete CatalogCubit, TrainingCubit, associated state declarations, or legacy public catalog operations remain.
+- The strengthened architecture checker rejects deliberately invalid fixtures, including the violations missed by the previous checker.
+
+### Practice and presentation validation
+
+Verify through Cubit and widget tests:
+
+- Practice displays the correct initial XP value.
+- Practice reacts to shared progress updates without directly consuming repositories in the screen.
+- AI discussion completes only the relevant question when the existing maximum-score condition is satisfied.
+- Returning from an unsuccessful or incomplete AI discussion preserves the current practice stage.
+- An unrelated progress update does not complete the current question.
+- Failed answer persistence never advances practice.
+- Repeated assessment cannot reduce a previously achieved score.
+- A 5 XP result can improve to 10 XP.
+- Advancing to the next question preserves the existing input and scrolling behavior.
+- Finishing the final question exits through the intended GoRouter navigation path.
+- Vacancy generation, cancellation, draft preview editing, topic selection, question removal, and saving remain functional.
+- Disabling AI during generation cancels the existing operation.
+- Theme and locale changes do not discard active form input or recreate route-scoped Cubits.
+- Modal forms, dialogs, and action sheets continue returning their expected values.
+- Existing narrow and wide layouts remain visually consistent.
+
+### Typed failure validation
+
+Verify through controlled expected and unexpected failure scenarios:
+
+- Recoverable storage, validation, network, configuration, and partial-operation failures use typed outcomes.
+- Expected failures are not converted into artificial programming exceptions.
+- Non-nullable successful values are not replaced with ambiguous null or false error indicators where callers require a typed distinction.
+- Unexpected programming errors remain observable and preserve useful stack traces.
+- Expected Chat provider failures remain distinguishable from history persistence failures.
+- A disposed-session programming error cannot be reported as a successful send.
+- Cancellation and interruption remain distinct from unexpected programming errors.
+- Pending messages are persisted before sending where required.
+- Retry does not duplicate pending user messages.
+- Final message persistence and interrupted-message recovery remain correct.
+- Backup validation failure remains distinguishable from potentially partial restoration.
+- A failed operation never triggers a success notification or destructive-completion haptic.
+- Credentials, request headers, raw provider responses, and sensitive sentinel strings never enter user-visible failures.
+
+### Chat route validation
+
+Verify every supported scenario:
+
+- Free conversation.
+- New-topic creation.
+- Topic extension.
+- Topic discussion.
+- Question discussion.
+- Question editing.
+
+For each scenario, verify its localized title, required presentation data, system prompt, suggestions, initial input, and Domain capabilities.
+
+Ensure that:
+
+- No unrelated placeholder question numbers are required.
+- Required topics and questions are non-nullable in their applicable scenarios.
+- Question titles retain the existing one-based numbering.
+- Draft input is preserved.
+- AI completion is available only in the authorized question-discussion context.
+- Existing chat URLs, history identifiers, and deep links remain compatible.
+
+### Manual UI and integration validation
+
+Use the existing application smoke test on an available dedicated test device or emulator:
+
+```bash
+flutter test integration_test/app_smoke_test.dart -d <device-id>
+```
+
+The existing integration smoke test clears application preferences. Do not run it against a user installation containing data that must be preserved.
+
+Manually verify where supported:
+
+- Launch with existing persisted application data without clearing storage.
+- Startup failure and successful retry using controlled failing storage dependencies.
+- Home loading, progress summaries, retry, and new-topic creation.
+- Topic editing, question creation, modification, and deletion.
+- Practice assessment, comparison, rewrite, AI discussion, and completion.
+- Search results and navigation.
+- Language and theme changes while a feature screen is active.
+- AI disable and re-enable behavior.
+- Chat creation, history loading, streaming, retry, cancellation, and conversation deletion.
+- Long streaming messages, scrolling, and input preservation.
+- Vacancy generation and saving into new and existing topics.
+- Backup export, merge, replacement, and partial failure handling.
+- Existing deep links, browser navigation, swipe-back gestures, and platform back handling.
+- Modal dialogs, bottom sheets, and Cupertino action sheets.
+- Telegram host theme precedence, initialization, and navigation.
+- Existing light and dark appearance across narrow and wide layouts.
+
+### Platform build verification
+
+On hosts with the corresponding SDKs available:
+
+```bash
+flutter build web
+flutter build apk --debug
+flutter build macos --debug
+flutter build ios --simulator
+flutter build windows
+```
+
+Keep existing platform configuration and SPM integration unchanged.
+
+Windows-specific verification requires a Windows host. Record unavailable checks separately and do not classify them as successful.
+
+## Acceptance Criteria
+
+- Failed initial catalog loading cannot silently discard or overwrite persisted user data.
+- The application displays a localized blocking startup error screen with an explicit Retry action when catalog initialization fails.
+- Successful retry resumes startup without duplicated dependencies, router instances, or host initialization.
+- Progress initialization is deduplicated and never normalizes scores against an unsuccessfully initialized catalog.
+- Practice business completion rules and progress observation are owned by Domain and PracticeCubit rather than PracticeScreen.
+- No feature screen or widget directly receives or reads repository capabilities.
+- Obsolete CatalogCubit, TrainingCubit, associated states, and legacy public catalog operations are removed.
+- Production catalog and progress repositories are registered through Injectable and share authoritative instances across all consumers.
+- Expected recoverable failures use consistent typed outcomes without artificial exception-based control flow.
+- Unexpected programming errors are not silently converted into successful operations or ordinary recoverable failures.
+- Feature screens render immutable Bloc state and invoke Cubits through explicit user-intent commands.
+- Redundant state-forwarding getters and obsolete ViewModel conventions are removed from the migrated presentation paths.
+- Chat presentation scenarios cannot represent invalid combinations of required topics, questions, or question numbers.
+- GoRouter manages application page navigation while Flutter Navigator remains available for legitimate modal dismissal.
+- Application composition and route declarations are organized without weakening feature isolation or introducing unnecessary abstractions.
+- The architecture checker rejects the previously undetected Domain dependency and repository exposure violations.
+- Existing persisted data, backup compatibility, navigation, AI capabilities, localization, and visual behavior are preserved.
+- Static analysis, formatting, deterministic generation checks, architecture checks, and all available non-manual automated tests pass.
+- Architecture documentation accurately describes the implemented dependency graph, ownership rules, failure policy, and development conventions.
+
+## Execution Notes
+
+### Task 1 verification baseline (2026-12-16, commit 513931a)
+
+- `dart format --output=none --set-exit-if-changed lib test tools integration_test`: 223 files, 0 changed.
+- `flutter analyze --no-pub`: no issues.
+- `dart run tools/check_architecture.dart`: verified (143 production Dart files).
+- Non-manual suite `flutter test $(find test -name '*_test.dart' ! -path 'test/manual/*')`: 410 passed, 1 skipped. Matches the audit baseline exactly; no pre-existing failures.
+
+### Obsolete Cubit inventory (Task 6 targets)
+
+Production declarations exist but have zero production consumers outside their own files:
+
+- `lib/features/catalog/presentation/cubit/catalog_cubit.dart` + `catalog_state.dart` (+ generated): `CatalogState` carries only `topics`; no error enum.
+- `lib/features/training/presentation/cubit/training_cubit.dart` + `training_state.dart` (+ generated): includes `enum TrainingError { progressLoad, progressUnavailable, duplicateAction, questionDeleted, answerSave }`; `TrainingCubit.recordAnswer` is `@Deprecated('Use QuestionAnswerRecorder.recordAnswer instead.')`.
+
+Test-only consumers that must migrate in Task 6:
+
+- `test/features/catalog/catalog_cubit_test.dart` (4 `CatalogCubit` constructions; persistence/mutation-ordering coverage moves to `catalog_repository_impl_test.dart`).
+- `test/features/training/training_cubit_test.dart` (20 tests; `TrainingError` asserted at lines 258/328; local datasource doubles `DelayedProgressDatasource`, `PausedLoadDatasource`, `ErroringLoadDatasource`, `PausedResetDatasource` extend `FakeProgressDatasource`; initialization/concurrency/duplicate-action/XP coverage moves to `progress_repository_impl_test.dart`).
+- `test/features/practice/practice_cubit_test.dart:152-153` constructs `TrainingCubit(repo)` and calls `training.load()` only to seed progress — replace with direct repository seeding.
+- `test/ui/practice_discuss_test.dart:23,130-131` takes an optional `TrainingCubit` parameter.
+- `test/visual_test.dart:59-60,78-79` constructs `TrainingCubit(progress)` + `model.load()` and provides `RepositoryProvider<ProgressReader>`.
+
+### Legacy catalog API consumers (Task 7 targets)
+
+`CatalogRepository` still exposes legacy exception-based `load()`, `addUserTopic`, `addQuestionsToTopic`, `updateQuestion`, `deleteQuestion`, `updateTopicMeta`, `reset()` next to the typed `CatalogReader` (`topics`, `snapshot`, `updates`, `topicById`, `hasTitle`, `knownQuestionIds`, `loadSnapshot`), `CatalogEditor` (`createTopic`, `appendQuestions`, `editQuestion`, `removeQuestion`, `editTopic`), and `CatalogTransfer` (`exportSnapshot`, `replaceWithImport`, `restoreSnapshot`, `mergeImport`, `resetCatalog`).
+
+Production legacy callers:
+
+- `lib/app/bootstrap.dart:52` `await catalog.load()` — discards the `loadSnapshot()` result; startup proceeds on a base-topics-only snapshot after a storage failure.
+- `lib/features/catalog/presentation/cubit/catalog_cubit.dart:32` `_repository.load()` (obsolete Cubit itself).
+- `lib/features/catalog/data/repositories/catalog_repository_impl.dart` — legacy methods are the shared implementation core; typed methods wrap them (`_capture(() => addUserTopic(...))` etc.). `mergeImport` calls `addUserTopic`/`addQuestionsToTopic` directly; it is not itself enqueued, so no deadlock today. `resetCatalog() => _capture(reset)`.
+
+Production typed callers (keep on narrow contracts): `EditTopicCubit` (`CatalogEditor` + `CatalogReader`), `HomeCubit` (`CatalogReader` + `CatalogEditor.createTopic`), `VacancyCubit` (`CatalogEditor.createTopic`/`appendQuestions` + `CatalogReader`), `ApplyChatDraft` (`CatalogEditor`), `BackupCoordinator` (`CatalogTransfer`), `SearchCubit`, `TopicCubit`, `ChatCubit`, `ChatSessionFactory`/`InitializeChatSession`/`chat_tools` (`CatalogReader`), `ProgressRepositoryImpl` (`CatalogReader.knownQuestionIds`).
+
+Test legacy callers (update fixtures in Task 7): `test/data/topic_catalog_test.dart` (~40 calls incl. `reset()` and `expectLater(..., throwsStateError)`), `catalog_cubit_test.dart`, `widget_test.dart` (`repository.load()` + `addUserTopic`), `test/app/di/injection_test.dart:101` (DI alias-identity fixture via `addUserTopic`) and `:138` (disposal test expecting `throwsStateError` from legacy `addUserTopic`), `test/ui/settings_screen_test.dart` (7 `addUserTopic` + `model.load()` fixtures), `test/ui/edit_topic_screen_test.dart:25,66` (+ fake implementing legacy `updateTopicMeta`/`updateQuestion` at 387,396), `test/ui/topic_screen_test.dart`, `test/ui/vacancy_view_model_test.dart:249`, `test/features/catalog/edit_topic_cubit_test.dart`, `test/features/home/home_cubit_test.dart:14,24`, `test/features/training/topic_cubit_test.dart` (incl. `catalog.reset()` at 73), `test/features/search/search_cubit_test.dart`, `test/features/training/training_cubit_test.dart` (`catalog.deleteQuestion`).
+
+### Progress capability inventory (Tasks 4-5 targets)
+
+Contracts in `lib/features/training/domain/repositories/progress_repository.dart`: `ProgressReader` (`progress`, `updates`, `Future<Result<void>> load()` — already typed), `QuestionAnswerRecorder` (`recordAnswer`), `ProgressResetter` (`resetTopicProgress`), aggregate `ProgressRepository` (`resetProgress`, `restoreProgress`). Sole production implementation: `ProgressRepositoryImpl` (owning `_enqueueWrite` serialization, `_loaded` gate via `_requireLoaded()`, persistence-before-publish, catalog normalization through `CatalogReader.knownQuestionIds`). Datasource: `ProgressLocalDatasource` + `LocalProgressDatasource`. Failure entity: `ProgressFailure` (domain/entities/progress_failure.dart).
+
+Test doubles: `test/support/fake_progress_repository.dart` (`FakeProgressRepository implements ProgressRepository`, `FakeProgressDatasource implements ProgressLocalDatasource`); `training_cubit_test.dart` datasource doubles listed above.
+
+Narrow capability consumers:
+
+- `ProgressReader`: `HomeCubit`, `TopicCubit`, `ChatCubit`, `PracticeScreen` (`context.read<ProgressReader>()` — violation), `DevmateApp` (ctor + `RepositoryProvider.value` — to remove), `router.dart` (container lookup + practice-route `RepositoryProvider.value` — to remove), `chat_tools.dart`, `InitializeChatSession`, `ChatSessionFactory`.
+- `QuestionAnswerRecorder`: `PracticeCubit`, `ChatCubit`, `chat_tools.dart`, `InitializeChatSession`, `ChatSessionFactory`.
+- `ProgressResetter`: `TopicCubit`.
+- Aggregate `ProgressRepository`: `BackupCoordinator` (field `progress`), `bootstrap.dart` (manual `registerSingleton`), obsolete `TrainingCubit`, `DevmateApp` test harness wiring, DI aliases in `external_module.dart` (`catalogReader`, `progressReader`, `answerRecorder`, `progressResetter` forward to the aggregate singleton).
+
+### Initialization, queues, and refresh trace (Tasks 2-4 targets)
+
+Startup: `bootstrap()` → `configureDependencies()` → `settings.load()` → catalog language selection → manual `CatalogRepositoryImpl(...)` + `registerSingleton<CatalogRepository>` → manual `ProgressRepositoryImpl(catalogRepository: catalog)` + `registerSingleton<ProgressRepository>` → `await catalog.load()` (result discarded) → `unawaited(progress.load())` → `createRouter(getIt)` → `DevmateApp(..., progress: getIt<ProgressReader>())`. `main()` adds a post-frame `environment.ready()`.
+
+Catalog queue: `_enqueueMutation` serializes all mutations and `loadSnapshot` itself; persistence-before-publish via temporaries already exists for reads, but a read failure only returns `Failure(StorageFailure.read())` — with `_userList` left empty there is no distinction between unread, failed, and legitimately empty, and `reset()` would then `save([])` over persisted user data (the data-loss window Task 2 closes). `_capture` maps `ArgumentError`/`FormatException` → `ValidationFailure.malformed`, other `Exception` → `StorageFailure.write()`.
+
+Progress: `_enqueueWrite` serializes `load()` and mutations; `_requireLoaded()` makes mutations fail with `ProgressFailure.unavailable()` until a load succeeds; bootstrap and `HomeCubit.loadProgress()` both call `load()` → duplicated storage reads (Task 4 deduplicates via an idempotent `ensureInitialized()`-style capability).
+
+Deliberate refresh reads that must survive Task 4 (fresh storage reads are required semantics): `BackupCoordinator.createBackup` (`progress.load()` before export), `importQuestions(replace:true)` (`progress.load()` before reset), `restoreBackup` (lead `progress.load()`), `resetProgress`/`resetAll` (lead `progress.load()`), `chat_tools.dart` `get_progress` tool (`repository.load()` fresh read, response format unchanged), plus `HomeCubit.loadProgress()` acting as the non-blocking Home retry path that stays separate from the new blocking startup error.
+
+Home retry today: `home_screen.dart:168-189` shows `progressLoadFailed` retry wired to `HomeCubit.loadProgress()`; `loadProgress` guards overlapping calls via `_loadingProgress` + `state.progressLoading` and returns `CancellationFailure`.
+
+### Widget-layer repository access (Tasks 5, 14, 16 targets)
+
+Only one widget reads a repository: `practice_screen.dart:34` `ProgressReader get _progress => context.read<ProgressReader>()`; it also evaluates the completion rule `scoreFor(question) != 10` (line 80), calls `_cubit.completeFromChat()` unconditionally after chat, renders XP from `StreamBuilder<TrainingProgress>` over `_progress.updates` (lines 137-141), and closes the GoRouter page via `Navigator.of(context).pop()` (line 93). Providers to remove: `DevmateApp` `RepositoryProvider<ProgressReader>.value` (app.dart:33) and the practice-route one (router.dart:262); plus `DevmateApp.progress` constructor field. No other screens, dialogs, or widgets touch repositories; `GetIt` is used only in `bootstrap.dart` and `router.dart`.
+
+### Presentation pattern inventory (Task 12 targets)
+
+State-forwarding getters: `VacancyCubit.phase/.error/.draft/.questions` (lines 45-48); `PracticeCubit.topic/.question/.hasNext` (partial derivation over `_topic` + `state.index`); `ChatCubit.sessionReady/.appendTopicTitle/.retryPrompt`; `BackupCubit.isWorking`.
+
+Explicit `bloc:` arguments (candidates for removal where an ancestor `BlocProvider` exists): app.dart:41 (`bloc: settings` under `BlocProvider.value`), router.dart:39 (`_aiAware` selector receives the instance), vacancy_screen.dart:153, ai_settings_screen.dart:223, search_screen.dart:44, chat_history_screen.dart:161, practice_screen.dart:156, data_settings_screen.dart:521. Route-level `BlocProvider.value(value: settings)` for `/settings` is the app-level instance re-provided; standalone tests re-create it.
+
+ViewModel terminology: `VacancyScreen` uses `VacancyCubit get _model => context.read<VacancyCubit>()` and mixes `_model.state.*` reads with builder state; `ai_settings_screen.dart` and `llm_settings_repository.dart` retain `_model`-era comments/naming; tests `test/ui/chat_view_model_test.dart` and `test/ui/vacancy_view_model_test.dart` carry the obsolete name (Task 12 migrates them).
+
+### Expected-failure handling inventory (Tasks 9-11 targets)
+
+- AI Settings: `ai_settings_cubit.dart` `load()`/`save()` throw typed failures (`throw settingsResult.failureOrNull!`) then broad-`catch (_)` into `AiSettingsOperationError` enum + nullable `AiSettingsValues?`/`bool`; screen catches at 72/157/213 around connection testing and platform adapters.
+- Chat: `send_chat_message.dart:50` unconditional `catch (_)` around `session.send` (the audit's swallowed-errors site); `provider_chat_session.dart:62` `catch (_)`; `chat_cubit.dart:135` `catch (error, stackTrace)` classifying send outcomes; `chat_screen.dart:712` screen-level `catch (error)`; `llm_chat_provider.dart:143,299` provider error adaptation; `chat_tools.dart:349` tool-loop catch.
+- Chat History: `chat_history_cubit.dart:37,56` broad catches reducing results to `readError`/`writeError` booleans; `create()` returns `null` on failure and rethrows from the catch.
+- Backup: `data_settings_screen.dart` has 8 broad `catch (_)` sites (244, 279, 315, 326, 381, 438, 468, 509) driving UI control flow; `BackupCoordinator` returns typed results with `on Exception` fallbacks distinguishing `partialRestore` via `mutationStarted`; `transfer_file_writer_io.dart:29` broad platform catch.
+- Settings: `preferences_repository_impl.dart` has 8 broad `catch (_)` sites (36-144) mapping storage exceptions to typed results with fallback defaults (fallback behavior to preserve per Task 9).
+- Vacancy: `vacancy_cubit.dart:173` `catch (error, stackTrace)` around generation (cancellation must stay distinct from failure).
+- Data-layer typed adaptation (legitimate, keep): `catalog_payloads.dart`, `user_topics_local_datasource.dart` (`on FormatException` tolerant-entry handling to preserve), `progress_local_datasource.dart:54`, `topic_draft_parser.dart`, `backup_codec_impl.dart`, `chat_history_repository.dart` (`_MissingConversationException` sentinel), `data_transfer.dart:148`.
+
+### Navigation inventory (Tasks 14-15 targets)
+
+GoRouter page navigation: `context.push` for all page opens (home, search, settings/ai, settings/data, vacancy, topic, edit, practice, chat/free, chat/free/:id, chat/create, chat/create/:topicId, chat/topic/:topicId, settings/ai from chat and vacancy); `context.go('/')` in NotFoundScreen and chat_screen:166; `context.pop()` for page back in `settings_scaffold.dart:17` (with `context.go(fallback)` when it cannot pop), `vacancy_screen.dart:121`, `chat_history_screen.dart:49`; `telegram_bridge_web.dart:72` `router.pop()` for platform back. The single page-level violation is `practice_screen.dart:93` `Navigator.of(context).pop()` (final-question exit).
+
+Legitimate `Navigator.pop` (modal only, keep): backup mode/confirm dialogs returning `_BackupMode`/`includeChats`, `platform_ui.dart` dialogs/sheets (true/false/option returns), `edit_topic_screen.dart` delete-confirm and unsaved-changes pops, `new_topic_form.dart` returning the created topic, chat message action sheet (copy/share), vacancy topic-picker sheet and question-edit dialog returning `(prompt, answer)`.
+
+### Route inventory (Tasks 3, 15 targets)
+
+Paths: `/` (Home), `/vacancy`, `/search`, `/settings` with nested `ai` and `data`, `/chat/free` with nested `:chatId` (optional path param), `/chat/create/:topicId` (topic extension), `/chat/create` (new-topic chat), `/chat/topic/:topicId` (discussion), `/chat/question/:topicId/:index` (0-based path index; displayed one-based `index + 1`; draft passed via `state.extra is String`), `/topic/:topicId` with nested `edit`, `edit/question/:questionId`, `practice/:index` (clamped to topic length). All pages use `_transitionPage` (platform duration, `state.pageKey`, restorationId, path+query arguments). `GoRouter.optionURLReflectsImperativeAPIs = true`; deep links resolve through `catalog.topicById` with `NotFoundScreen` fallback; unknown routes hit `errorBuilder`. Router owns presentation composition and service-locates every Cubit plus `SettingsCubit`, `CatalogReader`, `ProgressReader` from the container passed by bootstrap/test harness.
+
+Test harness ownership: `test/support/test_app.dart` (`testAppWidgets`) creates `TestAppHarness` with real `createRouter(dependencies)` + `DevMateApp` wiring over `createTestDependencies` overrides, disposes router and resets the container inside the widget callback's `finally` (never `addTearDown` — fake-clock constraint); used by `widget_test.dart`, `chat_screen_test.dart`, `swipe_back_test.dart`, `settings_screen_test.dart`. `integration_test/app_smoke_test.dart` calls real `bootstrap()` and disposes via `app.router.dispose()` + `getIt.reset()` in addTearDown. Startup ownership changes (Task 3) must keep both harnesses compiling: they construct `DevmateApp(router:, environment:, settings:, progress:, locale:)` directly.
+
+### Test protection map for subsequent tasks
+
+- Catalog persistence/mutations/import/merge/reset: `test/data/topic_catalog_test.dart` (23 tests), `catalog_codec_test.dart`, `catalog_contracts_test.dart`, `data_transfer_test.dart`.
+- Progress persistence/concurrency/XP/duplicate-action/merge/deleted-question: `training_cubit_test.dart` (20, to migrate), `merge_scores_test.dart`, `progress_local_datasource_test.dart`, `topic_cubit_test.dart`.
+- Practice rules: `practice_cubit_test.dart`, `select_next_question_test.dart`, `test/ui/practice_discuss_test.dart`, `test/visual_test.dart`.
+- Home: `home_cubit_test.dart`, `new_topic_form_test.dart`.
+- Backup: `backup_repository_impl_test.dart` (12), `backup_cubit_test.dart`, `test/ui/settings_screen_test.dart` (data-settings coverage lives here today; Task 11 may add `data_settings_screen_test.dart`).
+- Chat: `chat_cubit_test.dart`, `provider_chat_session_test.dart`, `llm_chat_provider_test.dart`, `llm_chat_provider_cancel_test.dart`, `chat_tools_test.dart`, `llm_tool_loop_test.dart`, `test/ui/chat_screen_test.dart` (21 incl. the Chrome keyboard test), `chat_view_model_test.dart` (23, to migrate).
+- Vacancy: `vacancy_view_model_test.dart` (7, to migrate), `vacancy_screen_test.dart`.
+- Settings/AI Settings: `settings_cubit_test.dart`, `ai_settings_cubit_test.dart`, `llm_settings_test.dart`, `build_defaults_test.dart`, `app_preferences_test.dart`, `test/ui/settings_screen_test.dart` (31).
+- Chat history: `chat_history_cubit_test.dart`, `chat_history_access_impl_test.dart`, `chat_history_repository_test.dart`, `test/ui/chat_history_screen_test.dart`.
+- Composition/DI: `injection_test.dart` (alias identity + test overrides). Cross-cutting: `architecture_rules_test.dart`, `immutable_snapshots_test.dart`, `result_test.dart`, `platform_ui_test.dart`, `reply_preview_test.dart`, `design_system_test.dart`, `edit_topic_screen_test.dart`, `topic_screen_test.dart`, `swipe_back_test.dart`, `widget_test.dart`, `integration_test/app_smoke_test.dart`.
+
+### Independently-compilable task sequencing (Task 1 item 13)
+
+Interfaces must change together with their consumers; the inventory above fixes the blast radius for each subsequent task: changing `CatalogRepository`/`load()` (Tasks 2, 7) touches bootstrap, obsolete `CatalogCubit`, impl internals, and the listed fixture tests; changing `ProgressReader.load()`/initialization (Task 4) touches bootstrap, `HomeCubit`, `BackupCoordinator`, `chat_tools`, `FakeProgressRepository`, and `training_cubit_test`; moving practice progress ownership (Task 5) touches `PracticeCubit` ctor call sites in `practice_cubit_test.dart`, `practice_discuss_test.dart`, `visual_test.dart`, `test_app.dart`, `injection_test.dart`, and generated `injection.config.dart` (regenerate via `dart run build_runner build` after any Injectable/Freezed change); removing obsolete Cubits (Task 6) deletes the five migration targets above in the same commit as their test migrations; startup ownership (Task 3) must update both `test_app.dart` and `integration_test/app_smoke_test.dart` in the same change. No contradicting prerequisite was found; no Scope deviations were necessary.
