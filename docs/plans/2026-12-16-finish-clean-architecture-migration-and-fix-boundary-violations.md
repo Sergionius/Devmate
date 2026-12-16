@@ -653,25 +653,25 @@ Treat these results as a baseline for comparison, not as proof that the remainin
 - Modify: `test/ui/practice_discuss_test.dart`
 - Create: `test/features/chat/chat_route_content_test.dart`
 
-- [ ] Replace `_ChatRouteKind` and its shared nullable payload fields with typed presentation scenarios or equivalent scenario-specific immutable widgets.
-- [ ] Keep scenario-specific required data non-nullable.
-- [ ] Represent free conversation with its optional conversation identifier.
-- [ ] Represent new-topic creation without unrelated topic, question, or question-number fields.
-- [ ] Represent topic extension with a required `InterviewTopic`.
-- [ ] Represent topic discussion with a required `InterviewTopic`.
-- [ ] Represent question discussion with a required `InterviewQuestion`, required question number, and an optional draft with an appropriate default.
-- [ ] Represent question editing with the required topic and question.
-- [ ] Remove placeholder `questionNumber = 0` assignments from unrelated scenarios.
-- [ ] Remove `topic!` and `question!` assertions caused by the current nullable scenario representation.
-- [ ] Preserve the existing public named construction API where practical to minimize router changes.
-- [ ] Derive the appropriate existing sealed Domain `ChatContext` from each presentation scenario without maintaining independently mutable or contradictory scenario information.
-- [ ] Keep localized titles, system prompts, introductions, suggestions, initial questions, and input drafts in Presentation.
-- [ ] Preserve the exact existing capabilities and restrictions of every chat context, including authorized AI question completion.
-- [ ] Use exhaustive Dart pattern matching where a sealed presentation representation is selected.
-- [ ] Remove file-level lint suppressions made unnecessary by the redesigned constructors.
-- [ ] Preserve route-scoped ChatCubit ownership and avoid recreation during ordinary theme or locale rebuilds.
-- [ ] Verify all six scenarios construct the expected localized content and Domain context.
-- [ ] Verify question numbers remain one-based in displayed titles and draft text remains unchanged across navigation.
+- [x] Replace `_ChatRouteKind` and its shared nullable payload fields with typed presentation scenarios or equivalent scenario-specific immutable widgets.
+- [x] Keep scenario-specific required data non-nullable.
+- [x] Represent free conversation with its optional conversation identifier.
+- [x] Represent new-topic creation without unrelated topic, question, or question-number fields.
+- [x] Represent topic extension with a required `InterviewTopic`.
+- [x] Represent topic discussion with a required `InterviewTopic`.
+- [x] Represent question discussion with a required `InterviewQuestion`, required question number, and an optional draft with an appropriate default.
+- [x] Represent question editing with the required topic and question.
+- [x] Remove placeholder `questionNumber = 0` assignments from unrelated scenarios.
+- [x] Remove `topic!` and `question!` assertions caused by the current nullable scenario representation.
+- [x] Preserve the existing public named construction API where practical to minimize router changes.
+- [x] Derive the appropriate existing sealed Domain `ChatContext` from each presentation scenario without maintaining independently mutable or contradictory scenario information.
+- [x] Keep localized titles, system prompts, introductions, suggestions, initial questions, and input drafts in Presentation.
+- [x] Preserve the exact existing capabilities and restrictions of every chat context, including authorized AI question completion.
+- [x] Use exhaustive Dart pattern matching where a sealed presentation representation is selected.
+- [x] Remove file-level lint suppressions made unnecessary by the redesigned constructors.
+- [x] Preserve route-scoped ChatCubit ownership and avoid recreation during ordinary theme or locale rebuilds.
+- [x] Verify all six scenarios construct the expected localized content and Domain context.
+- [x] Verify question numbers remain one-based in displayed titles and draft text remains unchanged across navigation.
 
 ### Task 14: Standardize GoRouter page navigation and audit unsafe null assertions
 
