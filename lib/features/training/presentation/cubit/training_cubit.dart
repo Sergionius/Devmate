@@ -30,11 +30,13 @@ class TrainingCubit extends Cubit<TrainingState> {
   /// being queued as another answer action.
   bool _recording = false;
 
-  /// Reads persisted scores, dropping entries for questions no longer in the
-  /// catalog. A failed read preserves the current snapshot and reports a
-  /// failed result.
+  /// Requests idempotent progress initialization (initial storage read).
+  /// Simultaneous requests share one in-flight read; a failed attempt can be
+  /// retried, and a failed read preserves the current snapshot and reports a
+  /// failed result. Deliberate storage reloads stay on the repository's
+  /// [ProgressReader.load] contract.
   Future<Result<void>> load() async {
-    final result = await _repository.load();
+    final result = await _repository.ensureInitialized();
     if (result case Success<void>()) {
       emit(
         state.copyWith(

@@ -214,8 +214,10 @@ class ChatTools {
           if (catalog == null) return _error('Catalog unavailable');
           final repository = _progress;
           if (repository == null) return _error('Progress unavailable');
-          // Fresh read through the shared repository, like the previous
-          // direct storage read; the response format is unchanged.
+          // Deliberate fresh read through the shared repository's reload
+          // contract (not ensureInitialized): AI progress queries must
+          // observe current storage, like the previous direct storage read;
+          // the response format is unchanged.
           final loaded = await repository.load();
           if (loaded.isFailure) return _error('Progress unavailable');
           final scores = repository.progress.scores;

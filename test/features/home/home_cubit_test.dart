@@ -46,6 +46,25 @@ void main() {
     expect(cubit.state.progressLoadFailed, isFalse);
   });
 
+  test(
+    'loadProgress shares initialization without rereading storage',
+    () async {
+      final catalog = CatalogRepositoryImpl(baseTopics: []);
+      final progress = FakeProgressRepository()..stored = {'q1': 5};
+      await progress.ensureInitialized();
+      final cubit = HomeCubit(catalog, catalog, progress);
+      addTearDown(cubit.close);
+
+      // The idempotent initialization request returns the existing result;
+      // Home presents its loading state without issuing a second read.
+      expect((await cubit.loadProgress()).isSuccess, isTrue);
+      expect(cubit.state.progressLoading, isFalse);
+      expect(cubit.state.progressLoadFailed, isFalse);
+      expect(cubit.state.progress.points, 5);
+      expect(progress.loadCalls, 1);
+    },
+  );
+
   test('creates a topic through its editor command', () async {
     final catalog = CatalogRepositoryImpl(baseTopics: []);
     final progress = FakeProgressRepository();

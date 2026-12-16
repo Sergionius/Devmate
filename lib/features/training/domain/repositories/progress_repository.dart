@@ -7,7 +7,19 @@ import '../entities/training_progress.dart';
 abstract interface class ProgressReader {
   TrainingProgress get progress;
   Stream<TrainingProgress> get updates;
+
+  /// Deliberate storage reload: reads persisted scores again and publishes
+  /// the refreshed snapshot. Required where a fresh read is the point
+  /// (backup creation, restoration safeguards, AI progress queries); a
+  /// failed reload preserves the previously published snapshot.
   Future<Result<void>> load();
+
+  /// Idempotent initialization: performs the one-time read of persisted
+  /// scores, sharing a single in-flight read between simultaneous callers.
+  /// A successful attempt is remembered, so later calls succeed without
+  /// rereading storage; a failed attempt clears its in-flight state so an
+  /// explicit retry (startup Retry, Home retry) performs a new read.
+  Future<Result<void>> ensureInitialized();
 }
 
 /// Narrow capability for recording one answer.

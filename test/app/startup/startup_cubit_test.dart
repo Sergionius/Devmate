@@ -74,6 +74,9 @@ class _ControlledProgress implements ProgressReader {
   }
 
   @override
+  Future<Result<void>> ensureInitialized() => load();
+
+  @override
   TrainingProgress get progress => TrainingProgress.empty;
 
   @override

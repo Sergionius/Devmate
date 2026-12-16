@@ -58,9 +58,12 @@ class StartupCubit extends Cubit<StartupState> {
     }
 
     // The catalog snapshot is authoritative from here on, so progress may
-    // start reading storage and normalizing scores against it. Home keeps
-    // presenting its own progress loading state until this read completes.
-    unawaited(_progress.load());
+    // start reading storage and normalizing scores against it. The read is
+    // the idempotent initialization request: Home's loadProgress shares the
+    // same in-flight operation instead of issuing a second storage read,
+    // and Home keeps presenting its own progress loading state until it
+    // completes.
+    unawaited(_progress.ensureInitialized());
 
     final router = _createRouter();
     _router = router;

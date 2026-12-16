@@ -43,6 +43,12 @@ class HomeCubit extends Cubit<HomeState> {
     emit(state.copyWith(progress: progress, progressLoadFailed: false));
   }
 
+  /// Requests progress initialization through the idempotent
+  /// [ProgressReader.ensureInitialized] contract: simultaneous requests
+  /// (startup and this Cubit) share one in-flight storage read, a successful
+  /// initialization is reused without rereading, and a failed attempt can be
+  /// retried from the Home error state. This non-blocking Home retry path is
+  /// independent of the application-level blocking startup error screen.
   Future<Result<void>> loadProgress() async {
     if (state.progressLoading == true && _loadingProgress) {
       return const Result.failure(CancellationFailure());
@@ -50,7 +56,7 @@ class HomeCubit extends Cubit<HomeState> {
     _loadingProgress = true;
     emit(state.copyWith(progressLoading: true, progressLoadFailed: false));
     try {
-      final result = await _progress.load();
+      final result = await _progress.ensureInitialized();
       if (!isClosed) {
         emit(
           state.copyWith(

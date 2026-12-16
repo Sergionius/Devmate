@@ -60,18 +60,6 @@ class _ControlledUserTopics implements UserTopicsDataSource {
   Future<void> saveOverrides(Map<String, dynamic> overrides) async {}
 }
 
-/// Progress double that counts initialization reads, proving none happen
-/// while the catalog is unread and exactly one after a successful startup.
-class _CountingProgress extends FakeProgressRepository {
-  int loadCalls = 0;
-
-  @override
-  Future<Result<void>> load() async {
-    loadCalls++;
-    return super.load();
-  }
-}
-
 /// Fixed preferences stub: saved Russian language and light theme, proving
 /// both survive on the startup error screen.
 class _LightRussianPreferences implements PreferencesRepository {
@@ -168,7 +156,7 @@ Future<void> _pumpApp(
 StartupCubit _failedCubit(_ControlledUserTopics storage) {
   final cubit = StartupCubit(
     catalog: _failingCatalog(storage),
-    progress: _CountingProgress(),
+    progress: FakeProgressRepository(),
     environment: _NoopEnvironment(),
     createRouter: () => throw UnimplementedError(
       'startup must not build a router while failed',
@@ -200,7 +188,7 @@ void main() {
     (tester, harness) async {
       final storage = _ControlledUserTopics()
         ..loadError = Exception('storage unavailable');
-      final progress = _CountingProgress();
+      final progress = FakeProgressRepository();
       await _pumpApp(
         harness,
         catalog: _failingCatalog(storage),
@@ -249,7 +237,7 @@ void main() {
       await _pumpApp(
         harness,
         catalog: _failingCatalog(storage),
-        progress: _CountingProgress(),
+        progress: FakeProgressRepository(),
         settingsCubit: SettingsCubit(_LightRussianPreferences()),
         locale: const Locale('en'),
       );

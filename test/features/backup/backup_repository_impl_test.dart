@@ -279,6 +279,33 @@ void main() {
   });
 
   test(
+    'backup creation deliberately reloads progress after initialization',
+    () async {
+      progress.stored = {'q1': 5};
+      expect(
+        (await repository.createBackup(
+          includeChats: false,
+          now: DateTime.utc(2025),
+        )).isSuccess,
+        isTrue,
+      );
+      expect(progress.loadCalls, 1);
+
+      // Scores persisted after initialization appear in the next backup
+      // through a deliberate fresh read, not the cached initialization.
+      progress.stored = {'q1': 10};
+      final output = requireResult(
+        await repository.createBackup(
+          includeChats: false,
+          now: DateTime.utc(2025),
+        ),
+      );
+      expect((jsonDecode(output)['progress'] as Map)['scores'], {'q1': 10});
+      expect(progress.loadCalls, 2);
+    },
+  );
+
+  test(
     'failed progress restore reports that data may already have changed',
     () async {
       progress.failSave = true;

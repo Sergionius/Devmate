@@ -310,22 +310,22 @@ Treat these results as a baseline for comparison, not as proof that the remainin
 - Modify: `test/data/chat_tools_test.dart`
 - Modify: affected progress repository callers and test doubles identified in Task 1
 
-- [ ] Introduce an explicit idempotent progress initialization capability such as `ensureInitialized()`.
-- [ ] Retain a clearly distinguished operation for deliberate storage reloads where existing behavior requires them.
-- [ ] Ensure multiple simultaneous initialization requests share the same in-flight operation.
-- [ ] Return the existing successful initialization result without rereading storage unnecessarily.
-- [ ] Clear failed in-flight initialization state so an explicit retry can attempt a new read.
-- [ ] Preserve the existing progress mutation queue and persistence-before-publication guarantees.
-- [ ] Ensure progress initialization never races with queued answer recording, reset, restore, or merge operations.
-- [ ] Preserve the requirement that progress is normalized only against a successfully initialized catalog.
-- [ ] Keep the existing Home progress error and retry experience separate from the newly introduced blocking catalog error.
-- [ ] Remove redundant initial storage reads caused by bootstrap and Home initialization.
-- [ ] Ensure Home can still observe an in-progress initialization and present its existing progress loading state.
-- [ ] Preserve intentional refresh behavior for backup creation, restoration safeguards, and AI progress queries where a fresh storage read is required.
-- [ ] Avoid implicit destructive recovery after progress read failures.
-- [ ] Verify that a failed refresh does not replace a previously published durable snapshot with empty progress.
-- [ ] Test concurrent initialization requests, one successful startup read, explicit retry, deliberate reload, queued mutations, and backup ordering.
-- [ ] Verify existing XP limits, improvement rules, duplicate-action handling, and deleted-question protection remain unchanged.
+- [x] Introduce an explicit idempotent progress initialization capability such as `ensureInitialized()`.
+- [x] Retain a clearly distinguished operation for deliberate storage reloads where existing behavior requires them.
+- [x] Ensure multiple simultaneous initialization requests share the same in-flight operation.
+- [x] Return the existing successful initialization result without rereading storage unnecessarily.
+- [x] Clear failed in-flight initialization state so an explicit retry can attempt a new read.
+- [x] Preserve the existing progress mutation queue and persistence-before-publication guarantees.
+- [x] Ensure progress initialization never races with queued answer recording, reset, restore, or merge operations.
+- [x] Preserve the requirement that progress is normalized only against a successfully initialized catalog.
+- [x] Keep the existing Home progress error and retry experience separate from the newly introduced blocking catalog error.
+- [x] Remove redundant initial storage reads caused by bootstrap and Home initialization.
+- [x] Ensure Home can still observe an in-progress initialization and present its existing progress loading state.
+- [x] Preserve intentional refresh behavior for backup creation, restoration safeguards, and AI progress queries where a fresh storage read is required.
+- [x] Avoid implicit destructive recovery after progress read failures.
+- [x] Verify that a failed refresh does not replace a previously published durable snapshot with empty progress.
+- [x] Test concurrent initialization requests, one successful startup read, explicit retry, deliberate reload, queued mutations, and backup ordering.
+- [x] Verify existing XP limits, improvement rules, duplicate-action handling, and deleted-question protection remain unchanged.
 
 ### Task 5: Move practice progress observation and completion rules out of PracticeScreen
 
@@ -1100,6 +1100,29 @@ New coverage (13 tests):
 Validation: `dart format --output=none --set-exit-if-changed` 229 files, 0 changed; `flutter analyze --no-pub` no issues; `dart run tools/check_architecture.dart` verified (146 production Dart files); offline suite `flutter test $(find test -name '*_test.dart' ! -path 'test/manual/*')` — 436 passed, 1 skipped (Task 2 baseline 423+1; +13 new tests, no pre-existing failures); Chrome keyboard scenario `flutter test --platform chrome test/ui/chat_screen_test.dart --plain-name 'web Enter sends and Shift+Enter keeps a multiline draft'` passed.
 
 Limitations: `integration_test/app_smoke_test.dart` requires a device/emulator and was not run; its teardown was updated for the new router ownership but not executed. `lib/app/di/injection.config.dart` needed no regeneration (no Injectable/Freezed declarations changed; the startup cubit is manually composed). The blocked-state framework notice described above is a debug-log artifact of the placeholder navigator, not a user-visible failure.
+
+### Task 4 verification (2026-12-16)
+
+Implementation:
+
+- `ProgressReader` now exposes `ensureInitialized()` alongside a documented `load()`: `load()` is the deliberate fresh-storage reload (backup creation, `importQuestions(replace: true)`, `restoreBackup`, `resetProgress`/`resetAll` leads, and the AI `get_progress` tool keep calling it unchanged; `BackupCoordinator` and `chat_tools.dart` needed no code change beyond a clarifying comment), while `ensureInitialized()` is the idempotent one-time initialization: it shares a single in-flight read between simultaneous callers, short-circuits on the already-loaded repository without rereading storage, and clears its in-flight state on failure so an explicit retry (startup Retry, Home retry) performs a new read.
+- `ProgressRepositoryImpl`: the shared read body moved to a private `_readStorage()` enqueued through the existing `_enqueueWrite` queue, so initialization serializes with answer recording, resets, restores, and merges, and persistence-before-publication is untouched; normalization still runs against the same `CatalogReader.knownIds`. The in-flight future is wrapped with `whenComplete` (clears `_initialization` on every completion) and `.ignore()`d so a fire-and-forget caller (startup) cannot turn a deliberately-observed progress failure into an unhandled zone error, while awaiting callers still receive unexpected programming errors (StateError propagates; only `Exception` is mapped to `StorageFailure.read()`).
+- `StartupCubit` fires `unawaited(_progress.ensureInitialized())` after catalog success; `HomeCubit.loadProgress()` now calls `ensureInitialized()` instead of `load()`, so bootstrap/startup and Home share one initial storage read (previously two) and a failed Home retry re-reads. `TrainingCubit.load()` (still referenced by tests until Task 6) delegates to `ensureInitialized()`. `bootstrap.dart` and `router.dart` needed no change (Home still triggers `loadProgress()` from its route builder; the dedup happens at the repository).
+- `FakeProgressRepository` mirrors the contract: separate `_initialized` flag for init dedup (the in-memory fake starts mutation-ready as before), a `loadCalls` counter on both the fake and `FakeProgressDatasource`, and `ensureInitialized()` that reads once and short-circuits after success.
+
+Test changes:
+
+- `startup_cubit_test.dart`: `_ControlledProgress` implements `ensureInitialized()` (same event log and call counting; all 8 existing assertions unchanged).
+- `startup_error_screen_test.dart`: dropped the now-redundant `_CountingProgress` subclass (the base fake counts reads itself); its three construction sites use `FakeProgressRepository()` with unchanged assertions (`loadCalls` 0 while blocked, 1 after successful retry).
+- New repository coverage in `training_cubit_test.dart` (5 tests): simultaneous initialization requests share exactly one storage read; successful initialization is reused without rereading while a deliberate `load()` does reread and republish; failed initialization clears its in-flight state so a retry reads again; a failed deliberate refresh keeps the previously published durable snapshot (no destructive recovery to empty/partial data); initialization and a queued `recordAnswer` share the serialized queue.
+- New consumer coverage: `home_cubit_test.dart` proves `loadProgress()` reuses initialization without a second storage read (`loadCalls` stays 1); `backup_repository_impl_test.dart` proves `createBackup` deliberately reloads storage after initialization (`loadCalls` 1 → 2 with refreshed scores in the second backup); `chat_tools_test.dart` proves `get_progress` rereads storage after initialization (fresh `reviewed`/`completed` counts).
+- Existing XP-limit, improvement, duplicate-action, deleted-question, merge, and ordering tests pass unchanged.
+
+Validation: `dart format --output=none --set-exit-if-changed` 229 files, 0 changed; `flutter analyze --no-pub` no issues; `dart run tools/check_architecture.dart` verified (146 production Dart files); offline suite `flutter test $(find test -name '*_test.dart' ! -path 'test/manual/*')` — 444 passed, 1 skipped (Task 3 baseline 436+1; +8 new tests, no pre-existing failures).
+
+Diagnosis note: the first suite run failed `test/app/di/injection_test.dart` (startup fires the read fire-and-forget against a real `LocalProgressDatasource` whose `SharedPreferencesAsyncPlatform` is unset, so the read throws `StateError`). A `git stash` comparison proved the failure was introduced by this task, not pre-existing: the old `load()` path was silently absorbed by `_enqueueWrite`'s internal error-handling listener, while the new `whenComplete` wrapper had no listener on its rethrown error. Fixed with `.ignore()` on the shared in-flight future (errors still propagate to awaiting callers); the failing test and the full suite then passed.
+
+Limitations: `integration_test/app_smoke_test.dart` requires a device/emulator and was not run; the Chrome keyboard scenario was not run (chat platform behavior is untouched; chat logic is covered by the offline chat suite). Manual startup/data-safety scenarios are covered indirectly by the controlled-datasource tests above, not by device runs.
 
 ### Obsolete Cubit inventory (Task 6 targets)
 

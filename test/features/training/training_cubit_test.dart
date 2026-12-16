@@ -340,6 +340,111 @@ void main() {
     },
   );
 
+  test('simultaneous initialization requests share one storage read', () async {
+    final datasource = PausedLoadDatasource()
+      ..stored = {'historical-question': 5};
+    final repository = ProgressRepositoryImpl(localDatasource: datasource);
+    final first = repository.ensureInitialized();
+    final second = repository.ensureInitialized();
+    await datasource.loadStarted.future;
+
+    datasource.resumeLoad.complete();
+    expect((await first).isSuccess, isTrue);
+    expect((await second).isSuccess, isTrue);
+    // Both requests observed the same in-flight read: exactly one storage
+    // access, like a single startup initialization.
+    expect(datasource.loadCalls, 1);
+    expect(repository.progress.scores, {'historical-question': 5});
+    await repository.dispose();
+  });
+
+  test(
+    'successful initialization is reused without rereading storage',
+    () async {
+      final datasource = FakeProgressDatasource()..stored = {'q1': 5};
+      final repository = ProgressRepositoryImpl(localDatasource: datasource);
+      expect((await repository.ensureInitialized()).isSuccess, isTrue);
+      expect(repository.progress.scores, {'q1': 5});
+
+      // Persisted data changes after initialization; the idempotent request
+      // returns the existing successful result instead of rereading.
+      datasource.stored = {'q1': 5, 'q2': 10};
+      expect((await repository.ensureInitialized()).isSuccess, isTrue);
+      expect(repository.progress.scores, {'q1': 5});
+      expect(datasource.loadCalls, 1);
+
+      // The deliberate reload is the operation that rereads and publishes.
+      expect((await repository.load()).isSuccess, isTrue);
+      expect(repository.progress.scores, {'q1': 5, 'q2': 10});
+      expect(datasource.loadCalls, 2);
+      await repository.dispose();
+    },
+  );
+
+  test(
+    'failed initialization clears its in-flight state so a retry reads again',
+    () async {
+      final datasource = FakeProgressDatasource()
+        ..stored = {'historical-question': 5}
+        ..failLoad = true;
+      final repository = ProgressRepositoryImpl(localDatasource: datasource);
+
+      expect(
+        (await repository.ensureInitialized()).failureOrNull,
+        isA<StorageFailure>(),
+      );
+      expect(repository.progress.scores, isEmpty);
+
+      datasource.failLoad = false;
+      expect((await repository.ensureInitialized()).isSuccess, isTrue);
+      expect(datasource.loadCalls, 2);
+      expect(repository.progress.scores, {'historical-question': 5});
+      await repository.dispose();
+    },
+  );
+
+  test(
+    'a failed deliberate refresh keeps the published durable snapshot',
+    () async {
+      final datasource = FakeProgressDatasource()..stored = {'q1': 5};
+      final repository = ProgressRepositoryImpl(localDatasource: datasource);
+      expect((await repository.ensureInitialized()).isSuccess, isTrue);
+
+      datasource
+        ..stored = {'q1': 5, 'q2': 10}
+        ..failLoad = true;
+      expect((await repository.load()).failureOrNull, isA<StorageFailure>());
+      // The previously published snapshot stays durable; no implicit
+      // destructive recovery to an empty or partial snapshot.
+      expect(repository.progress.scores, {'q1': 5});
+      expect(datasource.stored, {'q1': 5, 'q2': 10});
+
+      datasource.failLoad = false;
+      expect((await repository.load()).isSuccess, isTrue);
+      expect(repository.progress.scores, {'q1': 5, 'q2': 10});
+      await repository.dispose();
+    },
+  );
+
+  test(
+    'initialization and recorded answers share the serialized queue',
+    () async {
+      final datasource = PausedLoadDatasource()
+        ..stored = {'historical-question': 5};
+      final repository = ProgressRepositoryImpl(localDatasource: datasource);
+      final initializing = repository.ensureInitialized();
+      await datasource.loadStarted.future;
+
+      final recording = repository.recordAnswer(question, knewAnswer: true);
+      datasource.resumeLoad.complete();
+      expect((await initializing).isSuccess, isTrue);
+      expect((await recording).isSuccess, isTrue);
+      expect(datasource.stored, {'historical-question': 5, question.id: 10});
+      expect(repository.progress.scores, datasource.stored);
+      await repository.dispose();
+    },
+  );
+
   test('catalog has 10 topics x 12 questions with unique ids and answers', () {
     final ids = <String>{};
     expect(questionCatalog.length, 10);

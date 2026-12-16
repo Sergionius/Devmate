@@ -18,9 +18,11 @@ class FakeProgressDatasource implements ProgressLocalDatasource {
   Map<String, int> stored = {};
   bool failSave = false;
   bool failLoad = false;
+  int loadCalls = 0;
 
   @override
   Future<Map<String, int>> load() async {
+    loadCalls++;
     if (failLoad) throw Exception('Storage unavailable');
     return {...stored};
   }
@@ -41,6 +43,16 @@ class FakeProgressRepository implements ProgressRepository {
   Map<String, int> stored = {};
   bool _loaded = true;
 
+  /// Mirrors the contract's idempotent-initialization dedup separately from
+  /// the mutation gate: this in-memory fake starts ready for mutations (no
+  /// queueing), but still counts storage reads and coalesces the first
+  /// initialization request so tests can assert read dedup and retry.
+  bool _initialized = false;
+
+  /// Storage reads performed by [load] (deliberate reloads and the first
+  /// initialization); [ensureInitialized] short-circuits after success.
+  int loadCalls = 0;
+
   TrainingProgress _progress = TrainingProgress.empty;
   final StreamController<TrainingProgress> _updates =
       StreamController<TrainingProgress>.broadcast(sync: true);
@@ -58,10 +70,18 @@ class FakeProgressRepository implements ProgressRepository {
 
   @override
   Future<Result<void>> load() async {
+    loadCalls++;
     if (failLoad) return const Result.failure(StorageFailure.read());
     _loaded = true;
+    _initialized = true;
     _progress = TrainingProgress(initialScores: {...stored});
     return Result.voidSuccess();
+  }
+
+  @override
+  Future<Result<void>> ensureInitialized() async {
+    if (_initialized) return Result.voidSuccess();
+    return load();
   }
 
   Result<void> get _loadFailure => _loaded

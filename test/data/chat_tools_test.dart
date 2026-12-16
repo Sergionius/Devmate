@@ -111,6 +111,30 @@ void main() {
     expect(result['error'], isNotNull);
   });
 
+  test(
+    'get_progress deliberately rereads storage after initialization',
+    () async {
+      final progress = FakeProgressRepository()..stored = {'q1': 5};
+      final tools = ChatTools(
+        catalog: catalog,
+        progress: progress,
+        allowedEditQuestionId: 'q1',
+      );
+      addTearDown(tools.dispose);
+      await progress.ensureInitialized();
+      expect(progress.loadCalls, 1);
+
+      // The AI progress query keeps its deliberate fresh read: scores
+      // persisted after initialization are observed on the next call.
+      progress.stored = {'q1': 10};
+      final scores =
+          jsonDecode(await tools.execute('get_progress', '{}')) as List;
+      expect(scores.single['completed'], 1);
+      expect(scores.single['reviewed'], 0);
+      expect(progress.loadCalls, 2);
+    },
+  );
+
   test('completion tool is scoped to the current practice question', () async {
     final progress = FakeProgressRepository();
     await progress.load();

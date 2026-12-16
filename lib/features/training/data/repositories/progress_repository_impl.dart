@@ -36,6 +36,11 @@ class ProgressRepositoryImpl implements ProgressRepository {
   TrainingProgress _progress = TrainingProgress.empty;
   Future<void> _pendingWrite = Future<void>.value();
   bool _loaded = false;
+
+  /// In-flight idempotent initialization shared by simultaneous
+  /// [ensureInitialized] callers; cleared on completion so a failed attempt
+  /// can be retried with a new read.
+  Future<Result<void>>? _initialization;
   bool _disposed = false;
   final Set<String> _recordingQuestionIds = {};
   Future<void>? _disposeFuture;
@@ -82,7 +87,29 @@ class ProgressRepositoryImpl implements ProgressRepository {
   }
 
   @override
-  Future<Result<void>> load() => _enqueueWrite(() async {
+  Future<Result<void>> load() => _enqueueWrite(_readStorage);
+
+  @override
+  Future<Result<void>> ensureInitialized() {
+    final inFlight = _initialization;
+    if (inFlight != null) return inFlight;
+    if (_loaded) return Future<Result<void>>.value(Result.voidSuccess());
+    final operation = _enqueueWrite(_readStorage);
+    // A failed attempt clears its in-flight state so an explicit retry
+    // performs a new read; success is remembered by [_loaded]. The shared
+    // future stays handled even when a fire-and-forget caller (startup
+    // initialization) drops the result — a failure then remains observable
+    // on Home's own retry path — while awaiting callers still receive
+    // unexpected programming errors.
+    _initialization = operation.whenComplete(() => _initialization = null);
+    _initialization!.ignore();
+    return _initialization!;
+  }
+
+  /// Serialized read shared by deliberate reloads and initialization: a
+  /// failed read returns a typed failure and leaves the previously published
+  /// snapshot (and any stored data) untouched.
+  Future<Result<void>> _readStorage() async {
     try {
       final stored = await _datasource.load();
       final updated = TrainingProgress(
@@ -94,7 +121,7 @@ class ProgressRepositoryImpl implements ProgressRepository {
     } on Exception {
       return const Result.failure(StorageFailure.read());
     }
-  });
+  }
 
   Result<void> _requireLoaded() => _loaded
       ? Result.voidSuccess()
