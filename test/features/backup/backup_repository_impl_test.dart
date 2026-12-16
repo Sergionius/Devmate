@@ -349,7 +349,7 @@ void main() {
         userTopicsRepository: _FailOnSecondTopicSave(),
         baseTopics: [],
       );
-      await failingCatalog.load();
+      expect((await failingCatalog.loadSnapshot()).isSuccess, isTrue);
       final coordinator = BackupCoordinator(
         codec: const BackupCodecImpl(catalogCodec: CatalogCodecImpl()),
         catalog: failingCatalog,
@@ -377,7 +377,7 @@ void main() {
       userTopicsRepository: _FailOnSecondTopicSave(),
       baseTopics: [],
     );
-    await failingCatalog.load();
+    expect((await failingCatalog.loadSnapshot()).isSuccess, isTrue);
     final coordinator = BackupCoordinator(
       codec: const BackupCodecImpl(catalogCodec: CatalogCodecImpl()),
       catalog: failingCatalog,
@@ -411,7 +411,7 @@ void main() {
         userTopicsRepository: storage,
         baseTopics: [],
       );
-      await failingCatalog.load();
+      expect((await failingCatalog.loadSnapshot()).isSuccess, isTrue);
       final coordinator = BackupCoordinator(
         codec: const BackupCodecImpl(catalogCodec: CatalogCodecImpl()),
         catalog: failingCatalog,

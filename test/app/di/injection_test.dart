@@ -100,7 +100,11 @@ void main() {
         isTrue,
       );
 
-      final topic = await catalog.addUserTopic('Docker', '', const []);
+      final topic = (await catalog.createTopic(
+        'Docker',
+        '',
+        const [],
+      )).valueOrNull!;
       final editor = dependencies<EditTopicCubit>(param1: topic.id);
       expect(editor.state.topic?.id, topic.id);
       await editor.close();
@@ -137,7 +141,7 @@ void main() {
       final catalog = CatalogRepositoryImpl(baseTopics: const []);
       final catalogDisposal = catalog.dispose();
       await expectLater(
-        catalog.addUserTopic('title', 'description', const []),
+        catalog.createTopic('title', 'description', const []),
         throwsStateError,
       );
       await catalogDisposal;

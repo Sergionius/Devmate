@@ -11,9 +11,9 @@ void main() {
     () async {
       final catalog = CatalogRepositoryImpl(baseTopics: []);
       final progress = FakeProgressRepository();
-      final topic = await catalog.addUserTopic('Docker', '', [
+      final topic = (await catalog.createTopic('Docker', '', [
         ('What is an image?', 'A template.'),
-      ]);
+      ])).valueOrNull!;
       await progress.load();
       final cubit = HomeCubit(catalog, catalog, progress);
       addTearDown(cubit.close);
@@ -21,7 +21,10 @@ void main() {
       expect(cubit.state.topics.single.id, topic.id);
       expect(cubit.state.progress.completed, 0);
 
-      await catalog.updateTopicMeta(topic.id, 'Docker updated', '');
+      expect(
+        (await catalog.editTopic(topic.id, 'Docker updated', '')).isSuccess,
+        isTrue,
+      );
       expect(cubit.state.topics.single.title, 'Docker updated');
 
       await progress.recordAnswer(topic.questions.single, knewAnswer: true);

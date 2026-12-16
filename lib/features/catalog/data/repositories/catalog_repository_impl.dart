@@ -19,7 +19,9 @@ import '../datasources/user_topics_local_datasource.dart';
 import '../models/catalog_payloads.dart';
 import '../models/user_topic_models.dart';
 
-/// Local implementation of [CatalogRepository].
+/// Local implementation of [CatalogRepository] (and therefore of the
+/// narrow [CatalogReader], [CatalogEditor], and [CatalogTransfer]
+/// contracts).
 ///
 /// Owns the in-memory snapshot: built-in topics (from the generated
 /// catalog), user topics, extra questions appended to built-in topics, and
@@ -36,12 +38,7 @@ import '../models/user_topic_models.dart';
 /// unread or failed initial read can never be treated as an empty user
 /// catalog and destroy persisted data. Intentionally in-memory
 /// repositories (no [UserTopicsDataSource]) are always initialized.
-class CatalogRepositoryImpl
-    implements
-        CatalogRepository,
-        CatalogReader,
-        CatalogEditor,
-        CatalogTransfer {
+class CatalogRepositoryImpl implements CatalogRepository {
   CatalogRepositoryImpl({
     UserTopicsDataSource? userTopicsRepository,
     List<InterviewTopic>? baseTopics,
@@ -124,7 +121,7 @@ class CatalogRepositoryImpl
       return Failure<T>(
         const StorageFailure.unavailable(message: 'catalog not initialized'),
       );
-    } on ArgumentError catch (_) {
+    } on _CatalogEntityNotFoundException catch (_) {
       return Failure<T>(const ValidationFailure.malformed());
     } on FormatException catch (_) {
       return Failure<T>(const ValidationFailure.malformed());
@@ -187,34 +184,35 @@ class CatalogRepositoryImpl
     String title,
     String description,
     List<(String prompt, String answer)> questions,
-  ) => _capture(() => addUserTopic(title, description, questions));
+  ) => _capture(() => _createTopic(title, description, questions));
 
   @override
   Future<Result<void>> appendQuestions(
     String topicId,
     List<(String prompt, String answer)> questions,
-  ) => _capture(() => addQuestionsToTopic(topicId, questions));
+  ) => _capture(() => _appendQuestions(topicId, questions));
 
   @override
   Future<Result<void>> editQuestion(
     String questionId,
     String prompt,
     String answer,
-  ) => _capture(() => updateQuestion(questionId, prompt, answer));
+  ) => _capture(() => _editQuestion(questionId, prompt, answer));
 
   @override
   Future<Result<void>> removeQuestion(String questionId) =>
-      _capture(() => deleteQuestion(questionId));
+      _capture(() => _removeQuestion(questionId));
 
   @override
   Future<Result<void>> editTopic(
     String topicId,
     String title,
     String description,
-  ) => _capture(() => updateTopicMeta(topicId, title, description));
+  ) => _capture(() => _editTopic(topicId, title, description));
 
-  @override
-  Future<InterviewTopic> addUserTopic(
+  /// Implementation core of [createTopic]: enqueues the serialized mutation
+  /// and throws expected failures as explicit private exceptions.
+  Future<InterviewTopic> _createTopic(
     String title,
     String description,
     List<(String prompt, String answer)> questions,
@@ -238,15 +236,16 @@ class CatalogRepositoryImpl
     return added;
   });
 
-  @override
-  Future<void> addQuestionsToTopic(
+  /// Implementation core of [appendQuestions]: enqueues the serialized
+  /// mutation and throws expected failures as explicit private exceptions.
+  Future<void> _appendQuestions(
     String topicId,
     List<(String prompt, String answer)> questions,
   ) => _enqueueMutation(() async {
     _requireInitialized();
     final topic = topicById(topicId);
     if (topic == null) {
-      throw ArgumentError.value(topicId, 'topicId', 'Topic not found');
+      throw _CatalogEntityNotFoundException('topic', topicId);
     }
     final appended = [
       for (final (prompt, answer) in questions)
@@ -276,60 +275,58 @@ class CatalogRepositoryImpl
     _notify();
   });
 
-  @override
-  Future<void> updateQuestion(
-    String questionId,
-    String prompt,
-    String answer,
-  ) => _enqueueMutation(() async {
-    _requireInitialized();
-    final question = topicById(_questionOwner(questionId))?.questions
-        .where((q) => q.id == questionId)
-        .firstOrNull;
-    if (question == null) {
-      throw ArgumentError.value(questionId, 'questionId', 'Question not found');
-    }
-    final trimmedPrompt = prompt.trim();
-    final trimmedAnswer = answer.trim();
-    final isBuiltin = _userList.every(
-      (topic) => topic.questions.every((q) => q.id != questionId),
-    );
-    if (isBuiltin) {
-      final questionEdits = {..._overrides.questionEdits};
-      if (_matchesBuiltin(questionId, trimmedPrompt, trimmedAnswer)) {
-        questionEdits.remove(questionId);
-      } else {
-        questionEdits[questionId] = (trimmedPrompt, trimmedAnswer);
-      }
-      final updated = CatalogOverrides(
-        questionEdits: questionEdits,
-        deletedQuestionIds: _overrides.deletedQuestionIds,
-        topicEdits: _overrides.topicEdits,
-      );
-      await _persistOverrides(updated);
-      _overrides = updated;
-    } else {
-      final index = _userList.indexWhere(
-        (topic) => topic.questions.any((q) => q.id == questionId),
-      );
-      final stored = _userList[index];
-      final updated = [..._userList];
-      updated[index] = InterviewTopic(
-        stored.id,
-        stored.title,
-        stored.description,
-        [
-          for (final q in stored.questions)
-            q.id == questionId
-                ? InterviewQuestion(q.id, trimmedPrompt, trimmedAnswer)
-                : q,
-        ],
-      );
-      await _persistUserTopics(updated);
-      _userList = updated;
-    }
-    _notify();
-  });
+  /// Implementation core of [editQuestion]: enqueues the serialized
+  /// mutation and throws expected failures as explicit private exceptions.
+  Future<void> _editQuestion(String questionId, String prompt, String answer) =>
+      _enqueueMutation(() async {
+        _requireInitialized();
+        final question = topicById(_questionOwner(questionId))?.questions
+            .where((q) => q.id == questionId)
+            .firstOrNull;
+        if (question == null) {
+          throw _CatalogEntityNotFoundException('question', questionId);
+        }
+        final trimmedPrompt = prompt.trim();
+        final trimmedAnswer = answer.trim();
+        final isBuiltin = _userList.every(
+          (topic) => topic.questions.every((q) => q.id != questionId),
+        );
+        if (isBuiltin) {
+          final questionEdits = {..._overrides.questionEdits};
+          if (_matchesBuiltin(questionId, trimmedPrompt, trimmedAnswer)) {
+            questionEdits.remove(questionId);
+          } else {
+            questionEdits[questionId] = (trimmedPrompt, trimmedAnswer);
+          }
+          final updated = CatalogOverrides(
+            questionEdits: questionEdits,
+            deletedQuestionIds: _overrides.deletedQuestionIds,
+            topicEdits: _overrides.topicEdits,
+          );
+          await _persistOverrides(updated);
+          _overrides = updated;
+        } else {
+          final index = _userList.indexWhere(
+            (topic) => topic.questions.any((q) => q.id == questionId),
+          );
+          final stored = _userList[index];
+          final updated = [..._userList];
+          updated[index] = InterviewTopic(
+            stored.id,
+            stored.title,
+            stored.description,
+            [
+              for (final q in stored.questions)
+                q.id == questionId
+                    ? InterviewQuestion(q.id, trimmedPrompt, trimmedAnswer)
+                    : q,
+            ],
+          );
+          await _persistUserTopics(updated);
+          _userList = updated;
+        }
+        _notify();
+      });
 
   bool _matchesBuiltin(String questionId, String prompt, String answer) {
     for (final topic in _baseTopics) {
@@ -342,8 +339,9 @@ class CatalogRepositoryImpl
     return false;
   }
 
-  @override
-  Future<void> deleteQuestion(String questionId) => _enqueueMutation(() async {
+  /// Implementation core of [removeQuestion]: enqueues the serialized
+  /// mutation and throws expected failures as explicit private exceptions.
+  Future<void> _removeQuestion(String questionId) => _enqueueMutation(() async {
     _requireInitialized();
     final isBuiltin = _userList.every(
       (topic) => topic.questions.every((q) => q.id != questionId),
@@ -377,39 +375,37 @@ class CatalogRepositoryImpl
     _notify();
   });
 
-  @override
-  Future<void> updateTopicMeta(
-    String topicId,
-    String title,
-    String description,
-  ) => _enqueueMutation(() async {
-    _requireInitialized();
-    final index = _userList.indexWhere((t) => t.id == topicId);
-    if (index >= 0) {
-      final stored = _userList[index];
-      final updated = [..._userList];
-      updated[index] = InterviewTopic(
-        stored.id,
-        title.trim(),
-        description.trim(),
-        stored.questions,
-      );
-      await _persistUserTopics(updated);
-      _userList = updated;
-    } else {
-      final updated = CatalogOverrides(
-        questionEdits: _overrides.questionEdits,
-        deletedQuestionIds: _overrides.deletedQuestionIds,
-        topicEdits: {
-          ..._overrides.topicEdits,
-          topicId: (title.trim(), description.trim()),
-        },
-      );
-      await _persistOverrides(updated);
-      _overrides = updated;
-    }
-    _notify();
-  });
+  /// Implementation core of [editTopic]: enqueues the serialized mutation
+  /// and throws expected failures as explicit private exceptions.
+  Future<void> _editTopic(String topicId, String title, String description) =>
+      _enqueueMutation(() async {
+        _requireInitialized();
+        final index = _userList.indexWhere((t) => t.id == topicId);
+        if (index >= 0) {
+          final stored = _userList[index];
+          final updated = [..._userList];
+          updated[index] = InterviewTopic(
+            stored.id,
+            title.trim(),
+            description.trim(),
+            stored.questions,
+          );
+          await _persistUserTopics(updated);
+          _userList = updated;
+        } else {
+          final updated = CatalogOverrides(
+            questionEdits: _overrides.questionEdits,
+            deletedQuestionIds: _overrides.deletedQuestionIds,
+            topicEdits: {
+              ..._overrides.topicEdits,
+              topicId: (title.trim(), description.trim()),
+            },
+          );
+          await _persistOverrides(updated);
+          _overrides = updated;
+        }
+        _notify();
+      });
 
   String _questionOwner(String questionId) {
     for (final topic in topics) {
@@ -521,15 +517,16 @@ class CatalogRepositoryImpl
     for (final parsed in catalog.topics) {
       final existing = _visibleTopicByTitle(parsed.title);
       if (existing == null) {
-        await addUserTopic(parsed.title, parsed.description, parsed.questions);
+        await _createTopic(parsed.title, parsed.description, parsed.questions);
       } else {
-        await addQuestionsToTopic(existing.id, parsed.questions);
+        await _appendQuestions(existing.id, parsed.questions);
       }
     }
   });
 
-  @override
-  Future<void> reset() => _enqueueMutation(() async {
+  /// Implementation core of [resetCatalog]: enqueues the serialized
+  /// mutation and throws expected failures as explicit private exceptions.
+  Future<void> _reset() => _enqueueMutation(() async {
     _requireInitialized();
     final repository = _userTopics;
     if (repository != null) {
@@ -544,12 +541,7 @@ class CatalogRepositoryImpl
   });
 
   @override
-  Future<Result<void>> resetCatalog() => _capture(reset);
-
-  @override
-  Future<void> load() async {
-    await loadSnapshot();
-  }
+  Future<Result<void>> resetCatalog() => _capture(_reset);
 
   @override
   Future<Result<void>> loadSnapshot() => _enqueueMutation(() async {
@@ -603,13 +595,27 @@ class CatalogRepositoryImpl
 }
 
 /// Signals that an operation was rejected because the persistent catalog
-/// was never successfully loaded. Legacy throwing operations surface it
-/// directly; [_capture] maps it to a typed `StorageFailure.unavailable`.
+/// was never successfully loaded. [_capture] maps it to a typed
+/// `StorageFailure.unavailable`.
 class _CatalogNotInitializedException implements Exception {
   const _CatalogNotInitializedException();
 
   @override
   String toString() => 'Catalog is not initialized';
+}
+
+/// Signals an expected validation outcome: the referenced topic or question
+/// does not exist in the current snapshot. [_capture] maps it to a typed
+/// `ValidationFailure.malformed` instead of relying on a
+/// programming-error type as validation control flow.
+class _CatalogEntityNotFoundException implements Exception {
+  const _CatalogEntityNotFoundException(this.kind, this.id);
+
+  final String kind;
+  final String id;
+
+  @override
+  String toString() => 'Catalog $kind not found: $id';
 }
 
 const _uuid = Uuid();

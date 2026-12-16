@@ -171,7 +171,11 @@ void main() {
     final progress = FakeProgressRepository();
     await progress.load();
     final catalog = CatalogRepositoryImpl(baseTopics: []);
-    final topic = await catalog.addUserTopic('Empty topic', '', []);
+    final topic = (await catalog.createTopic(
+      'Empty topic',
+      '',
+      [],
+    )).valueOrNull!;
     await _pumpApp(
       harness,
       progress: progress,

@@ -252,7 +252,7 @@ void main() {
     final kept = catalog.topics[1].questions.first;
     await repository.recordAnswer(deleted, knewAnswer: true);
     await repository.recordAnswer(kept, knewAnswer: false);
-    await catalog.deleteQuestion(deleted.id);
+    expect((await catalog.removeQuestion(deleted.id)).isSuccess, isTrue);
     await repository.resetTopicProgress(catalog.topics[2]);
     expect(datasource.stored.keys, [kept.id]);
     expect(repository.progress.completed, 1);
@@ -266,7 +266,7 @@ void main() {
     final repository = repositoryOver(datasource, catalog: catalog);
     await repository.ensureInitialized();
     final deleted = catalog.topics.first.questions.first;
-    await catalog.deleteQuestion(deleted.id);
+    expect((await catalog.removeQuestion(deleted.id)).isSuccess, isTrue);
     final result = await repository.recordAnswer(deleted, knewAnswer: true);
     expect(result.failureOrNull, isA<ProgressFailure>());
     expect(
@@ -325,7 +325,7 @@ void main() {
     await repository.ensureInitialized();
     final deleted = catalog.topics.first.questions.first;
     final kept = catalog.topics[1].questions.first;
-    await catalog.deleteQuestion(deleted.id);
+    expect((await catalog.removeQuestion(deleted.id)).isSuccess, isTrue);
 
     await repository.restoreProgress({deleted.id: 10, kept.id: 5});
     expect(datasource.stored, {kept.id: 5});

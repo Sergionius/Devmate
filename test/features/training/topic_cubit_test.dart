@@ -7,15 +7,18 @@ import '../../support/fake_progress_repository.dart';
 void main() {
   test('tracks catalog and progress changes from other consumers', () async {
     final catalog = CatalogRepositoryImpl(baseTopics: []);
-    final topic = await catalog.addUserTopic('Docker', '', [
+    final topic = (await catalog.createTopic('Docker', '', [
       ('What is an image?', 'A template.'),
-    ]);
+    ])).valueOrNull!;
     final progress = FakeProgressRepository();
     await progress.load();
     final cubit = TopicCubit(catalog, progress, progress, topic.id);
     addTearDown(cubit.close);
 
-    await catalog.updateTopicMeta(topic.id, 'Docker updated', '');
+    expect(
+      (await catalog.editTopic(topic.id, 'Docker updated', '')).isSuccess,
+      isTrue,
+    );
     expect(cubit.state.topic?.title, 'Docker updated');
 
     await progress.recordAnswer(topic.questions.single, knewAnswer: true);
@@ -26,12 +29,12 @@ void main() {
     'topic reset is successful and preserves other topic progress',
     () async {
       final catalog = CatalogRepositoryImpl(baseTopics: []);
-      final topic = await catalog.addUserTopic('Docker', '', [
+      final topic = (await catalog.createTopic('Docker', '', [
         ('Image?', 'Template.'),
-      ]);
-      final other = await catalog.addUserTopic('Flutter', '', [
+      ])).valueOrNull!;
+      final other = (await catalog.createTopic('Flutter', '', [
         ('Widget?', 'UI building block.'),
-      ]);
+      ])).valueOrNull!;
       final progress = FakeProgressRepository();
       await progress.load();
       await progress.recordAnswer(topic.questions.single, knewAnswer: true);
@@ -48,9 +51,9 @@ void main() {
 
   test('reports reset persistence failures without claiming success', () async {
     final catalog = CatalogRepositoryImpl(baseTopics: []);
-    final topic = await catalog.addUserTopic('Docker', '', [
+    final topic = (await catalog.createTopic('Docker', '', [
       ('Image?', 'Template.'),
-    ]);
+    ])).valueOrNull!;
     final progress = FakeProgressRepository();
     await progress.load();
     await progress.recordAnswer(topic.questions.single, knewAnswer: true);
@@ -65,12 +68,12 @@ void main() {
 
   test('reports a topic removed from the current catalog snapshot', () async {
     final catalog = CatalogRepositoryImpl(baseTopics: []);
-    final topic = await catalog.addUserTopic('Docker', '', []);
+    final topic = (await catalog.createTopic('Docker', '', [])).valueOrNull!;
     final progress = FakeProgressRepository();
     final cubit = TopicCubit(catalog, progress, progress, topic.id);
     addTearDown(cubit.close);
 
-    await catalog.reset();
+    expect((await catalog.resetCatalog()).isSuccess, isTrue);
     expect(cubit.state.topic, isNull);
   });
 }

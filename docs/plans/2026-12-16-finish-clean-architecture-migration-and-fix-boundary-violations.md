@@ -428,26 +428,26 @@ Treat these results as a baseline for comparison, not as proof that the remainin
 - Modify: `test/ui/vacancy_view_model_test.dart`
 - Modify: additional legacy catalog callers identified in Task 1
 
-- [ ] Retain `CatalogRepository` only as the aggregate contract combining the narrow catalog capabilities where required by application composition.
-- [ ] Remove legacy public exception-based operations from the aggregate Domain interface.
-- [ ] Remove the legacy `load()` wrapper that discards `loadSnapshot()` failures.
-- [ ] Make `loadSnapshot()` the explicit typed catalog-loading operation.
-- [ ] Replace public `addUserTopic` calls with `createTopic`.
-- [ ] Replace public `addQuestionsToTopic` calls with `appendQuestions`.
-- [ ] Replace public `updateQuestion` calls with `editQuestion`.
-- [ ] Replace public `deleteQuestion` calls with `removeQuestion`.
-- [ ] Replace public `updateTopicMeta` calls with `editTopic`.
-- [ ] Replace public catalog `reset()` calls with `resetCatalog()`.
-- [ ] Convert implementation-only mutation helpers to private methods where they remain useful.
-- [ ] Preserve narrow interfaces for consumers that only need reading, editing, or transfer capabilities.
-- [ ] Handle expected validation and missing-entity failures explicitly rather than using broad programming-error catches as validation control flow.
-- [ ] Preserve serialized mutation ordering, title conflict handling, ID generation, overrides, and extra questions.
-- [ ] Ensure merge operations propagate individual failures rather than silently continuing after unsuccessful typed operations.
-- [ ] Preserve partial-persistence reporting for operations that write multiple catalog documents.
-- [ ] Avoid nested queue operations that could deadlock during merge or replacement.
-- [ ] Update test fixtures to explicitly unwrap successful typed results or assert expected failures through existing test conventions.
-- [ ] Verify that no production caller can accidentally select a legacy throwing API instead of the typed contract.
-- [ ] Verify compatibility with existing catalog persistence, question import, backup replacement, backup merge, and application initialization.
+- [x] Retain `CatalogRepository` only as the aggregate contract combining the narrow catalog capabilities where required by application composition.
+- [x] Remove legacy public exception-based operations from the aggregate Domain interface.
+- [x] Remove the legacy `load()` wrapper that discards `loadSnapshot()` failures.
+- [x] Make `loadSnapshot()` the explicit typed catalog-loading operation.
+- [x] Replace public `addUserTopic` calls with `createTopic`.
+- [x] Replace public `addQuestionsToTopic` calls with `appendQuestions`.
+- [x] Replace public `updateQuestion` calls with `editQuestion`.
+- [x] Replace public `deleteQuestion` calls with `removeQuestion`.
+- [x] Replace public `updateTopicMeta` calls with `editTopic`.
+- [x] Replace public catalog `reset()` calls with `resetCatalog()`.
+- [x] Convert implementation-only mutation helpers to private methods where they remain useful.
+- [x] Preserve narrow interfaces for consumers that only need reading, editing, or transfer capabilities.
+- [x] Handle expected validation and missing-entity failures explicitly rather than using broad programming-error catches as validation control flow.
+- [x] Preserve serialized mutation ordering, title conflict handling, ID generation, overrides, and extra questions.
+- [x] Ensure merge operations propagate individual failures rather than silently continuing after unsuccessful typed operations.
+- [x] Preserve partial-persistence reporting for operations that write multiple catalog documents.
+- [x] Avoid nested queue operations that could deadlock during merge or replacement.
+- [x] Update test fixtures to explicitly unwrap successful typed results or assert expected failures through existing test conventions.
+- [x] Verify that no production caller can accidentally select a legacy throwing API instead of the typed contract.
+- [x] Verify compatibility with existing catalog persistence, question import, backup replacement, backup merge, and application initialization.
 
 ### Task 8: Complete Injectable ownership of production catalog and progress repositories
 
@@ -1155,6 +1155,20 @@ Validation: `dart format --output=none --set-exit-if-changed` 223 files, 0 chang
 Migration fix note: the first suite run failed 3 migrated tests I had authored wrong, not product regressions: (1) the catalog `updates` subscription was installed before `loadSnapshot()`, whose initial publication also notifies (subscription moved after load); (2) the failed-mutation test used a typed-result assertion where a `StateError`-throwing datasource propagates the `Error` (now `expectLater(..., throwsStateError)`, matching the original coverage); (3) the record-during-reset test expected 5 points where `knewAnswer: true` yields 10. All three fixed and the full suite passed.
 
 Limitations: `integration_test/app_smoke_test.dart` requires a device/emulator and was not run (it never referenced the deleted Cubits); the Chrome keyboard scenario was not run (chat platform behavior untouched; the offline chat suite passed). Task 7 will still remove the legacy exception-based catalog operations the migrated tests deliberately continue to use as fixture conveniences (`catalog.deleteQuestion` in three progress tests), per that task's own file list.
+
+### Task 7 verification (2026-12-16)
+
+Implementation:
+
+- `CatalogRepository` remains solely the aggregate contract combining `CatalogReader`, `CatalogEditor`, and `CatalogTransfer` for application composition (bootstrap registers one authoritative instance; `external_module.dart` still exposes the narrow capability aliases from it); its legacy declarations (`load`, `addUserTopic`, `addQuestionsToTopic`, `updateQuestion`, `deleteQuestion`, `updateTopicMeta`, `reset`) are deleted, so `CatalogReader.loadSnapshot()` is the only catalog-loading operation and every mutation/transit path is typed.
+- `CatalogRepositoryImpl` now declares only `implements CatalogRepository` (the aggregate already implies the narrow contracts). The former public legacy methods became private implementation cores named after their typed entry points (`_createTopic`, `_appendQuestions`, `_editQuestion`, `_removeQuestion`, `_editTopic`, `_reset`); each typed method is `_capture(<core>)` and `mergeImport` awaits `_createTopic`/`_appendQuestions` directly, so a per-topic failure still aborts the merge with its typed failure and nothing after it is attempted (same propagation as before). `mergeImport` stays outside the mutation queue and only awaits enqueued entries, so no nested queue waits exist; replacement/reset operations remain single enqueued entries.
+- Expected validation is now explicit: missing topic/question throws a dedicated `_CatalogEntityNotFoundException` (mapped by `_capture` to the same `ValidationFailure.malformed` as before), and `on ArgumentError` — a programming-error type — is no longer caught as validation control flow. `_CatalogNotInitializedException` → `StorageFailure.unavailable`, `FormatException` → malformed, other `Exception` → `StorageFailure.write`, and `StateError`/`Error` programming failures keep propagating through `_capture` unchanged. Serialized mutation ordering, `nextUniqueTitle` conflict handling, UUID generation, overrides, extra questions, and multi-document partial-persistence reporting are untouched (the bodies moved verbatim).
+- No production caller referenced the legacy API anymore (Task 3 removed the bootstrap `catalog.load()`; Task 6 removed the last Cubit consumer), so `bootstrap.dart`, `startup_cubit.dart`, and `external_module.dart` needed no code change; no Injectable/Freezed declarations changed, so `injection.config.dart` needed no regeneration.
+- Test fixtures migrated to the typed API with explicit unwrapping or existing success/failure conventions: `topic_catalog_test.dart` (all ~40 call sites; a `_load` helper asserts `loadSnapshot()` success for every fixture load; used topics unwrap `.valueOrNull!`; discarded-result mutations assert `isSuccess`; failed-write assertions keep `throwsStateError` on the typed methods since `StateError` propagates `_capture`; the parallel-creation test asserts `everyElement(isA<Success<InterviewTopic>>())`; two test descriptions renamed to the typed names), `catalog_initialization_test.dart` (the uninitialized-rejection test now asserts the typed `createTopic` storage-unavailable failure instead of legacy throws), `edit_topic_cubit_test.dart`, `home_cubit_test.dart`, `search_cubit_test.dart`, `topic_cubit_test.dart` (incl. `resetCatalog()`), `progress_repository_impl_test.dart` (3 `removeQuestion` fixtures), `injection_test.dart` (DI fixture via `createTopic`; disposal test still expects `throwsStateError`, now through `createTopic`), `widget_test.dart`, `settings_screen_test.dart` (7 seeding sites), `edit_topic_screen_test.dart` (`_BrokenCatalog` overrides typed `editTopic`/`editQuestion` returning `StorageFailure.write()` — the same typed outcome `_capture` previously produced from the thrown `Exception`), `topic_screen_test.dart`, `vacancy_view_model_test.dart`, `chat_view_model_test.dart` (5 fixture loads assert `loadSnapshot()` success), and `backup_repository_impl_test.dart` (3 `failingCatalog` loads).
+
+Verification: `dart format --output=none --set-exit-if-changed` 223 files, 0 changed; `flutter analyze --no-pub` no issues; `dart run tools/check_architecture.dart` verified (142 production Dart files); offline suite `flutter test $(find test -name '*_test.dart' ! -path 'test/manual/*')` — 448 passed, 1 skipped, exactly the Task 6 baseline (no new tests needed: the migrated fixtures keep every existing behavioral assertion, and missing-entity validation stays covered by `catalog_contracts_test.dart` and `edit_topic_cubit_test.dart` expecting `ValidationFailure`).
+
+Limitations: `integration_test/app_smoke_test.dart` requires a device/emulator and was not run (it never referenced the legacy catalog API); the Chrome keyboard scenario was not run (chat platform behavior untouched). The two remaining `updateQuestion` names in Presentation are `VacancyCubit`'s own draft-preview command, unrelated to the removed catalog repository contract.
 
 ### Obsolete Cubit inventory (Task 6 targets)
 

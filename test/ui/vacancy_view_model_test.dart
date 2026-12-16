@@ -246,7 +246,11 @@ void main() {
       );
       addTearDown(model.close);
 
-      final topic = await catalog.addUserTopic('New destination', '', const []);
+      final topic = (await catalog.createTopic(
+        'New destination',
+        '',
+        const [],
+      )).valueOrNull!;
 
       expect(model.state.topics.map((item) => item.id), contains(topic.id));
     },

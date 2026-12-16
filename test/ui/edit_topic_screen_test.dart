@@ -1,5 +1,7 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:devmate/core/design_system/design_system.dart';
+import 'package:devmate/core/errors/app_failure.dart';
+import 'package:devmate/core/result/result.dart';
 import 'package:devmate/core/widgets/platform_ui.dart';
 import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
 import 'package:devmate/features/catalog/presentation/cubit/edit_topic_cubit.dart';
@@ -22,9 +24,9 @@ void main() {
     CatalogRepositoryImpl? catalog,
   }) async {
     final effectiveCatalog = catalog ?? CatalogRepositoryImpl();
-    final topic = await effectiveCatalog.addUserTopic('Docker', 'Containers', [
+    final topic = (await effectiveCatalog.createTopic('Docker', 'Containers', [
       ('What is an image?', 'A template.'),
-    ]);
+    ])).valueOrNull!;
     await tester.pumpWidget(
       MaterialApp(
         theme: devmateTheme(),
@@ -63,7 +65,10 @@ void main() {
   ) async {
     final catalog = CatalogRepositoryImpl();
     final topicId = await pumpScreen(tester, catalog: catalog);
-    await catalog.addUserTopic('Already used', '', []);
+    expect(
+      (await catalog.createTopic('Already used', '', [])).isSuccess,
+      isTrue,
+    );
 
     await tester.enterText(
       find.widgetWithText(TextField, 'Title'),
@@ -380,24 +385,20 @@ void main() {
   });
 }
 
-/// Catalog whose question updates always fail, to exercise the inline
-/// error path of the edit form.
+/// Catalog whose edits always fail, to exercise the inline error paths
+/// of the metadata and question forms.
 class _BrokenCatalog extends CatalogRepositoryImpl {
   @override
-  Future<void> updateTopicMeta(
+  Future<Result<void>> editTopic(
     String topicId,
     String title,
     String description,
-  ) async {
-    throw Exception('save failed');
-  }
+  ) async => const Result.failure(StorageFailure.write());
 
   @override
-  Future<void> updateQuestion(
+  Future<Result<void>> editQuestion(
     String questionId,
     String prompt,
     String answer,
-  ) async {
-    throw Exception('save failed');
-  }
+  ) async => const Result.failure(StorageFailure.write());
 }

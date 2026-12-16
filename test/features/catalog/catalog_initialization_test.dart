@@ -377,12 +377,12 @@ void main() {
         // Exporting would silently back up built-in topics only.
         expect(catalog.exportSnapshot, throwsException);
 
-        // Legacy mutation entry points reject with an exception.
-        await expectLater(
-          catalog.addUserTopic('Blocked', '', []),
-          throwsException,
+        // Typed mutation entry points reject with an unavailable
+        // storage failure.
+        expect(
+          _codeOf(await catalog.createTopic('Blocked', '', [])),
+          AppFailureCode.storageUnavailable,
         );
-        await expectLater(catalog.reset(), throwsException);
 
         // Typed operations reject with an unavailable storage failure.
         expect(

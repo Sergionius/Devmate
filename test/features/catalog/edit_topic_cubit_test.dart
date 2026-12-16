@@ -15,9 +15,9 @@ void main() {
 
   setUp(() async {
     catalog = CatalogRepositoryImpl();
-    topic = await catalog.addUserTopic('Docker', 'Containers', [
+    topic = (await catalog.createTopic('Docker', 'Containers', [
       ('What is an image?', 'A template.'),
-    ]);
+    ])).valueOrNull!;
   });
 
   test(
@@ -27,7 +27,14 @@ void main() {
       addTearDown(cubit.close);
 
       expect(cubit.state.topic?.title, 'Docker');
-      await catalog.updateTopicMeta(topic.id, 'Docker 2', 'Updated elsewhere');
+      expect(
+        (await catalog.editTopic(
+          topic.id,
+          'Docker 2',
+          'Updated elsewhere',
+        )).isSuccess,
+        isTrue,
+      );
 
       expect(cubit.state.topic?.title, 'Docker 2');
       expect(cubit.state.topic?.description, 'Updated elsewhere');
@@ -37,7 +44,7 @@ void main() {
   test(
     'rejects duplicate titles and invalid question input in state',
     () async {
-      await catalog.addUserTopic('Flutter', '', []);
+      expect((await catalog.createTopic('Flutter', '', [])).isSuccess, isTrue);
       final cubit = EditTopicCubit(catalog, catalog, topic.id);
       addTearDown(cubit.close);
 
@@ -76,7 +83,10 @@ void main() {
       expect(cubit.state.issue, EditTopicIssue.persistence);
       expect(cubit.state.topic?.title, 'Docker');
 
-      await catalog.updateTopicMeta(topic.id, 'Externally changed', '');
+      expect(
+        (await catalog.editTopic(topic.id, 'Externally changed', '')).isSuccess,
+        isTrue,
+      );
       expect(cubit.state.issue, EditTopicIssue.persistence);
       expect(cubit.state.topic?.title, 'Externally changed');
     },

@@ -165,9 +165,9 @@ void main() {
     );
     await settings.save(aiConfig);
     final catalog = CatalogRepositoryImpl();
-    final topic = await catalog.addUserTopic('Docker', 'Containers', [
+    final topic = (await catalog.createTopic('Docker', 'Containers', [
       ('What is an image?', 'A template.'),
-    ]);
+    ])).valueOrNull!;
     final progress = FakeProgressDatasource();
     final model = ProgressRepositoryImpl(
       localDatasource: progress,
@@ -709,9 +709,9 @@ void main() {
   ) async {
     final settings = LlmSettingsRepository(storage: MemorySecureStorage());
     final catalog = CatalogRepositoryImpl();
-    final topic = await catalog.addUserTopic('Docker', 'Containers', [
+    final topic = (await catalog.createTopic('Docker', 'Containers', [
       ('What is an image?', 'A template.'),
-    ]);
+    ])).valueOrNull!;
     final progress = FakeProgressDatasource();
     final model = ProgressRepositoryImpl(
       localDatasource: progress,
@@ -777,9 +777,9 @@ void main() {
   ) async {
     final settings = LlmSettingsRepository(storage: MemorySecureStorage());
     final catalog = CatalogRepositoryImpl();
-    final topic = await catalog.addUserTopic('Docker', 'Containers', [
+    final topic = (await catalog.createTopic('Docker', 'Containers', [
       ('What is an image?', 'A template.'),
-    ]);
+    ])).valueOrNull!;
     final progress = FakeProgressDatasource();
     final model = ProgressRepositoryImpl(
       localDatasource: progress,
@@ -948,9 +948,9 @@ void main() {
       );
       final settings = LlmSettingsRepository(storage: MemorySecureStorage());
       final catalog = CatalogRepositoryImpl();
-      final topic = await catalog.addUserTopic('Docker', 'Containers', [
+      final topic = (await catalog.createTopic('Docker', 'Containers', [
         ('What is an image?', 'A template.'),
-      ]);
+      ])).valueOrNull!;
       final progress = FakeProgressDatasource();
       final model = ProgressRepositoryImpl(
         localDatasource: progress,
@@ -1007,9 +1007,9 @@ void main() {
       debugDevmateSimulateWeb = true;
       final settings = LlmSettingsRepository(storage: MemorySecureStorage());
       final catalog = CatalogRepositoryImpl();
-      final topic = await catalog.addUserTopic('Docker', 'Containers', [
+      final topic = (await catalog.createTopic('Docker', 'Containers', [
         ('What is an image?', 'A template.'),
-      ]);
+      ])).valueOrNull!;
       final progress = FakeProgressDatasource();
       final model = ProgressRepositoryImpl(
         localDatasource: progress,
@@ -1164,9 +1164,9 @@ void main() {
         ),
       );
       catalog = CatalogRepositoryImpl();
-      docker = await catalog.addUserTopic('Docker', 'Containers', [
+      docker = (await catalog.createTopic('Docker', 'Containers', [
         ('What is an image?', 'A template.'),
-      ]);
+      ])).valueOrNull!;
       progress = FakeProgressDatasource();
       model = ProgressRepositoryImpl(
         localDatasource: progress,

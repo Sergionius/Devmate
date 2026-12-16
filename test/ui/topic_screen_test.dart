@@ -13,7 +13,11 @@ void main() {
     tester,
   ) async {
     final catalog = CatalogRepositoryImpl(baseTopics: []);
-    final topic = await catalog.addUserTopic('My topic', 'Description', []);
+    final topic = (await catalog.createTopic(
+      'My topic',
+      'Description',
+      [],
+    )).valueOrNull!;
     final progress = FakeProgressRepository();
 
     await tester.pumpWidget(
@@ -34,7 +38,12 @@ void main() {
       isNull,
     );
 
-    await catalog.addQuestionsToTopic(topic.id, [('First question', 'Answer')]);
+    expect(
+      (await catalog.appendQuestions(topic.id, [
+        ('First question', 'Answer'),
+      ])).isSuccess,
+      isTrue,
+    );
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('First question'),

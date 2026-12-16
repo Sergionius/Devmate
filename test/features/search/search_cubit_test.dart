@@ -27,11 +27,11 @@ void main() {
   );
 
   test('typing a query filters topics by title and description', () async {
-    final topic = await catalog.addUserTopic(
+    final topic = (await catalog.createTopic(
       'Flutter layout',
       'Widgets and constraints',
       [],
-    );
+    )).valueOrNull!;
     cubit.setQuery('flutter');
     expect(cubit.state.query, 'flutter');
     expect(cubit.state.results.topics.single.id, topic.id);
@@ -42,9 +42,12 @@ void main() {
   });
 
   test('answer matching requires the separate filter', () async {
-    await catalog.addUserTopic('Storage', 'Persistence', [
-      ('What is a key?', 'A string identifying a value.'),
-    ]);
+    expect(
+      (await catalog.createTopic('Storage', 'Persistence', [
+        ('What is a key?', 'A string identifying a value.'),
+      ])).isSuccess,
+      isTrue,
+    );
     cubit.setQuery('identifying');
     expect(cubit.state.results.questions, isEmpty);
 
@@ -60,12 +63,19 @@ void main() {
   test('results refresh when the shared catalog changes', () async {
     cubit.setQuery('history');
     expect(cubit.state.results.topics, isEmpty);
-    final topic = await catalog.addUserTopic('History', 'How it happened', []);
+    final topic = (await catalog.createTopic(
+      'History',
+      'How it happened',
+      [],
+    )).valueOrNull!;
     expect(cubit.state.results.topics.single.id, topic.id);
   });
 
   test('unchanged inputs do not publish a new state', () async {
-    await catalog.addUserTopic('Dart', 'Language', []);
+    expect(
+      (await catalog.createTopic('Dart', 'Language', [])).isSuccess,
+      isTrue,
+    );
     cubit.setQuery('dart');
     final state = cubit.state;
     cubit.setQuery('dart');
