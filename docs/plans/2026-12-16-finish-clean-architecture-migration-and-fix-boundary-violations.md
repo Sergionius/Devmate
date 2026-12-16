@@ -582,19 +582,19 @@ Treat these results as a baseline for comparison, not as proof that the remainin
 - Modify: `test/ui/settings_screen_test.dart`
 - Create: `test/ui/data_settings_screen_test.dart` if no existing widget test covers these operation outcomes
 
-- [ ] Remove artificial `StateError` exceptions used to handle expected backup and progress reset failures.
-- [ ] Consume typed backup command results directly in the presentation layer.
-- [ ] Keep operation coordination, mutation sequencing, and outcome classification in Backup Domain and BackupCubit.
-- [ ] Keep file selection, file sharing, clipboard access, dialogs, confirmations, navigation, and haptics in appropriate UI or platform adapters.
-- [ ] Narrow exception handling around platform adapters to the errors they can legitimately produce.
-- [ ] Preserve distinctions between invalid input, storage failure, cancellation, unavailable initialization, and potentially partial restoration.
-- [ ] Ensure operations rejected before any mutation are not reported as partial restoration solely because an operation was requested.
-- [ ] Preserve conservative partial-failure reporting when a multi-document catalog operation may already have modified storage.
-- [ ] Preserve the existing sequential restore semantics without claiming transactional rollback.
-- [ ] Retain guards against overlapping destructive operations.
-- [ ] Preserve current backup version, question import ID behavior, full restoration IDs, merge behavior, preference restoration, and secret exclusions.
-- [ ] Ensure failed or cancelled operations never trigger success notifications or destructive-completion haptics.
-- [ ] Test expected failures without throwing synthetic exceptions and verify that unexpected programming errors are not silently reduced to normal operation failures.
+- [x] Remove artificial `StateError` exceptions used to handle expected backup and progress reset failures.
+- [x] Consume typed backup command results directly in the presentation layer.
+- [x] Keep operation coordination, mutation sequencing, and outcome classification in Backup Domain and BackupCubit.
+- [x] Keep file selection, file sharing, clipboard access, dialogs, confirmations, navigation, and haptics in appropriate UI or platform adapters.
+- [x] Narrow exception handling around platform adapters to the errors they can legitimately produce.
+- [x] Preserve distinctions between invalid input, storage failure, cancellation, unavailable initialization, and potentially partial restoration.
+- [x] Ensure operations rejected before any mutation are not reported as partial restoration solely because an operation was requested.
+- [x] Preserve conservative partial-failure reporting when a multi-document catalog operation may already have modified storage.
+- [x] Preserve the existing sequential restore semantics without claiming transactional rollback.
+- [x] Retain guards against overlapping destructive operations.
+- [x] Preserve current backup version, question import ID behavior, full restoration IDs, merge behavior, preference restoration, and secret exclusions.
+- [x] Ensure failed or cancelled operations never trigger success notifications or destructive-completion haptics.
+- [x] Test expected failures without throwing synthetic exceptions and verify that unexpected programming errors are not silently reduced to normal operation failures.
 
 ### Task 12: Standardize Bloc state consumption across feature screens
 
@@ -1202,6 +1202,17 @@ Migration note: `_FailingThemeDatasource.writeThemeCode` in `settings_cubit_test
 Validation: `dart run build_runner build` deterministic (second run wrote 0 outputs); `dart format --output=none --set-exit-if-changed` 223 files, 0 changed; `flutter analyze --no-pub` no issues; `dart run tools/check_architecture.dart` verified (142 production Dart files); affected suites — `result_test.dart` + `ai_settings_cubit_test.dart` + `settings_cubit_test.dart` + `chat_history_cubit_test.dart` 40 passed, `chat_history_screen_test.dart` 4 passed, `settings_screen_test.dart` 32 passed; offline suite `flutter test $(find test -name '*_test.dart' ! -path 'test/manual/*')` — 462 passed, 1 skipped (Task 8 baseline 450+1; +12 new tests, no pre-existing failures). Localization declarations did not change, so `flutter gen-l10n` was not required.
 
 Limitations: `integration_test/app_smoke_test.dart` requires a device/emulator and was not run; the Chrome keyboard scenario was not run (chat streaming failure semantics are Task 10 scope; chat platform behavior untouched). The settings screen intentionally keeps its existing no-visual-feedback persistence-failure behavior (documented in the screen's class doc); surfacing it would be a product change outside this task. The failed-creation widget test covers the notice-and-stay behavior; recovery from a later successful retry is covered at the cubit level.
+
+### Task 11 verification (2026-12-16)
+
+- Removed the artificial reset `StateError` and UI catches that converted expected backup command failures or unexpected programming errors into ordinary failure notices. `DataSettingsScreen` now branches on typed `Result` values for import, restore, reset, and reset-all; platform adapter catches are limited to `Exception` for file selection/sharing.
+- `BackupCubit._run` now returns repository typed outcomes directly, keeps the operation guard/state lifecycle, and lets unexpected errors propagate while `finally` restores idle state.
+- Restore failure classification now reports `partialRestore` only for storage-write failures after mutation sequencing began. Validation, cancellation, unavailable/read failures remain their original typed failure rather than being mislabeled partial. Sequential multi-store writes and conservative storage-write partial reporting remain unchanged.
+- Added a BackupCubit regression test proving an unexpected `StateError` propagates and operation state is reset. Existing settings UI backup tests cover failed reset haptics, restore partial notices, import/merge, IDs, preferences, and secret exclusions.
+
+Validation: `dart format --output=none --set-exit-if-changed lib test tools integration_test` passed (224 files, 0 changed); `flutter analyze --no-pub` passed; `dart run tools/check_architecture.dart` verified (142 Dart files); affected suites `flutter test test/features/backup/backup_cubit_test.dart test/features/backup/backup_repository_impl_test.dart test/data/data_transfer_test.dart test/ui/settings_screen_test.dart` passed (63 tests).
+
+Limitations: no separate `data_settings_screen_test.dart` was needed because existing `settings_screen_test.dart` covers these outcomes. No device/manual backup scenario was run.
 
 ### Task 10 verification (2026-12-16)
 

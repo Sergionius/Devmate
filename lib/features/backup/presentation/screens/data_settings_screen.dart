@@ -241,7 +241,7 @@ class _DataSettingsScreenState extends State<DataSettingsScreen> {
         transferFileName('devmate-questions', DateTime.now()),
         result.valueOrNull!,
       );
-    } catch (_) {
+    } on Exception {
       if (!mounted) return;
       showDevmateNotice(
         context,
@@ -276,7 +276,7 @@ class _DataSettingsScreenState extends State<DataSettingsScreen> {
   Future<String?> _readPickedFile() async {
     try {
       return await _cubit.pickJsonFile();
-    } catch (_) {
+    } on Exception {
       if (!mounted) return null;
       showDevmateNotice(
         context,
@@ -299,23 +299,18 @@ class _DataSettingsScreenState extends State<DataSettingsScreen> {
   }
 
   Future<String?> _runImport(_ImportMode mode, String source) async {
-    try {
-      final result = await _cubit.importQuestions(
-        source,
-        replace: mode == _ImportMode.replace,
-      );
-      if (!mounted) return null;
-      final failure = result.failureOrNull;
-      if (failure == null) return null;
-      if (failure case BackupFailure(:final isPartialRestore)
-          when isPartialRestore) {
-        return context.l10n.questionImportPartialFailure;
-      }
-      return context.l10n.importFailed;
-    } catch (_) {
-      if (!mounted) return null;
-      return context.l10n.importFailed;
+    final result = await _cubit.importQuestions(
+      source,
+      replace: mode == _ImportMode.replace,
+    );
+    if (!mounted) return null;
+    final failure = result.failureOrNull;
+    if (failure == null) return null;
+    if (failure case BackupFailure(:final isPartialRestore)
+        when isPartialRestore) {
+      return context.l10n.questionImportPartialFailure;
     }
+    return context.l10n.importFailed;
   }
 
   Future<void> _shareInstruction() async {
@@ -323,7 +318,7 @@ class _DataSettingsScreenState extends State<DataSettingsScreen> {
       await SharePlus.instance.share(
         ShareParams(text: context.l10n.agentJsonInstruction),
       );
-    } catch (_) {
+    } on Exception {
       if (!mounted) return;
       showDevmateNotice(
         context,
@@ -378,7 +373,7 @@ class _DataSettingsScreenState extends State<DataSettingsScreen> {
         transferFileName('devmate-backup', now),
         result.valueOrNull!,
       );
-    } catch (_) {
+    } on Exception {
       if (!mounted) return;
       showDevmateNotice(
         context,
@@ -407,42 +402,33 @@ class _DataSettingsScreenState extends State<DataSettingsScreen> {
       builder: (_) => _BackupImportDialog(backup: backup),
     );
     if (mode == null || !mounted) return;
-    try {
-      final result = await _cubit.restoreBackup(
-        backup,
-        merge: mode == _BackupMode.merge,
-      );
-      if (result.isFailure) {
-        if (!mounted) return;
-        final failure = result.failureOrNull;
-        showDevmateNotice(
-          context,
-          failure is BackupFailure && failure.isPartialRestore
-              ? context.l10n.backupImportPartialFailure
-              : context.l10n.backupImportFailed,
-          kind: DevmateNoticeKind.error,
-        );
-        return;
-      }
+    final result = await _cubit.restoreBackup(
+      backup,
+      merge: mode == _BackupMode.merge,
+    );
+    if (result.isFailure) {
       if (!mounted) return;
-      if (mode == _BackupMode.replace) {
-        DevmateHaptics.destructiveActionCompleted(context);
-      }
+      final failure = result.failureOrNull;
       showDevmateNotice(
         context,
-        mode == _BackupMode.replace
-            ? context.l10n.backupImportedReplace
-            : context.l10n.backupImportedMerge,
-        kind: DevmateNoticeKind.success,
-      );
-    } catch (_) {
-      if (!mounted) return;
-      showDevmateNotice(
-        context,
-        context.l10n.backupImportFailed,
+        failure is BackupFailure && failure.isPartialRestore
+            ? context.l10n.backupImportPartialFailure
+            : context.l10n.backupImportFailed,
         kind: DevmateNoticeKind.error,
       );
+      return;
     }
+    if (!mounted) return;
+    if (mode == _BackupMode.replace) {
+      DevmateHaptics.destructiveActionCompleted(context);
+    }
+    showDevmateNotice(
+      context,
+      mode == _BackupMode.replace
+          ? context.l10n.backupImportedReplace
+          : context.l10n.backupImportedMerge,
+      kind: DevmateNoticeKind.success,
+    );
   }
 
   Future<void> _resetProgress() async {
@@ -455,24 +441,22 @@ class _DataSettingsScreenState extends State<DataSettingsScreen> {
       destructive: true,
     );
     if (confirmed != true || !mounted) return;
-    try {
-      final result = await _cubit.resetProgress();
-      if (result.isFailure) throw StateError('Progress reset failed');
-      if (!mounted) return;
-      DevmateHaptics.destructiveActionCompleted(context);
-      showDevmateNotice(
-        context,
-        context.l10n.resetProgressDone,
-        kind: DevmateNoticeKind.success,
-      );
-    } catch (_) {
-      if (!mounted) return;
+    final result = await _cubit.resetProgress();
+    if (!mounted) return;
+    if (result.isFailure) {
       showDevmateNotice(
         context,
         context.l10n.resetProgressFailed,
         kind: DevmateNoticeKind.error,
       );
+      return;
     }
+    DevmateHaptics.destructiveActionCompleted(context);
+    showDevmateNotice(
+      context,
+      context.l10n.resetProgressDone,
+      kind: DevmateNoticeKind.success,
+    );
   }
 
   Future<void> _resetAll() async {
@@ -485,35 +469,26 @@ class _DataSettingsScreenState extends State<DataSettingsScreen> {
       destructive: true,
     );
     if (confirmed != true || !mounted) return;
-    try {
-      final result = await _cubit.resetAll();
-      if (result.isFailure) {
-        if (!mounted) return;
-        final failure = result.failureOrNull;
-        showDevmateNotice(
-          context,
-          failure is BackupFailure && failure.isPartialRestore
-              ? context.l10n.resetPartialFailure
-              : context.l10n.resetFailed,
-          kind: DevmateNoticeKind.error,
-        );
-        return;
-      }
+    final result = await _cubit.resetAll();
+    if (result.isFailure) {
       if (!mounted) return;
-      DevmateHaptics.destructiveActionCompleted(context);
+      final failure = result.failureOrNull;
       showDevmateNotice(
         context,
-        context.l10n.resetDone,
-        kind: DevmateNoticeKind.success,
-      );
-    } catch (_) {
-      if (!mounted) return;
-      showDevmateNotice(
-        context,
-        context.l10n.resetFailed,
+        failure is BackupFailure && failure.isPartialRestore
+            ? context.l10n.resetPartialFailure
+            : context.l10n.resetFailed,
         kind: DevmateNoticeKind.error,
       );
+      return;
     }
+    if (!mounted) return;
+    DevmateHaptics.destructiveActionCompleted(context);
+    showDevmateNotice(
+      context,
+      context.l10n.resetDone,
+      kind: DevmateNoticeKind.success,
+    );
   }
 
   @override

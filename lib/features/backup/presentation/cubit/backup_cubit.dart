@@ -66,17 +66,7 @@ class BackupCubit extends Cubit<BackupState> {
     }
     emit(state.copyWith(operation: operation));
     try {
-      final result = await action();
-      if (!isClosed) {
-        emit(state.copyWith(operation: BackupOperation.idle));
-      }
-      return result;
-    } on Exception {
-      const failure = BackupFailure.operationFailed();
-      if (!isClosed) {
-        emit(state.copyWith(operation: BackupOperation.idle));
-      }
-      return const Result.failure(failure);
+      return await action();
     } finally {
       if (!isClosed && state.operation != BackupOperation.idle) {
         emit(state.copyWith(operation: BackupOperation.idle));

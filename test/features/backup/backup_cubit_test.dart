@@ -49,6 +49,21 @@ void main() {
   });
 
   test(
+    'propagates unexpected errors and always clears operation state',
+    () async {
+      repository.createBackupResult = Future.error(
+        StateError('programming error'),
+      );
+
+      await expectLater(
+        cubit.createBackup(includeChats: false, now: DateTime.utc(2025)),
+        throwsStateError,
+      );
+      expect(cubit.state.operation, BackupOperation.idle);
+    },
+  );
+
+  test(
     'publishes typed operation failure and returns it to the caller',
     () async {
       const failure = BackupFailure.invalidDocument();

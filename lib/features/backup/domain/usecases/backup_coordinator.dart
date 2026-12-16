@@ -215,7 +215,7 @@ class BackupCoordinator implements BackupRepository {
       _partial(result.failureOrNull!, mutationStarted);
 
   Result<void> _partial(AppFailure failure, bool mutationStarted) =>
-      mutationStarted
+      mutationStarted && failure.code == AppFailureCode.storageWrite
       ? const Result.failure(BackupFailure.partialRestore())
       : Result.failure(failure);
 
