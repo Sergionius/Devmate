@@ -30,11 +30,7 @@ abstract class AppModule {
   asExtension: true,
   // Secure storage is provided by ExternalModule; its package dependency is
   // checked at runtime when a generated settings repository is resolved.
-  ignoreUnregisteredTypesInPackages: [
-    'flutter_secure_storage',
-    'devmate/features/catalog/domain/repositories/catalog_repository.dart',
-    'devmate/features/training/domain/repositories/progress_repository.dart',
-  ],
+  ignoreUnregisteredTypesInPackages: ['flutter_secure_storage'],
 )
 Future<void> configureDependencies({
   GetIt? container,

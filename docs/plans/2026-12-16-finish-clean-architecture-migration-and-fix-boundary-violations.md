@@ -464,23 +464,23 @@ Treat these results as a baseline for comparison, not as proof that the remainin
 - Modify: `test/app/di/injection_test.dart`
 - Modify: `test/app/startup/startup_cubit_test.dart`
 
-- [ ] Move production catalog and progress repository construction into Injectable-managed application composition.
-- [ ] Register the authoritative catalog and progress repository implementations against their aggregate Domain interfaces.
-- [ ] Keep the production registrations separate from test-environment repository overrides.
-- [ ] Resolve the selected catalog language through an application-owned runtime configuration or equivalent lazy composition mechanism initialized after preference loading.
-- [ ] Keep Flutter locale resolution and generated catalog selection outside Domain.
-- [ ] Ensure generated registration does not eagerly construct the catalog before saved settings are available.
-- [ ] Ensure progress receives the same authoritative `CatalogReader` used by the rest of the application.
-- [ ] Retain narrow interface bindings as aliases of the same authoritative repository instances.
-- [ ] Remove manual production `registerSingleton<CatalogRepository>` and `registerSingleton<ProgressRepository>` calls from bootstrap.
-- [ ] Remove obsolete `ignoreUnregisteredTypesInPackages` exceptions for catalog and progress contracts once generated registrations resolve them.
-- [ ] Preserve legitimate external platform dependency configuration and test-specific overrides.
-- [ ] Register repository disposal exactly once against the owning registration rather than each narrow alias.
-- [ ] Preserve disposal ordering, pending mutation completion, stream closure, and independent test container resets.
-- [ ] Regenerate Injectable configuration and verify the resulting production and test dependency graphs.
-- [ ] Test identity across all catalog and progress capability aliases.
-- [ ] Test that separate route-scoped Cubit resolutions remain independent while sharing authoritative repositories.
-- [ ] Verify bootstrap no longer constructs application-owned catalog or progress Data implementations directly.
+- [x] Move production catalog and progress repository construction into Injectable-managed application composition.
+- [x] Register the authoritative catalog and progress repository implementations against their aggregate Domain interfaces.
+- [x] Keep the production registrations separate from test-environment repository overrides.
+- [x] Resolve the selected catalog language through an application-owned runtime configuration or equivalent lazy composition mechanism initialized after preference loading.
+- [x] Keep Flutter locale resolution and generated catalog selection outside Domain.
+- [x] Ensure generated registration does not eagerly construct the catalog before saved settings are available.
+- [x] Ensure progress receives the same authoritative `CatalogReader` used by the rest of the application.
+- [x] Retain narrow interface bindings as aliases of the same authoritative repository instances.
+- [x] Remove manual production `registerSingleton<CatalogRepository>` and `registerSingleton<ProgressRepository>` calls from bootstrap.
+- [x] Remove obsolete `ignoreUnregisteredTypesInPackages` exceptions for catalog and progress contracts once generated registrations resolve them.
+- [x] Preserve legitimate external platform dependency configuration and test-specific overrides.
+- [x] Register repository disposal exactly once against the owning registration rather than each narrow alias.
+- [x] Preserve disposal ordering, pending mutation completion, stream closure, and independent test container resets.
+- [x] Regenerate Injectable configuration and verify the resulting production and test dependency graphs.
+- [x] Test identity across all catalog and progress capability aliases.
+- [x] Test that separate route-scoped Cubit resolutions remain independent while sharing authoritative repositories.
+- [x] Verify bootstrap no longer constructs application-owned catalog or progress Data implementations directly.
 
 ### Task 9: Standardize typed failures in AI Settings, Settings, and Chat History
 
@@ -1169,6 +1169,23 @@ Implementation:
 Verification: `dart format --output=none --set-exit-if-changed` 223 files, 0 changed; `flutter analyze --no-pub` no issues; `dart run tools/check_architecture.dart` verified (142 production Dart files); offline suite `flutter test $(find test -name '*_test.dart' ! -path 'test/manual/*')` — 448 passed, 1 skipped, exactly the Task 6 baseline (no new tests needed: the migrated fixtures keep every existing behavioral assertion, and missing-entity validation stays covered by `catalog_contracts_test.dart` and `edit_topic_cubit_test.dart` expecting `ValidationFailure`).
 
 Limitations: `integration_test/app_smoke_test.dart` requires a device/emulator and was not run (it never referenced the legacy catalog API); the Chrome keyboard scenario was not run (chat platform behavior untouched). The two remaining `updateQuestion` names in Presentation are `VacancyCubit`'s own draft-preview command, unrelated to the removed catalog repository contract.
+
+### Task 8 verification (2026-12-16)
+
+Implementation:
+
+- `ExternalModule` now owns the production repository composition: `catalogRepository(UserTopicsDataSource, CatalogLanguageSelection)` and `progressRepository(ProgressLocalDatasource, CatalogReader)` module factories annotated `@Environment(Environment.prod)` + `@LazySingleton(dispose: …)` register `CatalogRepositoryImpl`/`ProgressRepositoryImpl` against their aggregate Domain interfaces as prod-only lazy singletons. Top-level `disposeCatalogRepository`/`disposeProgressRepository` functions (aggregate-typed with an `is` check, following injectable's `FutureOr dispose(T)` signature rule) are referenced exactly once by the owning registrations; the six narrow capability aliases stay dispose-free, so container reset disposes each repository once. The repository impl files needed no changes (annotations live in application composition, keeping feature Data free of DI types).
+- New application-owned runtime configuration `CatalogLanguageSelection` (plain mutable holder of built-in `InterviewTopic` lists, declared in `external_module.dart`, prod lazy singleton). `bootstrap()` still computes `settings.state.language.locale?.languageCode ?? platformDispatcher.locale.languageCode` after `settings.load()` (Flutter locale resolution stays in composition) and assigns it before `getIt<CatalogRepository>()`/`getIt<ProgressRepository>()` are first resolved. Because the registrations are lazy (`gh.lazySingleton`, not eager `gh.singleton`), nothing constructs the catalog during `configureDependencies()`, so saved settings are always available first. `StartupCubit` keeps receiving the aggregates typed as `CatalogReader`/`ProgressReader`, so `startup_cubit.dart` needed no change.
+- The progress factory consumes `CatalogReader` — the same alias every other consumer resolves — so progress normalizes against the one authoritative catalog instance. The `flutter_secure_storage` ignore exception, prod-only platform registrations (`AppEnvironment`, `FlutterSecureStorage`, `ChatHistoryRepository`), and test-specific manual registrations in `createTestDependencies` are preserved; `createTestDependencies`/`test_app.dart` needed no change because the generated test environment excludes the prod-only repositories and keeps its explicit overrides.
+- Removed the two obsolete `ignoreUnregisteredTypesInPackages` entries for the catalog/progress contract files from `injection.dart` (the generated registrations now resolve the `ExternalModule` alias dependencies); only `flutter_secure_storage` remains. `bootstrap.dart` lost its `CatalogRepositoryImpl`/`ProgressRepositoryImpl` constructions and both manual `registerSingleton` calls (grep-verified: the only remaining manual registration is the Task-3-owned `StartupCubit`).
+- Generated `injection.config.dart` regenerated with `dart run build_runner build`; rerun writes 0 outputs (deterministic).
+- `test/app/di/injection_test.dart` (4 → 7 tests): the prod configuration test additionally asserts `CatalogLanguageSelection`/`CatalogRepository`/`ProgressRepository` registration; a new prod-graph test proves lazy deferral (a language assigned only after `configureDependencies()` is the one the catalog is built with — `composeCatalog` requires a non-empty question list for a base topic to be visible), identity of all six capability aliases with the aggregates, and container-owned disposal exactly once (after `reset()` catalog mutations throw `StateError`, progress reset fails typed); a new test-environment test proves production repositories and the runtime selection are absent from `Environment.test` so test overrides stay separate; the isolated-container test now asserts `ProgressReader`/`QuestionAnswerRecorder` identity, and duplicate `HomeCubit`/`PracticeCubit` resolutions are non-identical while the capability aliases they share resolve to the same authoritative repositories.
+
+Generator discovery: `@lazySingleton(dispose: …)` (lowercase const variable with arguments) is invalid Dart — the analyzer reports `creation_with_non_type` and the AOT/lean builder only surfaces `Could not resolve annotation for …`. The working form is `@LazySingleton(dispose: …)` (class constructor); the codebase's existing argument-bearing annotations (`@Singleton(dispose: …)`) already used the class form.
+
+Validation: `dart format --output=none --set-exit-if-changed` 223 files, 0 changed; `flutter analyze --no-pub` no issues; `dart run tools/check_architecture.dart` verified (142 production Dart files); `dart run build_runner build` deterministic (second run wrote 0 outputs); `flutter test test/app/di/injection_test.dart` 7 passed; `flutter test test/app/` 19 passed; offline suite `flutter test $(find test -name '*_test.dart' ! -path 'test/manual/*')` — 450 passed, 1 skipped (Task 7 baseline 448+1; +2 new DI tests, no pre-existing failures).
+
+Limitations: `integration_test/app_smoke_test.dart` requires a device/emulator and was not run (it calls the unchanged `bootstrap()` signature); the Chrome keyboard scenario was not run (chat and platform behavior untouched). Dispose ordering between the two repositories is covered structurally (reverse-registration order, independent queues) rather than by a dedicated ordering test; both dispose bodies are unchanged from Task 2/Task 4 implementations already covered by the disposal tests.
 
 ### Obsolete Cubit inventory (Task 6 targets)
 

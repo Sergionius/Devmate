@@ -2,15 +2,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/platform/app_environment.dart';
 import '../features/catalog/data/datasources/question_catalog.dart';
-import '../features/catalog/data/datasources/user_topics_local_datasource.dart';
-import '../features/catalog/data/repositories/catalog_repository_impl.dart';
 import '../features/catalog/domain/repositories/catalog_repository.dart';
 import '../features/settings/presentation/cubit/settings_cubit.dart';
 import '../features/settings/presentation/preferences_locale.dart';
-import '../features/training/data/datasources/progress_local_datasource.dart';
-import '../features/training/data/repositories/progress_repository_impl.dart';
 import '../features/training/domain/repositories/progress_repository.dart';
 import 'app.dart';
+import 'di/external_module.dart';
 import 'di/injection.dart';
 import 'router.dart';
 import 'startup/startup_cubit.dart';
@@ -23,35 +20,30 @@ import 'startup/startup_cubit.dart';
 /// progress initialization only after the catalog snapshot is authoritative,
 /// and creates and attaches the single application router after readiness.
 /// A failed attempt keeps the app on the blocking startup error screen until
-/// an explicit retry reuses these same dependencies. Runtime-selected
-/// catalog and progress repositories are registered here; generated
-/// dependencies remain container-owned.
+/// an explicit retry reuses these same dependencies. The catalog and
+/// progress repositories are generated Injectable registrations; bootstrap
+/// only assigns the runtime catalog language before they are first
+/// resolved, so the generated configuration never constructs them early.
 Future<DevmateApp> bootstrap() async {
   await configureDependencies();
   final environment = getIt<AppEnvironment>();
   final settings = getIt<SettingsCubit>();
   await settings.load();
 
+  // The generated catalog registration is lazy: assigning the saved
+  // language before the first resolution keeps catalog construction after
+  // preference loading, and Flutter locale resolution stays in composition.
   final catalogLanguage =
       settings.state.language.locale?.languageCode ??
       WidgetsBinding.instance.platformDispatcher.locale.languageCode;
-  final catalog = CatalogRepositoryImpl(
-    userTopicsRepository: getIt<UserTopicsDataSource>(),
-    baseTopics: questionCatalogFor(catalogLanguage),
-  );
-  getIt.registerSingleton<CatalogRepository>(
-    catalog,
-    dispose: (_) => catalog.dispose(),
+  getIt<CatalogLanguageSelection>().baseTopics = questionCatalogFor(
+    catalogLanguage,
   );
 
-  final progress = ProgressRepositoryImpl(
-    localDatasource: getIt<ProgressLocalDatasource>(),
-    catalogRepository: catalog,
-  );
-  getIt.registerSingleton<ProgressRepository>(
-    progress,
-    dispose: (_) => progress.dispose(),
-  );
+  // Authoritative catalog and progress repositories come from the generated
+  // production registrations; progress shares the same catalog instance.
+  final catalog = getIt<CatalogRepository>();
+  final progress = getIt<ProgressRepository>();
 
   final startup = StartupCubit(
     catalog: catalog,

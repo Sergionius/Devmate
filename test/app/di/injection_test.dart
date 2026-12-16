@@ -1,3 +1,4 @@
+import 'package:devmate/app/di/external_module.dart';
 import 'package:devmate/app/di/injection.dart';
 import 'package:devmate/app/startup/startup_cubit.dart';
 import 'package:devmate/app/startup/startup_state.dart';
@@ -39,6 +40,7 @@ import 'package:devmate/features/training/presentation/cubit/topic_cubit.dart';
 import 'package:devmate/features/vacancy/presentation/cubit/vacancy_cubit.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get_it/get_it.dart';
+import 'package:injectable/injectable.dart' hide test;
 
 import '../../support/test_dependencies.dart';
 
@@ -49,6 +51,74 @@ void main() {
       final container = GetIt.asNewInstance();
       await configureDependencies(container: container);
       expect(container.isRegistered<AppEnvironment>(), isTrue);
+      expect(container.isRegistered<CatalogLanguageSelection>(), isTrue);
+      expect(container.isRegistered<CatalogRepository>(), isTrue);
+      expect(container.isRegistered<ProgressRepository>(), isTrue);
+      await container.reset();
+    },
+  );
+
+  test(
+    'generated production registrations defer construction and own disposal',
+    () async {
+      final container = GetIt.asNewInstance();
+      await configureDependencies(container: container);
+
+      // Lazy registration: a language assigned only after configuration is
+      // the one the catalog is built with, proving construction was deferred
+      // past configureDependencies (saved settings load between the two).
+      final selection = container<CatalogLanguageSelection>();
+      expect(selection.baseTopics, isNull);
+      selection.baseTopics = [
+        InterviewTopic('runtime-topic', 'Runtime', '', const [
+          InterviewQuestion('runtime-question', 'Question?', 'Answer.'),
+        ]),
+      ];
+      final catalog = container<CatalogRepository>();
+      expect(catalog, isA<CatalogRepositoryImpl>());
+      expect(
+        catalog.topics.map((topic) => topic.id),
+        contains('runtime-topic'),
+      );
+      final progress = container<ProgressRepository>();
+      expect(progress, isA<ProgressRepositoryImpl>());
+
+      // Every capability alias forwards the same authoritative instances.
+      expect(identical(container<CatalogReader>(), catalog), isTrue);
+      expect(identical(container<CatalogEditor>(), catalog), isTrue);
+      expect(identical(container<CatalogTransfer>(), catalog), isTrue);
+      expect(identical(container<ProgressReader>(), progress), isTrue);
+      expect(identical(container<QuestionAnswerRecorder>(), progress), isTrue);
+      expect(identical(container<ProgressResetter>(), progress), isTrue);
+
+      // Disposal is registered once against the owning aggregate
+      // registration: resetting the container disposes both repositories.
+      await container.reset();
+      await expectLater(
+        (catalog as CatalogRepositoryImpl).createTopic('title', '', const []),
+        throwsStateError,
+      );
+      expect(
+        (await (progress as ProgressRepositoryImpl).resetProgress()).isFailure,
+        isTrue,
+      );
+    },
+  );
+
+  test(
+    'test environment keeps repository registrations separate from production',
+    () async {
+      final container = GetIt.asNewInstance();
+      await configureDependencies(
+        container: container,
+        environment: Environment.test,
+      );
+
+      // Production repositories are not generated into the test environment;
+      // createTestDependencies registers explicit test instances instead.
+      expect(container.isRegistered<CatalogRepository>(), isFalse);
+      expect(container.isRegistered<ProgressRepository>(), isFalse);
+      expect(container.isRegistered<CatalogLanguageSelection>(), isFalse);
       await container.reset();
     },
   );
@@ -94,6 +164,20 @@ void main() {
       expect(dependencies.isRegistered<ProgressRepository>(), isTrue);
       expect(
         identical(
+          dependencies<ProgressReader>(),
+          dependencies<ProgressRepository>(),
+        ),
+        isTrue,
+      );
+      expect(
+        identical(
+          dependencies<QuestionAnswerRecorder>(),
+          dependencies<ProgressRepository>(),
+        ),
+        isTrue,
+      );
+      expect(
+        identical(
           dependencies<ProgressResetter>(),
           dependencies<ProgressRepository>(),
         ),
@@ -109,7 +193,12 @@ void main() {
       expect(editor.state.topic?.id, topic.id);
       await editor.close();
       final home = dependencies<HomeCubit>();
+      // Route-scoped Cubit resolutions stay independent while sharing the
+      // authoritative repositories through the capability aliases above.
+      final homeDuplicate = dependencies<HomeCubit>();
+      expect(identical(home, homeDuplicate), isFalse);
       await home.close();
+      await homeDuplicate.close();
       final topicCubit = dependencies<TopicCubit>(param1: topic.id);
       expect(topicCubit.state.topic?.id, topic.id);
       await topicCubit.close();
@@ -122,7 +211,13 @@ void main() {
         param2: 0,
       );
       expect(practice.topic.id, practiceTopic.id);
+      final practiceDuplicate = dependencies<PracticeCubit>(
+        param1: practiceTopic,
+        param2: 1,
+      );
+      expect(identical(practice, practiceDuplicate), isFalse);
       await practice.close();
+      await practiceDuplicate.close();
 
       final searchOne = dependencies<SearchCubit>();
       final searchTwo = dependencies<SearchCubit>();

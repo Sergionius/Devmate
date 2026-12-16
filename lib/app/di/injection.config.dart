@@ -103,40 +103,15 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i480.PreferencesLocalDatasource>(
       () => _i480.PreferencesLocalDatasource(),
     );
-    gh.lazySingleton<_i971.CatalogReader>(
-      () => externalModule.catalogReader(gh<_i1018.CatalogRepository>()),
-    );
-    gh.lazySingleton<_i6.CatalogEditor>(
-      () => externalModule.catalogEditor(gh<_i1018.CatalogRepository>()),
-    );
-    gh.lazySingleton<_i44.CatalogTransfer>(
-      () => externalModule.catalogTransfer(gh<_i1018.CatalogRepository>()),
-    );
     gh.lazySingleton<_i1043.ProgressLocalDatasource>(
       () => _i1043.LocalProgressDatasource(),
     );
     gh.lazySingleton<_i673.CatalogCodec>(() => const _i479.CatalogCodecImpl());
-    gh.factoryParam<_i224.EditTopicCubit, String, dynamic>(
-      (topicId, _) => _i224.EditTopicCubit(
-        gh<_i971.CatalogReader>(),
-        gh<_i6.CatalogEditor>(),
-        topicId,
-      ),
-    );
     gh.lazySingleton<_i855.BackupFileTransfer>(
       () => const _i207.BackupFileTransferImpl(),
     );
     gh.lazySingleton<_i58.UserTopicsDataSource>(
       () => _i58.LocalUserTopicsDataSource(),
-    );
-    gh.lazySingleton<_i135.ProgressReader>(
-      () => externalModule.progressReader(gh<_i135.ProgressRepository>()),
-    );
-    gh.lazySingleton<_i135.QuestionAnswerRecorder>(
-      () => externalModule.answerRecorder(gh<_i135.ProgressRepository>()),
-    );
-    gh.lazySingleton<_i135.ProgressResetter>(
-      () => externalModule.progressResetter(gh<_i135.ProgressRepository>()),
     );
     gh.lazySingleton<_i304.AiSettingsRepository>(
       () =>
@@ -147,9 +122,6 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i1072.ChatReplyParser>(
       () => const _i613.ChatReplyParserImpl(),
-    );
-    gh.factory<_i341.SearchCubit>(
-      () => _i341.SearchCubit(gh<_i971.CatalogReader>()),
     );
     gh.factory<_i508.AiSettingsCubit>(
       () => _i508.AiSettingsCubit(
@@ -169,27 +141,14 @@ extension GetItInjectableX on _i174.GetIt {
       ),
       dispose: (i) => i.dispose(),
     );
-    gh.factory<_i441.VacancyCubit>(
-      () => _i441.VacancyCubit(
-        settings: gh<_i304.AiSettingsRepository>(),
-        catalog: gh<_i971.CatalogReader>(),
-        catalogEditor: gh<_i6.CatalogEditor>(),
-        sessionFactory: gh<_i1002.ChatSessionFactory>(),
-        generateQuestions: gh<_i36.GenerateVacancyQuestions>(),
-      ),
-    );
-    gh.factoryParam<_i582.TopicCubit, String, dynamic>(
-      (topicId, _) => _i582.TopicCubit(
-        gh<_i971.CatalogReader>(),
-        gh<_i135.ProgressReader>(),
-        gh<_i135.ProgressResetter>(),
-        topicId,
-      ),
-    );
     gh.singleton<_i204.AppEnvironment>(
       () => externalModule.appEnvironment,
       registerFor: {_prod},
       dispose: _i489.disposeAppEnvironment,
+    );
+    gh.lazySingleton<_i489.CatalogLanguageSelection>(
+      () => externalModule.catalogLanguageSelection,
+      registerFor: {_prod},
     );
     gh.lazySingleton<_i558.FlutterSecureStorage>(
       () => externalModule.secureStorage,
@@ -204,6 +163,84 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i792.SettingsCubit(gh<_i45.PreferencesRepository>()),
       dispose: _i792.disposeSettingsCubit,
     );
+    gh.lazySingleton<_i274.ChatHistoryAccess>(
+      () => externalModule.chatHistoryAccess(gh<_i123.ChatHistoryRepository>()),
+    );
+    gh.factory<_i916.ChatHistoryCubit>(
+      () => _i916.ChatHistoryCubit(gh<_i274.ChatHistoryAccess>()),
+    );
+    gh.lazySingleton<_i1018.CatalogRepository>(
+      () => externalModule.catalogRepository(
+        gh<_i58.UserTopicsDataSource>(),
+        gh<_i489.CatalogLanguageSelection>(),
+      ),
+      registerFor: {_prod},
+      dispose: _i489.disposeCatalogRepository,
+    );
+    gh.lazySingleton<_i971.CatalogReader>(
+      () => externalModule.catalogReader(gh<_i1018.CatalogRepository>()),
+    );
+    gh.lazySingleton<_i6.CatalogEditor>(
+      () => externalModule.catalogEditor(gh<_i1018.CatalogRepository>()),
+    );
+    gh.lazySingleton<_i44.CatalogTransfer>(
+      () => externalModule.catalogTransfer(gh<_i1018.CatalogRepository>()),
+    );
+    gh.factoryParam<_i224.EditTopicCubit, String, dynamic>(
+      (topicId, _) => _i224.EditTopicCubit(
+        gh<_i971.CatalogReader>(),
+        gh<_i6.CatalogEditor>(),
+        topicId,
+      ),
+    );
+    gh.factory<_i341.SearchCubit>(
+      () => _i341.SearchCubit(gh<_i971.CatalogReader>()),
+    );
+    gh.factory<_i441.VacancyCubit>(
+      () => _i441.VacancyCubit(
+        settings: gh<_i304.AiSettingsRepository>(),
+        catalog: gh<_i971.CatalogReader>(),
+        catalogEditor: gh<_i6.CatalogEditor>(),
+        sessionFactory: gh<_i1002.ChatSessionFactory>(),
+        generateQuestions: gh<_i36.GenerateVacancyQuestions>(),
+      ),
+    );
+    gh.lazySingleton<_i135.ProgressRepository>(
+      () => externalModule.progressRepository(
+        gh<_i1043.ProgressLocalDatasource>(),
+        gh<_i971.CatalogReader>(),
+      ),
+      registerFor: {_prod},
+      dispose: _i489.disposeProgressRepository,
+    );
+    gh.lazySingleton<_i135.ProgressReader>(
+      () => externalModule.progressReader(gh<_i135.ProgressRepository>()),
+    );
+    gh.lazySingleton<_i135.QuestionAnswerRecorder>(
+      () => externalModule.answerRecorder(gh<_i135.ProgressRepository>()),
+    );
+    gh.lazySingleton<_i135.ProgressResetter>(
+      () => externalModule.progressResetter(gh<_i135.ProgressRepository>()),
+    );
+    gh.lazySingleton<_i979.BackupRepository>(
+      () => externalModule.backupRepository(
+        gh<_i185.BackupCodec>(),
+        gh<_i44.CatalogTransfer>(),
+        gh<_i673.CatalogCodec>(),
+        gh<_i135.ProgressRepository>(),
+        gh<_i304.AiSettingsRepository>(),
+        gh<_i45.PreferencesRepository>(),
+        gh<_i274.ChatHistoryAccess>(),
+      ),
+    );
+    gh.factoryParam<_i582.TopicCubit, String, dynamic>(
+      (topicId, _) => _i582.TopicCubit(
+        gh<_i971.CatalogReader>(),
+        gh<_i135.ProgressReader>(),
+        gh<_i135.ProgressResetter>(),
+        topicId,
+      ),
+    );
     gh.factoryParam<_i411.PracticeCubit, _i614.InterviewTopic, int>(
       (topic, initialIndex) => _i411.PracticeCubit(
         topic,
@@ -211,9 +248,6 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i135.ProgressReader>(),
         gh<_i135.QuestionAnswerRecorder>(),
       ),
-    );
-    gh.lazySingleton<_i274.ChatHistoryAccess>(
-      () => externalModule.chatHistoryAccess(gh<_i123.ChatHistoryRepository>()),
     );
     gh.factoryParam<_i305.ChatCubit, _i305.ChatCubitParameters, dynamic>(
       (parameters, _) => _i305.ChatCubit(
@@ -228,31 +262,17 @@ extension GetItInjectableX on _i174.GetIt {
         replyParser: gh<_i1072.ChatReplyParser>(),
       ),
     );
+    gh.factory<_i144.BackupCubit>(
+      () => _i144.BackupCubit(
+        gh<_i979.BackupRepository>(),
+        gh<_i855.BackupFileTransfer>(),
+      ),
+    );
     gh.factory<_i9.HomeCubit>(
       () => _i9.HomeCubit(
         gh<_i971.CatalogReader>(),
         gh<_i6.CatalogEditor>(),
         gh<_i135.ProgressReader>(),
-      ),
-    );
-    gh.lazySingleton<_i979.BackupRepository>(
-      () => externalModule.backupRepository(
-        gh<_i185.BackupCodec>(),
-        gh<_i44.CatalogTransfer>(),
-        gh<_i673.CatalogCodec>(),
-        gh<_i135.ProgressRepository>(),
-        gh<_i304.AiSettingsRepository>(),
-        gh<_i45.PreferencesRepository>(),
-        gh<_i274.ChatHistoryAccess>(),
-      ),
-    );
-    gh.factory<_i916.ChatHistoryCubit>(
-      () => _i916.ChatHistoryCubit(gh<_i274.ChatHistoryAccess>()),
-    );
-    gh.factory<_i144.BackupCubit>(
-      () => _i144.BackupCubit(
-        gh<_i979.BackupRepository>(),
-        gh<_i855.BackupFileTransfer>(),
       ),
     );
     return this;
