@@ -52,7 +52,6 @@ class DevmateApp extends StatelessWidget {
           valueListenable: hostTheme,
           builder: (context, hostMode, _) =>
               BlocBuilder<SettingsCubit, SettingsState>(
-                bloc: settings,
                 builder: (context, state) {
                   final localeOverride = state.language.locale ?? locale;
                   final mode = effectiveThemeMode(state.theme.mode, hostMode);

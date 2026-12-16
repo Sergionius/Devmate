@@ -15,8 +15,8 @@ import 'package:devmate/features/vacancy/presentation/cubit/vacancy_state.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../support/memory_secure_storage.dart';
-import '../support/test_chat_session.dart';
+import '../../support/memory_secure_storage.dart';
+import '../../support/test_chat_session.dart';
 
 class _ReplySession extends ChangeNotifier implements TestLegacySession {
   _ReplySession(this.reply);
@@ -121,12 +121,12 @@ void main() {
     );
     addTearDown(model.close);
     await model.generate('job description', 'instruction');
-    expect(model.phase, VacancyPhase.preview);
-    expect(model.questions.clear, throwsUnsupportedError);
+    expect(model.state.phase, VacancyPhase.preview);
+    expect(model.state.questions.clear, throwsUnsupportedError);
     expect(catalog.topics, hasLength(1));
     model.cancelGeneration();
-    expect(model.phase, VacancyPhase.preview);
-    expect(model.questions, hasLength(2));
+    expect(model.state.phase, VacancyPhase.preview);
+    expect(model.state.questions, hasLength(2));
     model.updateQuestion(0, 'Edited?', 'Better reference.');
     model.removeQuestion(1);
     expect(
@@ -157,9 +157,9 @@ void main() {
       model.cancelGeneration();
       session.release.complete();
       await generation;
-      expect(model.phase, VacancyPhase.idle);
-      expect(model.draft, isNull);
-      expect(model.questions, isEmpty);
+      expect(model.state.phase, VacancyPhase.idle);
+      expect(model.state.draft, isNull);
+      expect(model.state.questions, isEmpty);
       expect(catalog.topics, hasLength(1));
     },
   );
@@ -185,7 +185,7 @@ void main() {
         throwsA(isA<StateError>()),
       );
 
-      expect(model.phase, VacancyPhase.idle);
+      expect(model.state.phase, VacancyPhase.idle);
     },
   );
 
@@ -206,10 +206,10 @@ void main() {
       final result = await model.generate('job', 'instruction');
 
       expect(result.failureOrNull, isA<VacancyGenerationFailure>());
-      expect(model.phase, VacancyPhase.idle);
-      expect(model.error, VacancyFailure.generation);
-      expect(model.draft, isNull);
-      expect(model.questions, isEmpty);
+      expect(model.state.phase, VacancyPhase.idle);
+      expect(model.state.error, VacancyFailure.generation);
+      expect(model.state.draft, isNull);
+      expect(model.state.questions, isEmpty);
     },
   );
 
@@ -225,8 +225,8 @@ void main() {
     );
     addTearDown(model.close);
     await model.generate('job', 'instruction');
-    expect(model.phase, VacancyPhase.idle);
-    expect(model.error, VacancyFailure.notConfigured);
+    expect(model.state.phase, VacancyPhase.idle);
+    expect(model.state.error, VacancyFailure.notConfigured);
   });
 
   test('save failure preserves the editable preview', () async {
@@ -245,9 +245,9 @@ void main() {
     addTearDown(model.close);
     await model.generate('job', 'instruction');
     expect((await model.save(title: 'Job')).isFailure, isTrue);
-    expect(model.phase, VacancyPhase.preview);
-    expect(model.error, VacancyFailure.save);
-    expect(model.questions.single.$1, 'Q?');
+    expect(model.state.phase, VacancyPhase.preview);
+    expect(model.state.error, VacancyFailure.save);
+    expect(model.state.questions.single.$1, 'Q?');
   });
 
   test(
@@ -266,11 +266,11 @@ void main() {
       addTearDown(model.close);
       final invalidResult = await model.generate('job', 'instruction');
       expect(invalidResult.failureOrNull, isA<VacancyGenerationFailure>());
-      expect(model.phase, VacancyPhase.idle);
-      expect(model.error, VacancyFailure.invalidReply);
+      expect(model.state.phase, VacancyPhase.idle);
+      expect(model.state.error, VacancyFailure.invalidReply);
       reply = '{"questions":[{"prompt":"New?","answer":"Yes."}]}';
       await model.generate('job', 'instruction');
-      expect(model.phase, VacancyPhase.preview);
+      expect(model.state.phase, VacancyPhase.preview);
       expect((await model.save(topicId: 'existing')).isSuccess, isTrue);
       expect(catalog.topicById('existing')!.questions, hasLength(2));
     },

@@ -155,7 +155,6 @@ class _ChatHistoryScreenState extends State<ChatHistoryScreen> {
   @override
   Widget build(BuildContext context) =>
       BlocBuilder<ChatHistoryCubit, ChatHistoryState>(
-        bloc: _cubit,
         builder: (context, state) => Scaffold(
           appBar: AppBar(
             title: Text(context.l10n.freeChatTitle),

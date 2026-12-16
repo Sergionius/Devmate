@@ -623,23 +623,23 @@ Treat these results as a baseline for comparison, not as proof that the remainin
 - Modify: `test/ui/settings_screen_test.dart`
 - Modify: `test/visual_test.dart`
 
-- [ ] Establish the standard screen convention: immutable Bloc state for rendering, Cubit commands for user intents, and listeners or explicit command outcomes for one-time UI effects.
-- [ ] Remove redundant `phase`, `error`, `draft`, and `questions` state-forwarding getters from `VacancyCubit` after migrating their callers.
-- [ ] Replace the obsolete `_model` naming in `VacancyScreen` with direct Cubit access or a consistently named `_cubit` command accessor.
-- [ ] Render Vacancy questions, errors, topic selection, preview state, and button availability from the `VacancyState` supplied to the builder.
-- [ ] Avoid mixing builder-provided state with independent reads of the Cubit's current state during the same render.
-- [ ] Use stable local snapshots or appropriate listening mechanisms for modal content rather than repeatedly reading a potentially changed parent context.
-- [ ] Remove unnecessary explicit `bloc:` arguments when a matching ancestor `BlocProvider` already supplies the intended instance.
-- [ ] Retain explicit Bloc instances where a genuine ownership or scope distinction requires them.
-- [ ] Use `BlocSelector` where a widget depends on a small immutable state projection and unnecessary rebuilds are meaningful.
-- [ ] Retain useful computed presentation properties where they express actual derived behavior rather than duplicate a state field.
-- [ ] Ensure business decisions remain outside widgets while presentation-only validation, focus, scrolling, controller management, and navigation remain supported.
-- [ ] Keep navigation, snackbar display, haptics, and other one-time effects outside state builders.
-- [ ] Preserve existing user input during state changes, theme changes, language changes, validation failures, and streaming updates.
-- [ ] Preserve generation cancellation when AI becomes disabled and existing Vacancy preview editing and saving behavior.
-- [ ] Verify modal dialogs continue using the correct existing Cubit without creating duplicate instances.
-- [ ] Remove obsolete ViewModel terminology from affected test names, source comments, and declarations.
-- [ ] Verify no existing form field, command, interaction, or visual state is removed during the refactor.
+- [x] Establish the standard screen convention: immutable Bloc state for rendering, Cubit commands for user intents, and listeners or explicit command outcomes for one-time UI effects.
+- [x] Remove redundant `phase`, `error`, `draft`, and `questions` state-forwarding getters from `VacancyCubit` after migrating their callers.
+- [x] Replace the obsolete `_model` naming in `VacancyScreen` with direct Cubit access or a consistently named `_cubit` command accessor.
+- [x] Render Vacancy questions, errors, topic selection, preview state, and button availability from the `VacancyState` supplied to the builder.
+- [x] Avoid mixing builder-provided state with independent reads of the Cubit's current state during the same render.
+- [x] Use stable local snapshots or appropriate listening mechanisms for modal content rather than repeatedly reading a potentially changed parent context.
+- [x] Remove unnecessary explicit `bloc:` arguments when a matching ancestor `BlocProvider` already supplies the intended instance.
+- [x] Retain explicit Bloc instances where a genuine ownership or scope distinction requires them.
+- [x] Use `BlocSelector` where a widget depends on a small immutable state projection and unnecessary rebuilds are meaningful.
+- [x] Retain useful computed presentation properties where they express actual derived behavior rather than duplicate a state field.
+- [x] Ensure business decisions remain outside widgets while presentation-only validation, focus, scrolling, controller management, and navigation remain supported.
+- [x] Keep navigation, snackbar display, haptics, and other one-time effects outside state builders.
+- [x] Preserve existing user input during state changes, theme changes, language changes, validation failures, and streaming updates.
+- [x] Preserve generation cancellation when AI becomes disabled and existing Vacancy preview editing and saving behavior.
+- [x] Verify modal dialogs continue using the correct existing Cubit without creating duplicate instances.
+- [x] Remove obsolete ViewModel terminology from affected test names, source comments, and declarations.
+- [x] Verify no existing form field, command, interaction, or visual state is removed during the refactor.
 
 ### Task 13: Replace nullable chat route combinations with type-safe presentation scenarios
 
@@ -1202,6 +1202,13 @@ Migration note: `_FailingThemeDatasource.writeThemeCode` in `settings_cubit_test
 Validation: `dart run build_runner build` deterministic (second run wrote 0 outputs); `dart format --output=none --set-exit-if-changed` 223 files, 0 changed; `flutter analyze --no-pub` no issues; `dart run tools/check_architecture.dart` verified (142 production Dart files); affected suites — `result_test.dart` + `ai_settings_cubit_test.dart` + `settings_cubit_test.dart` + `chat_history_cubit_test.dart` 40 passed, `chat_history_screen_test.dart` 4 passed, `settings_screen_test.dart` 32 passed; offline suite `flutter test $(find test -name '*_test.dart' ! -path 'test/manual/*')` — 462 passed, 1 skipped (Task 8 baseline 450+1; +12 new tests, no pre-existing failures). Localization declarations did not change, so `flutter gen-l10n` was not required.
 
 Limitations: `integration_test/app_smoke_test.dart` requires a device/emulator and was not run; the Chrome keyboard scenario was not run (chat streaming failure semantics are Task 10 scope; chat platform behavior untouched). The settings screen intentionally keeps its existing no-visual-feedback persistence-failure behavior (documented in the screen's class doc); surfacing it would be a product change outside this task. The failed-creation widget test covers the notice-and-stay behavior; recovery from a later successful retry is covered at the cubit level.
+
+### Task 12 verification (2026-12-16)
+
+- Removed VacancyCubit forwarding getters and migrated VacancyScreen rendering to the immutable builder state; renamed `_model` to `_cubit`, stabilized the action-sheet state snapshot, and kept all operations as Cubit commands. ChatScreen now renders its phase, readiness, message, draft, and update projections from the `ChatState` supplied to its builder. Removed redundant explicit Bloc arguments from provider-backed feature builders and the app SettingsCubit builder.
+- Migrated Vacancy and Chat workflow tests out of `test/ui/*view_model_test.dart` into feature-oriented test paths and updated Vacancy assertions to inspect `state` directly.
+- Validation: `dart format --output=none --set-exit-if-changed lib test tools integration_test` passed; `flutter analyze --no-pub` passed; `dart run tools/check_architecture.dart` verified 142 Dart files; affected Vacancy, Chat, practice, history, and settings suites passed (104 passed, 1 skipped).
+- Limitations: no device/manual UI run was performed.
 
 ### Task 11 verification (2026-12-16)
 

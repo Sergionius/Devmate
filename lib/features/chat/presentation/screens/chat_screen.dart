@@ -189,7 +189,7 @@ class _ChatScreenState extends State<ChatScreen> {
           previous.draft != current.draft ||
           previous.answerUpdate != current.answerUpdate ||
           previous.draftSaving != current.draftSaving,
-      builder: (context, state) => switch (_chatCubit.state.phase) {
+      builder: (context, state) => switch (state.phase) {
         ChatPhase.loading => const Center(
           child: DevmateSpinner(size: 28, strokeWidth: 2.5),
         ),
@@ -197,14 +197,14 @@ class _ChatScreenState extends State<ChatScreen> {
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Text(
-              _chatCubit.state.historyLoadFailed
+              state.historyLoadFailed
                   ? context.l10n.chatHistoryReadError
                   : _settingsFailureMessage(context, state.failure),
               textAlign: TextAlign.center,
             ),
           ),
         ),
-        ChatPhase.ready => _buildChat(),
+        ChatPhase.ready => _buildChat(state),
       },
     ),
   );
@@ -217,8 +217,8 @@ class _ChatScreenState extends State<ChatScreen> {
     return context.l10n.failureMessage(failure);
   }
 
-  Widget _buildChat() {
-    if (!_chatCubit.state.configured) return _buildNotConfigured();
+  Widget _buildChat(ChatState state) {
+    if (!state.configured) return _buildNotConfigured();
     return SafeArea(
       top: false,
       child: Center(
@@ -227,20 +227,20 @@ class _ChatScreenState extends State<ChatScreen> {
           child: Column(
             children: [
               Expanded(
-                child: _chatCubit.state.messages.isEmpty
+                child: state.messages.isEmpty
                     ? _buildEmpty()
                     : _buildMessages(),
               ),
-              if (_chatCubit.state.answerUpdate != null &&
+              if (state.answerUpdate != null &&
                   _chatCubit.context.editableQuestionId != null)
                 _AnswerUpdateCard(
-                  update: _chatCubit.state.answerUpdate!,
+                  update: state.answerUpdate!,
                   onApply: _replaceAnswer,
                 ),
-              if (_chatCubit.state.draft != null)
+              if (state.draft != null)
                 _TopicDraftCard(
-                  draft: _chatCubit.state.draft!,
-                  saving: _chatCubit.state.draftSaving,
+                  draft: state.draft!,
+                  saving: state.draftSaving,
                   appendTitle: _chatCubit.context.extensionTopicId == null
                       ? null
                       : _chatCubit.appendTopicTitle,

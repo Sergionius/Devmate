@@ -42,11 +42,6 @@ class VacancyCubit extends Cubit<VacancyState> {
   ChatSessionPort? _activeSession;
   bool _disposed = false;
 
-  VacancyPhase get phase => state.phase;
-  VacancyFailure? get error => state.error;
-  TopicDraft? get draft => state.draft;
-  List<(String prompt, String answer)> get questions => state.questions;
-
   void _syncTopics([Object? _]) {
     if (isClosed) return;
     final topics = List<InterviewTopic>.unmodifiable(_catalog.topics);

@@ -41,7 +41,6 @@ class _SearchScreenState extends State<SearchScreen> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(context.l10n.searchTitle)),
     body: BlocBuilder<SearchCubit, SearchState>(
-      bloc: _cubit,
       builder: (context, searchState) {
         final results = searchState.results;
         return Center(

@@ -26,10 +26,10 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sembast/sembast_memory.dart';
 
-import '../support/fake_progress_repository.dart';
-import '../support/memory_secure_storage.dart';
-import '../support/result_helpers.dart';
-import '../support/test_chat_session.dart';
+import '../../support/fake_progress_repository.dart';
+import '../../support/memory_secure_storage.dart';
+import '../../support/result_helpers.dart';
+import '../../support/test_chat_session.dart';
 
 class _UnusedChatHistory implements ChatHistoryAccess {
   @override

@@ -22,7 +22,7 @@ class _VacancyScreenState extends State<VacancyScreen> {
   final _vacancy = TextEditingController();
   final _title = TextEditingController();
   final _description = TextEditingController();
-  VacancyCubit get _model => context.read<VacancyCubit>();
+  VacancyCubit get _cubit => context.read<VacancyCubit>();
 
   @override
   void didUpdateWidget(VacancyScreen oldWidget) {
@@ -30,7 +30,9 @@ class _VacancyScreenState extends State<VacancyScreen> {
     // The router rebuilds this screen when AI availability flips; cancel a
     // running generation the moment AI becomes disabled.
     if (!oldWidget.aiDisabled && widget.aiDisabled) {
-      if (_model.phase == VacancyPhase.generating) _model.cancelGeneration();
+      if (_cubit.state.phase == VacancyPhase.generating) {
+        _cubit.cancelGeneration();
+      }
     }
   }
 
@@ -41,7 +43,7 @@ class _VacancyScreenState extends State<VacancyScreen> {
           .showSnackBar(SnackBar(content: Text(context.l10n.vacancyEnterText)));
       return;
     }
-    if (_model.phase == VacancyPhase.preview) {
+    if (_cubit.state.phase == VacancyPhase.preview) {
       final replace = await showDevmateConfirm(
         context,
         title: context.l10n.vacancyReplaceTitle,
@@ -54,16 +56,17 @@ class _VacancyScreenState extends State<VacancyScreen> {
         return;
       }
     }
-    await _model.generate(_vacancy.text, context.l10n.vacancyInstruction);
+    await _cubit.generate(_vacancy.text, context.l10n.vacancyInstruction);
     if (!mounted) return;
-    if (_model.draft != null) {
-      _title.text = _model.draft!.title ?? '';
-      _description.text = _model.draft!.description ?? '';
+    if (_cubit.state.draft != null) {
+      _title.text = _cubit.state.draft!.title ?? '';
+      _description.text = _cubit.state.draft!.description ?? '';
     }
   }
 
   Future<void> _chooseTopic() async {
     FocusScope.of(context).unfocus();
+    final state = _cubit.state;
     final chosen = await showCupertinoModalPopup<String>(
       context: context,
       builder: (sheetContext) => CupertinoTheme(
@@ -78,17 +81,17 @@ class _VacancyScreenState extends State<VacancyScreen> {
           actions: [
             for (final (id, title) in [
               ('', context.l10n.vacancyNewTopic),
-              for (final topic in _model.state.topics) (topic.id, topic.title),
+              for (final topic in state.topics) (topic.id, topic.title),
             ])
               CupertinoActionSheetAction(
                 onPressed: () => Navigator.pop(sheetContext, id),
                 child: Semantics(
-                  selected: _model.state.selectedTopicId == id,
+                  selected: state.selectedTopicId == id,
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Flexible(child: Text(title)),
-                      if (_model.state.selectedTopicId == id) ...[
+                      if (state.selectedTopicId == id) ...[
                         const SizedBox(width: 8),
                         const Icon(CupertinoIcons.check_mark, size: 18),
                       ],
@@ -104,37 +107,37 @@ class _VacancyScreenState extends State<VacancyScreen> {
         ),
       ),
     );
-    if (chosen != null && mounted) _model.selectTopic(chosen);
+    if (chosen != null && mounted) _cubit.selectTopic(chosen);
   }
 
   Future<void> _save() async {
     if (widget.aiDisabled) return;
-    final saved = await _model.save(
-      topicId: _model.state.selectedTopicId.isEmpty
+    final saved = await _cubit.save(
+      topicId: _cubit.state.selectedTopicId.isEmpty
           ? null
-          : _model.state.selectedTopicId,
+          : _cubit.state.selectedTopicId,
       title: _title.text,
       description: _description.text,
     );
     if (!mounted) return;
     if (saved.isSuccess) {
       context.pop();
-    } else if (_model.error == null) {
+    } else if (_cubit.state.error == null) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(context.l10n.vacancyValidate)));
     }
   }
 
   Future<void> _edit(int index) async {
-    final current = _model.questions[index];
+    final current = _cubit.state.questions[index];
     final edited = await showDevmateForm<(String, String)>(
       context: context,
       title: context.l10n.vacancyEdit,
       builder: (formContext) =>
           _VacancyQuestionEditor(prompt: current.$1, answer: current.$2),
     );
-    if (mounted && edited != null && index < _model.questions.length) {
-      _model.updateQuestion(index, edited.$1, edited.$2);
+    if (mounted && edited != null && index < _cubit.state.questions.length) {
+      _cubit.updateQuestion(index, edited.$1, edited.$2);
     }
   }
 
@@ -150,7 +153,6 @@ class _VacancyScreenState extends State<VacancyScreen> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(context.l10n.vacancyTitle)),
     body: BlocBuilder<VacancyCubit, VacancyState>(
-      bloc: _model,
       builder: (context, state) {
         if (widget.aiDisabled) {
           return Center(child: Text(context.l10n.vacancyAiDisabled));
@@ -275,7 +277,7 @@ class _VacancyScreenState extends State<VacancyScreen> {
                       ],
                       onChanged: busy
                           ? null
-                          : (id) => _model.selectTopic(id ?? ''),
+                          : (id) => _cubit.selectTopic(id ?? ''),
                     ),
                   if (state.selectedTopicId.isEmpty) ...[
                     const SizedBox(height: 16),
@@ -302,15 +304,15 @@ class _VacancyScreenState extends State<VacancyScreen> {
                     ),
                   ],
                   const SizedBox(height: 16),
-                  if (_model.questions.isEmpty)
+                  if (state.questions.isEmpty)
                     Text(context.l10n.vacancyNoQuestions),
-                  for (var i = 0; i < _model.questions.length; i++)
+                  for (var i = 0; i < state.questions.length; i++)
                     Card(
                       margin: const EdgeInsets.fromLTRB(4, 4, 4, 12),
                       child: ListTile(
-                        title: Text(_model.questions[i].$1),
+                        title: Text(state.questions[i].$1),
                         subtitle: Text(
-                          _model.questions[i].$2,
+                          state.questions[i].$2,
                           maxLines: 3,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -319,14 +321,14 @@ class _VacancyScreenState extends State<VacancyScreen> {
                           tooltip: context.l10n.vacancyRemove,
                           onPressed: busy
                               ? null
-                              : () => _model.removeQuestion(i),
+                              : () => _cubit.removeQuestion(i),
                           icon: const Icon(Icons.close_rounded),
                         ),
                       ),
                     ),
                   const SizedBox(height: 12),
                   FilledButton.icon(
-                    onPressed: busy || _model.questions.isEmpty ? null : _save,
+                    onPressed: busy || state.questions.isEmpty ? null : _save,
                     icon: const Icon(Icons.library_add_rounded),
                     label: Text(context.l10n.vacancySave),
                   ),

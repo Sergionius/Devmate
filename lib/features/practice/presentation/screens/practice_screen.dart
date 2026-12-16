@@ -149,7 +149,6 @@ class _PracticeScreenState extends State<PracticeScreen> {
               ),
               const SizedBox(height: 40),
               BlocBuilder<PracticeCubit, PracticeState>(
-                bloc: _cubit,
                 builder: (context, state) {
                   final question = _cubit.topic.questions[state.index];
                   return Column(

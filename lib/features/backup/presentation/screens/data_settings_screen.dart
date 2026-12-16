@@ -493,7 +493,6 @@ class _DataSettingsScreenState extends State<DataSettingsScreen> {
 
   @override
   Widget build(BuildContext context) => BlocBuilder<BackupCubit, BackupState>(
-    bloc: _cubit,
     builder: (context, state) => Scaffold(
       appBar: settingsAppBar(context, context.l10n.settingsDataTitle),
       body: Center(

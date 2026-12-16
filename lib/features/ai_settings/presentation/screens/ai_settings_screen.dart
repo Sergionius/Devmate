@@ -212,7 +212,6 @@ class _AiSettingsScreenState extends State<AiSettingsScreen> {
   @override
   Widget build(BuildContext context) =>
       BlocBuilder<AiSettingsCubit, AiSettingsState>(
-        bloc: _cubit,
         builder: (context, state) => Scaffold(
           appBar: settingsAppBar(context, context.l10n.settingsAiTitle),
           body: _loading
