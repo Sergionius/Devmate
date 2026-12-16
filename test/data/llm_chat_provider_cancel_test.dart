@@ -2,8 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:devmate/data/llm_chat_provider.dart';
-import 'package:devmate/data/llm_settings.dart';
+import 'package:devmate/features/ai_settings/domain/entities/llm_settings.dart';
+import 'package:devmate/features/chat/data/datasources/llm_chat_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 String _chunkJson(String text) => jsonEncode({
@@ -129,6 +129,52 @@ void main() {
     await secondDone.future.timeout(const Duration(seconds: 2));
     expect(secondChunks.length, lessThan(50));
 
+    await server.close(force: true);
+  });
+
+  test('a provider HTTP failure surfaces the raw error and marks the answer failed', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((request) async {
+      request.response.statusCode = HttpStatus.unauthorized;
+      request.response.headers.contentType = ContentType.json;
+      request.response.write(
+        jsonEncode({
+          'error': {
+            'message': 'Incorrect API key provided',
+            'type': 'invalid_request_error',
+          },
+        }),
+      );
+      await request.response.close();
+    });
+
+    final provider = OpenAiCompatibleProvider(
+      settings: LlmSettings(
+        baseUrl: 'http://127.0.0.1:${server.port}/v1',
+        model: 'test-model',
+        apiKey: 'k',
+      ),
+      systemPrompt: '',
+    );
+
+    final failures = StreamController<Object>();
+    provider
+        .sendMessageStream('Question')
+        .listen((_) {}, onError: failures.add, cancelOnError: true);
+    final streamedError = await failures.stream.first.timeout(
+      const Duration(seconds: 2),
+    );
+    await failures.close();
+
+    // The datasource contract keeps the raw provider error for the session
+    // adapter to classify; the answer itself is marked failed with the
+    // typed error kind derived from the HTTP status.
+    expect(streamedError, isNotNull);
+    expect(provider.history, hasLength(2));
+    expect(provider.history.last.failed, isTrue);
+    expect(provider.history.last.errorKind, LlmErrorKind.keyRejected);
+
+    provider.dispose();
     await server.close(force: true);
   });
 }

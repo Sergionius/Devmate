@@ -150,6 +150,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Не удалось сохранить вопросы. Проверьте тему и повторите попытку.';
 
   @override
+  String get vacancyDestinationMissing =>
+      'Выбранная тема больше недоступна. Выберите другое место сохранения.';
+
+  @override
   String get vacancyInstruction =>
       'Ты составляешь вопросы для подготовки к техническому собеседованию по тексту вакансии. Отвечай на русском. Выдели реальные требования и технологии; не выдумывай то, чего нет в вакансии. Верни строго один JSON-объект без Markdown и пояснений: title (короткое название темы), description (краткое описание), questions (массив из 4–10 объектов с непустыми prompt и answer). Ответы должны быть точными, по 2–4 предложения. Вопросы не должны повторяться. Если вакансия недостаточно информативна, верни вопросы только по явно указанным требованиям.';
 
@@ -213,6 +217,13 @@ class AppLocalizationsRu extends AppLocalizations {
   String get importFailed => 'Не удалось импортировать вопросы';
 
   @override
+  String get questionImportPartialFailure =>
+      'Не удалось импортировать вопросы. Часть каталога могла измениться.';
+
+  @override
+  String get questionsExportFailed => 'Не удалось экспортировать вопросы.';
+
+  @override
   String get resetTopicProgress => 'Сбросить прогресс раздела';
 
   @override
@@ -250,6 +261,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get resetFailed => 'Не удалось завершить сброс';
 
   @override
+  String get resetPartialFailure =>
+      'Не удалось завершить сброс. Часть данных могла измениться.';
+
+  @override
   String get cancelAction => 'Отмена';
 
   @override
@@ -273,6 +288,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get backupSectionTitle => 'Полный бэкап';
+
+  @override
+  String get backupExportFailed => 'Не удалось создать бэкап.';
 
   @override
   String get backupHint =>
@@ -307,6 +325,10 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get backupImportFailed => 'Не удалось восстановить бэкап';
+
+  @override
+  String get backupImportPartialFailure =>
+      'Не удалось восстановить бэкап. Часть данных могла измениться.';
 
   @override
   String get pageNotFound => 'Такой страницы нет.';
@@ -614,9 +636,8 @@ class AppLocalizationsRu extends AppLocalizations {
   String get chatInputHint => 'Спросите что угодно…';
 
   @override
-  String chatSettingsReadError(String error) {
-    return 'Не удалось прочитать настройки: $error';
-  }
+  String get chatSettingsReadError =>
+      'Не удалось загрузить настройки чата. Проверьте настройки и попробуйте снова.';
 
   @override
   String get llmKeyRejected =>
@@ -701,6 +722,12 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get editTopicNameLabel => 'Название';
+
+  @override
+  String get editTopicNameRequired => 'Введите название темы.';
+
+  @override
+  String get editDuplicateTitle => 'Тема с таким названием уже существует.';
 
   @override
   String get addTopicTitleRequired => 'Введите название темы.';
@@ -917,4 +944,45 @@ class AppLocalizationsRu extends AppLocalizations {
   String searchTestHttpError(String provider, String status) {
     return 'Веб-поиск ($provider): HTTP $status';
   }
+
+  @override
+  String get failureStorageRead => 'Не удалось прочитать сохранённые данные.';
+
+  @override
+  String get failureStorageWrite => 'Не удалось сохранить изменения.';
+
+  @override
+  String get failureStorageUnavailable =>
+      'Сохранённые данные временно недоступны.';
+
+  @override
+  String get failureInvalidInput => 'Введённые данные некорректны.';
+
+  @override
+  String get failureNetworkRequest => 'Не удалось выполнить сетевой запрос.';
+
+  @override
+  String get failureNetworkTimeout => 'Время ожидания ответа истекло.';
+
+  @override
+  String get failureNetworkResponse => 'Сервис вернул некорректный ответ.';
+
+  @override
+  String get failureNetworkUnavailable => 'Нет подключения к сети.';
+
+  @override
+  String get failureConfigurationMissing => 'Не заданы обязательные настройки.';
+
+  @override
+  String get failureConfigurationInvalid => 'Текущие настройки некорректны.';
+
+  @override
+  String get failureCancelled => 'Операция отменена.';
+
+  @override
+  String get startupErrorTitle => 'Не удалось запустить Devmate';
+
+  @override
+  String get startupErrorMessage =>
+      'Не удалось загрузить данные приложения. Сохранённые данные не изменены.';
 }

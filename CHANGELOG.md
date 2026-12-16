@@ -4,6 +4,20 @@ All notable changes to Devmate are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [semver](https://semver.org/).
 
+## [1.3.0] - 2026-12-16
+
+### Added
+
+- A localized startup error screen lets you retry when the saved question
+  catalog cannot be loaded, without opening the app with incomplete data.
+
+### Changed
+
+- Migrated features to Cubits and shared repositories, with automated checks
+  for architecture boundaries.
+- Startup and Home now share the initial progress read. Practice updates XP
+  when progress changes in chat.
+
 ## [1.2.0] - 2026-11-22
 
 ### Added

@@ -1,8 +1,8 @@
 import 'dart:io';
 
-import 'package:devmate/data/llm_chat_provider.dart';
-import 'package:devmate/data/llm_settings.dart';
-import 'package:devmate/data/topic_draft.dart';
+import 'package:devmate/features/ai_settings/domain/entities/llm_settings.dart';
+import 'package:devmate/features/chat/data/datasources/llm_chat_provider.dart';
+import 'package:devmate/features/chat/data/datasources/topic_draft_parser.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 

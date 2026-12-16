@@ -2,24 +2,42 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:devmate/data/app_preferences.dart';
-import 'package:devmate/data/chat_history_repository.dart';
-import 'package:devmate/data/data_transfer.dart';
-import 'package:devmate/data/llm_chat_provider.dart';
-import 'package:devmate/data/llm_settings.dart';
-import 'package:devmate/data/progress_repository.dart';
-import 'package:devmate/data/topic_catalog.dart';
-import 'package:devmate/domain/question.dart';
+import 'package:devmate/core/design_system/design_system.dart';
+import 'package:devmate/core/widgets/platform_ui.dart';
+import 'package:devmate/features/ai_settings/data/repositories/llm_settings_repository.dart';
+import 'package:devmate/features/ai_settings/domain/entities/llm_settings.dart';
+import 'package:devmate/features/ai_settings/domain/repositories/ai_settings_repository.dart';
+import 'package:devmate/features/ai_settings/domain/repositories/connection_tester.dart';
+import 'package:devmate/features/ai_settings/presentation/cubit/ai_settings_cubit.dart';
+import 'package:devmate/features/ai_settings/presentation/screens/ai_settings_screen.dart';
+import 'package:devmate/features/backup/data/datasources/data_transfer.dart';
+import 'package:devmate/features/backup/data/repositories/backup_codec_impl.dart';
+import 'package:devmate/features/backup/domain/repositories/backup_file_transfer.dart';
+import 'package:devmate/features/backup/domain/usecases/backup_coordinator.dart';
+import 'package:devmate/features/backup/presentation/cubit/backup_cubit.dart';
+import 'package:devmate/features/backup/presentation/screens/data_settings_screen.dart';
+import 'package:devmate/features/catalog/data/repositories/catalog_codec_impl.dart';
+import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
+import 'package:devmate/features/catalog/domain/entities/interview_topic.dart';
+import 'package:devmate/features/catalog/domain/repositories/catalog_repository.dart';
+import 'package:devmate/features/chat/data/datasources/llm_chat_provider.dart';
+import 'package:devmate/features/chat/data/mappers/chat_message_mapper.dart';
+import 'package:devmate/features/chat/data/repositories/connection_tester_impl.dart';
+import 'package:devmate/features/chat_history/data/repositories/chat_history_repository.dart';
+import 'package:devmate/features/settings/data/datasources/preferences_local_datasource.dart';
+import 'package:devmate/features/settings/data/repositories/preferences_repository_impl.dart';
+import 'package:devmate/features/settings/domain/entities/app_preferences.dart';
+import 'package:devmate/features/settings/domain/repositories/preferences_repository.dart';
+import 'package:devmate/features/settings/presentation/cubit/settings_cubit.dart';
+import 'package:devmate/features/settings/presentation/cubit/settings_state.dart';
+import 'package:devmate/features/settings/presentation/preferences_locale.dart';
+import 'package:devmate/features/settings/presentation/screens/settings_screen.dart';
+import 'package:devmate/features/training/data/repositories/progress_repository_impl.dart';
+import 'package:devmate/features/training/domain/repositories/progress_repository.dart';
 import 'package:devmate/l10n/app_localizations.dart';
-import 'package:devmate/router.dart';
-import 'package:devmate/ui/ai_settings_screen.dart';
-import 'package:devmate/ui/data_settings_screen.dart';
-import 'package:devmate/ui/design_system.dart';
-import 'package:devmate/ui/platform_ui.dart';
-import 'package:devmate/ui/settings_screen.dart';
-import 'package:devmate/ui/training_view_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -27,29 +45,10 @@ import 'package:sembast/sembast_memory.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
+import '../support/fake_progress_repository.dart';
 import '../support/memory_secure_storage.dart';
-
-class _FailingProgress implements ProgressRepository {
-  @override
-  Future<Map<String, int>> load() async => {};
-
-  @override
-  Future<void> save(Map<String, int> values) async {
-    throw StateError('storage unavailable');
-  }
-}
-
-class _MemoryProgress implements ProgressRepository {
-  Map<String, int> scores = {};
-
-  @override
-  Future<Map<String, int>> load() async => {...scores};
-
-  @override
-  Future<void> save(Map<String, int> values) async {
-    scores = {...values};
-  }
-}
+import '../support/result_helpers.dart';
+import '../support/test_app.dart';
 
 MaterialApp _routerApp(GoRouter router) => MaterialApp.router(
   theme: devmateTheme(),
@@ -58,6 +57,81 @@ MaterialApp _routerApp(GoRouter router) => MaterialApp.router(
   localizationsDelegates: AppLocalizations.localizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
 );
+
+Widget testDataSettingsScreen({
+  required AiSettingsRepository settingsRepository,
+  required CatalogRepository catalog,
+  required ProgressRepository progressRepository,
+  PreferencesRepository? appPreferences,
+  ChatHistoryRepository? chatHistory,
+  Future<String?> Function()? pickJsonFile,
+  Future<void> Function(String, String)? shareJsonFile,
+}) {
+  final repository = BackupCoordinator(
+    codec: const BackupCodecImpl(catalogCodec: CatalogCodecImpl()),
+    catalogCodec: const CatalogCodecImpl(),
+    aiSettings: settingsRepository,
+    catalog: catalog,
+    progress: progressRepository,
+    preferences: appPreferences,
+    chatHistory: chatHistory,
+  );
+  return BlocProvider(
+    create: (_) => BackupCubit(
+      repository,
+      _CallbackBackupFileTransfer(
+        pickJsonFile ?? () async => null,
+        shareJsonFile ?? (_, _) async {},
+      ),
+    ),
+    child: const DataSettingsScreen(),
+  );
+}
+
+class _CallbackBackupFileTransfer implements BackupFileTransfer {
+  const _CallbackBackupFileTransfer(this._pickJsonFile, this._shareJsonFile);
+
+  final Future<String?> Function() _pickJsonFile;
+  final Future<void> Function(String, String) _shareJsonFile;
+
+  @override
+  Future<String?> pickJsonFile() => _pickJsonFile();
+
+  @override
+  Future<void> shareJsonFile(String fileName, String content) =>
+      _shareJsonFile(fileName, content);
+}
+
+Widget _aiSettingsScreen({
+  required AiSettingsRepository settingsRepository,
+  required ConnectionTester connectionTester,
+}) => BlocProvider(
+  create: (_) => AiSettingsCubit(settingsRepository, connectionTester),
+  child: const AiSettingsScreen(),
+);
+
+Widget settingsScreen(SettingsCubit settings) =>
+    BlocProvider.value(value: settings, child: const SettingsScreen());
+
+PreferencesRepositoryImpl newPreferences() =>
+    PreferencesRepositoryImpl(PreferencesLocalDatasource());
+
+/// MaterialApp wired to the settings cubit the same way DevmateApp is, so
+/// theme and language changes apply to the whole harness, not just the
+/// screen under test.
+Widget settingsApp(SettingsCubit settings) =>
+    BlocBuilder<SettingsCubit, SettingsState>(
+      bloc: settings,
+      builder: (context, state) => MaterialApp(
+        theme: devmateLightTheme(),
+        darkTheme: devmateTheme(),
+        themeMode: state.theme.mode,
+        locale: state.language.locale ?? const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: settingsScreen(settings),
+      ),
+    );
 
 void main() {
   tearDown(() {
@@ -90,25 +164,28 @@ void main() {
       apiKey: 'secret',
     );
     await settings.save(aiConfig);
-    final catalog = TopicCatalog();
-    final topic = await catalog.addUserTopic('Docker', 'Containers', [
+    final catalog = CatalogRepositoryImpl();
+    final topic = (await catalog.createTopic('Docker', 'Containers', [
       ('What is an image?', 'A template.'),
-    ]);
-    final progress = _MemoryProgress();
-    final model = TrainingViewModel(progress, catalogRepository: catalog);
+    ])).valueOrNull!;
+    final progress = FakeProgressDatasource();
+    final model = ProgressRepositoryImpl(
+      localDatasource: progress,
+      catalogRepository: catalog,
+    );
     await model.load();
-    await model.record(topic.questions.single, knewAnswer: true);
-    expect(model.points, 10);
+    await model.recordAnswer(topic.questions.single, knewAnswer: true);
+    expect(model.progress.points, 10);
 
     await tester.pumpWidget(
       MaterialApp(
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: DataSettingsScreen(
+        home: testDataSettingsScreen(
           settingsRepository: settings,
           catalog: catalog,
-          viewModel: model,
+          progressRepository: model,
         ),
       ),
     );
@@ -127,19 +204,19 @@ void main() {
     );
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
-    expect(model.points, 10);
+    expect(model.progress.points, 10);
     await tester.tap(button.first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Reset progress only').last);
     await tester.pumpAndSettle();
-    expect(model.completed, 0);
-    expect(model.points, 0);
-    expect(progress.scores, isEmpty);
+    expect(model.progress.completed, 0);
+    expect(model.progress.points, 0);
+    expect(progress.stored, isEmpty);
     expect(
       catalog.topicById(topic.id)!.questions.single.prompt,
       'What is an image?',
     );
-    final saved = await settings.load();
+    final saved = (await settings.load()).valueOrNull!;
     expect(saved.toMap(), aiConfig.toMap());
   });
 
@@ -150,7 +227,10 @@ void main() {
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: AiSettingsScreen(settingsRepository: repo),
+        home: _aiSettingsScreen(
+          settingsRepository: repo,
+          connectionTester: const ConnectionTesterImpl(),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -168,7 +248,7 @@ void main() {
     );
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
-    final loaded = await repo.load();
+    final loaded = (await repo.load()).valueOrNull!;
     expect(loaded.baseUrl, 'https://api.openai.com/v1');
     expect(loaded.apiKey, 'test-key');
     expect(find.text('ChatGPT Codex (subscription)'), findsNothing);
@@ -183,7 +263,10 @@ void main() {
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: AiSettingsScreen(settingsRepository: repo),
+        home: _aiSettingsScreen(
+          settingsRepository: repo,
+          connectionTester: const ConnectionTesterImpl(),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -220,7 +303,10 @@ void main() {
             locale: const Locale('en'),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
-            home: AiSettingsScreen(settingsRepository: repo),
+            home: _aiSettingsScreen(
+              settingsRepository: repo,
+              connectionTester: const ConnectionTesterImpl(),
+            ),
           ),
         );
         await tester.pumpAndSettle();
@@ -252,7 +338,10 @@ void main() {
         );
         await tester.tap(find.text('Save'));
         await tester.pumpAndSettle();
-        expect(await repo.loadSearchProvider(), 'brave');
+        expect(
+          (await repo.loadSearchConfiguration()).valueOrNull!.provider.id,
+          'brave',
+        );
       });
     },
   );
@@ -268,7 +357,10 @@ void main() {
           locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: AiSettingsScreen(settingsRepository: repo),
+          home: _aiSettingsScreen(
+            settingsRepository: repo,
+            connectionTester: const ConnectionTesterImpl(),
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -306,20 +398,10 @@ void main() {
   ) async {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.withData({});
-    final appPreferences = AppPreferencesRepository();
-    final appLocale = ValueNotifier<Locale?>(null);
+    final preferences = newPreferences();
+    final settings = SettingsCubit(preferences);
 
-    await tester.pumpWidget(
-      MaterialApp(
-        locale: const Locale('en'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: SettingsScreen(
-          appLocale: appLocale,
-          appPreferences: appPreferences,
-        ),
-      ),
-    );
+    await tester.pumpWidget(settingsApp(settings));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byType(DropdownButtonFormField<AppLanguage>));
@@ -327,8 +409,10 @@ void main() {
     await tester.tap(find.text('English').last);
     await tester.pumpAndSettle();
 
-    expect(appLocale.value, const Locale('en'));
-    expect(await appPreferences.loadLanguage(), AppLanguage.english);
+    expect(settings.state.language, AppLanguage.english);
+    expect((await preferences.loadLanguage()).valueOrNull, AppLanguage.english);
+    final context = tester.element(find.byType(SettingsScreen));
+    expect(Localizations.localeOf(context), const Locale('en'));
   });
 
   testWidgets('iOS language uses an action sheet and persists selection', (
@@ -337,17 +421,9 @@ void main() {
     await withPlatform(tester, TargetPlatform.iOS, () async {
       SharedPreferencesAsyncPlatform.instance =
           InMemorySharedPreferencesAsync.withData({});
-      final preferences = AppPreferencesRepository();
-      final locale = ValueNotifier<Locale?>(null);
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: devmateTheme(),
-          locale: const Locale('en'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: SettingsScreen(appLocale: locale, appPreferences: preferences),
-        ),
-      );
+      final preferences = newPreferences();
+      final settings = SettingsCubit(preferences);
+      await tester.pumpWidget(settingsApp(settings));
       await tester.pumpAndSettle();
       expect(find.byType(DropdownButtonFormField<AppLanguage>), findsNothing);
       await tester.tap(find.widgetWithText(OutlinedButton, 'App language'));
@@ -355,8 +431,11 @@ void main() {
       expect(find.byType(CupertinoActionSheet), findsOneWidget);
       await tester.tap(find.text('English').last);
       await tester.pumpAndSettle();
-      expect(locale.value, const Locale('en'));
-      expect(await preferences.loadLanguage(), AppLanguage.english);
+      expect(settings.state.language, AppLanguage.english);
+      expect(
+        (await preferences.loadLanguage()).valueOrNull,
+        AppLanguage.english,
+      );
     });
   });
 
@@ -366,25 +445,9 @@ void main() {
     await withPlatform(tester, TargetPlatform.iOS, () async {
       SharedPreferencesAsyncPlatform.instance =
           InMemorySharedPreferencesAsync.withData({});
-      final preferences = AppPreferencesRepository();
-      final themeMode = ValueNotifier<ThemeMode>(ThemeMode.dark);
-      await tester.pumpWidget(
-        ValueListenableBuilder<ThemeMode>(
-          valueListenable: themeMode,
-          builder: (context, mode, _) => MaterialApp(
-            theme: devmateLightTheme(),
-            darkTheme: devmateTheme(),
-            themeMode: mode,
-            locale: const Locale('en'),
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            supportedLocales: AppLocalizations.supportedLocales,
-            home: SettingsScreen(
-              themeMode: themeMode,
-              appPreferences: preferences,
-            ),
-          ),
-        ),
-      );
+      final preferences = newPreferences();
+      final settings = SettingsCubit(preferences);
+      await tester.pumpWidget(settingsApp(settings));
       await tester.pumpAndSettle();
       expect(
         find.byType(DropdownButtonFormField<AppThemePreference>),
@@ -395,8 +458,11 @@ void main() {
       expect(find.byType(CupertinoActionSheet), findsOneWidget);
       await tester.tap(find.text('Dark').last);
       await tester.pumpAndSettle();
-      expect(themeMode.value, ThemeMode.dark);
-      expect(await preferences.loadTheme(), AppThemePreference.dark);
+      expect(settings.state.theme, AppThemePreference.dark);
+      expect(
+        (await preferences.loadTheme()).valueOrNull,
+        AppThemePreference.dark,
+      );
       final context = tester.element(find.byType(Scaffold).first);
       expect(Theme.of(context).brightness, Brightness.dark);
     });
@@ -408,17 +474,9 @@ void main() {
     await withPlatform(tester, TargetPlatform.macOS, () async {
       SharedPreferencesAsyncPlatform.instance =
           InMemorySharedPreferencesAsync.withData({});
-      final preferences = AppPreferencesRepository();
-      final locale = ValueNotifier<Locale?>(null);
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: devmateTheme(),
-          locale: const Locale('en'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: SettingsScreen(appLocale: locale, appPreferences: preferences),
-        ),
-      );
+      final preferences = newPreferences();
+      final settings = SettingsCubit(preferences);
+      await tester.pumpWidget(settingsApp(settings));
       await tester.pumpAndSettle();
       expect(find.byType(DropdownButtonFormField<AppLanguage>), findsNothing);
       expect(find.byType(DevmateChoiceField<AppLanguage>), findsOneWidget);
@@ -440,8 +498,11 @@ void main() {
       );
       await tester.tap(find.text('English').last);
       await tester.pumpAndSettle();
-      expect(locale.value, const Locale('en'));
-      expect(await preferences.loadLanguage(), AppLanguage.english);
+      expect(settings.state.language, AppLanguage.english);
+      expect(
+        (await preferences.loadLanguage()).valueOrNull,
+        AppLanguage.english,
+      );
     });
   });
 
@@ -456,7 +517,10 @@ void main() {
           locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: AiSettingsScreen(settingsRepository: repo),
+          home: _aiSettingsScreen(
+            settingsRepository: repo,
+            connectionTester: const ConnectionTesterImpl(),
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -477,25 +541,20 @@ void main() {
     await withPlatform(tester, TargetPlatform.macOS, () async {
       SharedPreferencesAsyncPlatform.instance =
           InMemorySharedPreferencesAsync.withData({});
-      final preferences = AppPreferencesRepository();
-      final mode = ValueNotifier<ThemeMode>(ThemeMode.dark);
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: devmateTheme(),
-          locale: const Locale('en'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: SettingsScreen(themeMode: mode, appPreferences: preferences),
-        ),
-      );
+      final preferences = newPreferences();
+      final settings = SettingsCubit(preferences);
+      await tester.pumpWidget(settingsApp(settings));
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(OutlinedButton, 'Appearance'));
       await tester.pumpAndSettle();
       expect(find.byType(MenuItemButton), findsNWidgets(3));
       await tester.tap(find.text('Light').last);
       await tester.pumpAndSettle();
-      expect(mode.value, ThemeMode.light);
-      expect(await preferences.loadTheme(), AppThemePreference.light);
+      expect(settings.state.theme, AppThemePreference.light);
+      expect(
+        (await preferences.loadTheme()).valueOrNull,
+        AppThemePreference.light,
+      );
 
       final repo = LlmSettingsRepository(storage: MemorySecureStorage());
       await tester.pumpWidget(
@@ -504,7 +563,10 @@ void main() {
           locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: AiSettingsScreen(settingsRepository: repo),
+          home: _aiSettingsScreen(
+            settingsRepository: repo,
+            connectionTester: const ConnectionTesterImpl(),
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -529,52 +591,37 @@ void main() {
   testWidgets('theme dropdown on Android applies and persists', (tester) async {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.withData({});
-    final preferences = AppPreferencesRepository();
-    final themeMode = ValueNotifier<ThemeMode>(ThemeMode.dark);
-    await tester.pumpWidget(
-      ValueListenableBuilder<ThemeMode>(
-        valueListenable: themeMode,
-        builder: (context, mode, _) => MaterialApp(
-          theme: devmateLightTheme(),
-          darkTheme: devmateTheme(),
-          themeMode: mode,
-          locale: const Locale('en'),
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: SettingsScreen(
-            themeMode: themeMode,
-            appPreferences: preferences,
-          ),
-        ),
-      ),
-    );
+    final preferences = newPreferences();
+    final settings = SettingsCubit(preferences);
+    await tester.pumpWidget(settingsApp(settings));
     await tester.pumpAndSettle();
     await tester.tap(find.byType(DropdownButtonFormField<AppThemePreference>));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Light').last);
     await tester.pumpAndSettle();
-    expect(themeMode.value, ThemeMode.light);
-    expect(await preferences.loadTheme(), AppThemePreference.light);
+    expect(settings.state.theme, AppThemePreference.light);
+    expect(
+      (await preferences.loadTheme()).valueOrNull,
+      AppThemePreference.light,
+    );
     final context = tester.element(find.byType(Scaffold).first);
     expect(Theme.of(context).brightness, Brightness.light);
   });
 
-  testWidgets('settings overview links to the AI and data sections', (
+  testAppWidgets('settings overview links to the AI and data sections', (
     tester,
+    harness,
   ) async {
-    final model = TrainingViewModel(
-      _MemoryProgress(),
-      catalogRepository: TopicCatalog(),
+    final model = FakeProgressRepository();
+    await model.load();
+    await harness.createApp(
+      progressRepository: model,
+      aiSettingsRepository: LlmSettingsRepository(
+        storage: MemorySecureStorage(),
+      ),
+      catalog: CatalogRepositoryImpl(),
     );
-
-    unawaited(model.load());
-    final router = createRouter(
-      model,
-      LlmSettingsRepository(storage: MemorySecureStorage()),
-      TopicCatalog(),
-      appLocale: ValueNotifier<Locale?>(null),
-    );
-    addTearDown(router.dispose);
+    final router = harness.app.router;
     await tester.pumpWidget(_routerApp(router));
     await tester.pumpAndSettle();
 
@@ -620,12 +667,12 @@ void main() {
             locale: const Locale('en'),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
-            home: DataSettingsScreen(
+            home: testDataSettingsScreen(
               settingsRepository: LlmSettingsRepository(
                 storage: MemorySecureStorage(),
               ),
-              catalog: TopicCatalog(),
-              viewModel: TrainingViewModel(_MemoryProgress()),
+              catalog: CatalogRepositoryImpl(),
+              progressRepository: FakeProgressRepository(),
             ),
           ),
         );
@@ -661,25 +708,28 @@ void main() {
     tester,
   ) async {
     final settings = LlmSettingsRepository(storage: MemorySecureStorage());
-    final catalog = TopicCatalog();
-    final topic = await catalog.addUserTopic('Docker', 'Containers', [
+    final catalog = CatalogRepositoryImpl();
+    final topic = (await catalog.createTopic('Docker', 'Containers', [
       ('What is an image?', 'A template.'),
-    ]);
-    final progress = _MemoryProgress();
-    final model = TrainingViewModel(progress, catalogRepository: catalog);
+    ])).valueOrNull!;
+    final progress = FakeProgressDatasource();
+    final model = ProgressRepositoryImpl(
+      localDatasource: progress,
+      catalogRepository: catalog,
+    );
     await model.load();
-    await model.record(topic.questions.single, knewAnswer: true);
-    expect(model.points, 10);
+    await model.recordAnswer(topic.questions.single, knewAnswer: true);
+    expect(model.progress.points, 10);
 
     await tester.pumpWidget(
       MaterialApp(
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: DataSettingsScreen(
+        home: testDataSettingsScreen(
           settingsRepository: settings,
           catalog: catalog,
-          viewModel: model,
+          progressRepository: model,
         ),
       ),
     );
@@ -718,32 +768,35 @@ void main() {
     expect(docker.questions, hasLength(2));
     expect(docker.questions.last.prompt, 'What is a layer?');
     // Append keeps the recorded progress untouched.
-    expect(model.points, 10);
-    expect(progress.scores, isNotEmpty);
+    expect(model.progress.points, 10);
+    expect(progress.stored, isNotEmpty);
   });
 
   testWidgets('import dialog Replace all resets catalog and progress', (
     tester,
   ) async {
     final settings = LlmSettingsRepository(storage: MemorySecureStorage());
-    final catalog = TopicCatalog();
-    final topic = await catalog.addUserTopic('Docker', 'Containers', [
+    final catalog = CatalogRepositoryImpl();
+    final topic = (await catalog.createTopic('Docker', 'Containers', [
       ('What is an image?', 'A template.'),
-    ]);
-    final progress = _MemoryProgress();
-    final model = TrainingViewModel(progress, catalogRepository: catalog);
+    ])).valueOrNull!;
+    final progress = FakeProgressDatasource();
+    final model = ProgressRepositoryImpl(
+      localDatasource: progress,
+      catalogRepository: catalog,
+    );
     await model.load();
-    await model.record(topic.questions.single, knewAnswer: true);
+    await model.recordAnswer(topic.questions.single, knewAnswer: true);
 
     await tester.pumpWidget(
       MaterialApp(
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: DataSettingsScreen(
+        home: testDataSettingsScreen(
           settingsRepository: settings,
           catalog: catalog,
-          viewModel: model,
+          progressRepository: model,
         ),
       ),
     );
@@ -776,17 +829,20 @@ void main() {
     // Full replace behaves like the former import: user topics are swapped
     // and all recorded progress is cleared.
     expect(catalog.topics.map((t) => t.title), ['Fresh Topic']);
-    expect(model.points, 0);
-    expect(progress.scores, isEmpty);
+    expect(model.progress.points, 0);
+    expect(progress.stored, isEmpty);
   });
 
   testWidgets('agent instruction section shows localized Share button', (
     tester,
   ) async {
     final settings = LlmSettingsRepository(storage: MemorySecureStorage());
-    final catalog = TopicCatalog();
-    final progress = _MemoryProgress();
-    final model = TrainingViewModel(progress, catalogRepository: catalog);
+    final catalog = CatalogRepositoryImpl();
+    final progress = FakeProgressDatasource();
+    final model = ProgressRepositoryImpl(
+      localDatasource: progress,
+      catalogRepository: catalog,
+    );
     await model.load();
 
     await tester.pumpWidget(
@@ -794,10 +850,10 @@ void main() {
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: DataSettingsScreen(
+        home: testDataSettingsScreen(
           settingsRepository: settings,
           catalog: catalog,
-          viewModel: model,
+          progressRepository: model,
         ),
       ),
     );
@@ -834,8 +890,8 @@ void main() {
         () =>
             messenger.setMockMessageHandler(SystemChannels.platform.name, null),
       );
-      final catalog = TopicCatalog();
-      final model = TrainingViewModel(_FailingProgress());
+      final catalog = CatalogRepositoryImpl();
+      final model = FakeProgressRepository(failSave: true);
       await model.load();
       await tester.pumpWidget(
         MaterialApp(
@@ -843,12 +899,12 @@ void main() {
           locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: DataSettingsScreen(
+          home: testDataSettingsScreen(
             settingsRepository: LlmSettingsRepository(
               storage: MemorySecureStorage(),
             ),
             catalog: catalog,
-            viewModel: model,
+            progressRepository: model,
           ),
         ),
       );
@@ -891,27 +947,28 @@ void main() {
             messenger.setMockMessageHandler(SystemChannels.platform.name, null),
       );
       final settings = LlmSettingsRepository(storage: MemorySecureStorage());
-      final catalog = TopicCatalog();
-      final topic = await catalog.addUserTopic('Docker', 'Containers', [
+      final catalog = CatalogRepositoryImpl();
+      final topic = (await catalog.createTopic('Docker', 'Containers', [
         ('What is an image?', 'A template.'),
-      ]);
-      final model = TrainingViewModel(
-        _MemoryProgress(),
+      ])).valueOrNull!;
+      final progress = FakeProgressDatasource();
+      final model = ProgressRepositoryImpl(
+        localDatasource: progress,
         catalogRepository: catalog,
       );
 
-      unawaited(model.load());
-      await model.record(topic.questions.single, knewAnswer: true);
+      unawaited(model.load().then<void>((_) {}));
+      await model.recordAnswer(topic.questions.single, knewAnswer: true);
 
       await tester.pumpWidget(
         MaterialApp(
           locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: DataSettingsScreen(
+          home: testDataSettingsScreen(
             settingsRepository: settings,
             catalog: catalog,
-            viewModel: model,
+            progressRepository: model,
           ),
         ),
       );
@@ -931,7 +988,7 @@ void main() {
       // Cancel keeps the recorded progress.
       await tester.tap(find.text('Cancel').last);
       await tester.pumpAndSettle();
-      expect(model.points, 10);
+      expect(model.progress.points, 10);
       expect(calls, isEmpty);
 
       // Confirm resets it.
@@ -939,7 +996,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Reset progress only').last);
       await tester.pumpAndSettle();
-      expect(model.points, 0);
+      expect(model.progress.points, 0);
       expect(calls.single.arguments, 'HapticFeedbackType.successNotification');
     });
   });
@@ -949,17 +1006,18 @@ void main() {
     (tester) async {
       debugDevmateSimulateWeb = true;
       final settings = LlmSettingsRepository(storage: MemorySecureStorage());
-      final catalog = TopicCatalog();
-      final topic = await catalog.addUserTopic('Docker', 'Containers', [
+      final catalog = CatalogRepositoryImpl();
+      final topic = (await catalog.createTopic('Docker', 'Containers', [
         ('What is an image?', 'A template.'),
-      ]);
-      final model = TrainingViewModel(
-        _MemoryProgress(),
+      ])).valueOrNull!;
+      final progress = FakeProgressDatasource();
+      final model = ProgressRepositoryImpl(
+        localDatasource: progress,
         catalogRepository: catalog,
       );
 
-      unawaited(model.load());
-      await model.record(topic.questions.single, knewAnswer: true);
+      unawaited(model.load().then<void>((_) {}));
+      await model.recordAnswer(topic.questions.single, knewAnswer: true);
 
       await tester.pumpWidget(
         MaterialApp(
@@ -967,10 +1025,10 @@ void main() {
           locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: DataSettingsScreen(
+          home: testDataSettingsScreen(
             settingsRepository: settings,
             catalog: catalog,
-            viewModel: model,
+            progressRepository: model,
           ),
         ),
       );
@@ -998,7 +1056,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
-      expect(model.points, 10);
+      expect(model.progress.points, 10);
     },
   );
 
@@ -1007,70 +1065,65 @@ void main() {
   ) async {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.withData({});
-    final appPreferences = AppPreferencesRepository();
-    final aiDisabled = ValueNotifier<bool>(false);
+    final appPreferences = newPreferences();
+    final settings = SettingsCubit(appPreferences);
 
     await tester.pumpWidget(
       MaterialApp(
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: SettingsScreen(
-          appPreferences: appPreferences,
-          aiDisabled: aiDisabled,
-        ),
+        home: settingsScreen(settings),
       ),
     );
     await tester.pumpAndSettle();
 
     expect(find.text('Disable AI'), findsOneWidget);
     expect(find.text('AI provider'), findsOneWidget);
-    expect(aiDisabled.value, isFalse);
+    expect(settings.state.aiDisabled, isFalse);
 
     await tester.tap(find.text('Disable AI'));
     await tester.pumpAndSettle();
 
-    expect(aiDisabled.value, isTrue);
-    expect(await appPreferences.loadAiDisabled(), isTrue);
+    expect(settings.state.aiDisabled, isTrue);
+    expect((await appPreferences.loadAiDisabled()).valueOrNull, isTrue);
     expect(find.text('AI provider'), findsNothing);
     expect(find.text('Questions and data'), findsOneWidget);
 
     await tester.tap(find.text('Disable AI'));
     await tester.pumpAndSettle();
-    expect(aiDisabled.value, isFalse);
+    expect(settings.state.aiDisabled, isFalse);
     expect(find.text('AI provider'), findsOneWidget);
   });
 
   testWidgets('a saved "AI disabled" choice restores on open', (tester) async {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.withData({});
-    final appPreferences = AppPreferencesRepository();
+    final appPreferences = newPreferences();
     await appPreferences.saveAiDisabled(true);
-    final aiDisabled = ValueNotifier<bool>(false);
+    final settings = SettingsCubit(appPreferences);
+    await settings.load();
 
     await tester.pumpWidget(
       MaterialApp(
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: SettingsScreen(
-          appPreferences: appPreferences,
-          aiDisabled: aiDisabled,
-        ),
+        home: settingsScreen(settings),
       ),
     );
     await tester.pumpAndSettle();
 
-    expect(aiDisabled.value, isTrue);
+    expect(settings.state.aiDisabled, isTrue);
     expect(find.text('AI provider'), findsNothing);
   });
 
   group('file transfer and backup', () {
     late LlmSettingsRepository settings;
-    late TopicCatalog catalog;
-    late _MemoryProgress progress;
-    late TrainingViewModel model;
-    late AppPreferencesRepository appPreferences;
+    late CatalogRepositoryImpl catalog;
+    late FakeProgressDatasource progress;
+    late ProgressRepository model;
+    late PreferencesRepositoryImpl appPreferences;
     late InterviewTopic docker;
 
     Future<void> pumpScreen(
@@ -1084,10 +1137,10 @@ void main() {
           locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: DataSettingsScreen(
+          home: testDataSettingsScreen(
             settingsRepository: settings,
             catalog: catalog,
-            viewModel: model,
+            progressRepository: model,
             appPreferences: appPreferences,
             chatHistory: chatHistory,
             pickJsonFile: pickJsonFile ?? () async => null,
@@ -1110,15 +1163,18 @@ void main() {
           apiKey: 'secret-key',
         ),
       );
-      catalog = TopicCatalog();
-      docker = await catalog.addUserTopic('Docker', 'Containers', [
+      catalog = CatalogRepositoryImpl();
+      docker = (await catalog.createTopic('Docker', 'Containers', [
         ('What is an image?', 'A template.'),
-      ]);
-      progress = _MemoryProgress();
-      model = TrainingViewModel(progress, catalogRepository: catalog);
+      ])).valueOrNull!;
+      progress = FakeProgressDatasource();
+      model = ProgressRepositoryImpl(
+        localDatasource: progress,
+        catalogRepository: catalog,
+      );
       await model.load();
-      await model.record(docker.questions.single, knewAnswer: true);
-      appPreferences = AppPreferencesRepository();
+      await model.recordAnswer(docker.questions.single, knewAnswer: true);
+      appPreferences = newPreferences();
       await appPreferences.saveTheme(AppThemePreference.dark);
     });
 
@@ -1187,7 +1243,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Include general chat history'), findsOneWidget);
       await tester.tap(find.text('Export everything').last);
-      await tester.pumpAndSettle();
+      await pumpUntil(tester, () => shared.isNotEmpty);
 
       expect(shared, hasLength(1));
       final parts = shared.single.split('|');
@@ -1210,9 +1266,9 @@ void main() {
             databaseFactoryMemory.openDatabase('settings-export-history'),
       );
       await tester.runAsync(() async {
-        final chat = await history.create();
+        final chat = await requireSuccess(history.create());
         await history.saveMessages(chat.id, [
-          LlmChatMessage(LlmRole.user, 'Private note'),
+          toChatMessage(LlmChatMessage(LlmRole.user, 'Private note')),
         ]);
       });
       final shared = <String>[];
@@ -1231,6 +1287,62 @@ void main() {
       expect(
         DevmateBackup.parse(shared.single).chats!.single.messages.single.text,
         'Private note',
+      );
+    });
+
+    testWidgets('restored preferences refresh the app state', (tester) async {
+      final settingsCubit = SettingsCubit(appPreferences);
+      addTearDown(settingsCubit.close);
+      await settingsCubit.load();
+      final backup = DevmateBackup(
+        catalog: {'version': 1, 'topics': []},
+        scores: const {},
+        preferences: {'theme': 'light', 'aiDisabled': true},
+      );
+      await pumpScreen(tester, pickJsonFile: () async => backup.encode());
+      await scrollTo(tester, 'Import backup');
+      await tester.tap(find.text('Import backup'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Replace everything'));
+      await pumpUntil(tester, () => settingsCubit.state.aiDisabled);
+      expect(settingsCubit.state.theme, AppThemePreference.light);
+      expect(settingsCubit.state.aiDisabled, isTrue);
+    });
+
+    testWidgets('backup restore warns when a later write fails', (
+      tester,
+    ) async {
+      final backup = DevmateBackup(
+        catalog: {
+          'version': 1,
+          'topics': [
+            {
+              'id': 'partial',
+              'title': 'Partial',
+              'description': '',
+              'questions': [],
+            },
+          ],
+        },
+        scores: const {},
+      );
+      progress.failSave = true;
+      await pumpScreen(tester, pickJsonFile: () async => backup.encode());
+      await scrollTo(tester, 'Import backup');
+      await tester.tap(find.text('Import backup'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Replace everything'));
+      await pumpUntil(
+        tester,
+        () => find
+            .textContaining('Some data may already have changed')
+            .evaluate()
+            .isNotEmpty,
+      );
+      expect(catalog.topicById('partial'), isNotNull);
+      expect(
+        find.textContaining('Some data may already have changed'),
+        findsOneWidget,
       );
     });
 
@@ -1270,11 +1382,14 @@ void main() {
       final git = catalog.topicById('topic-1');
       expect(git, isNotNull);
       expect(git!.questions.single.id, 'q-rebase');
-      expect(model.scores, {'q-rebase': 10});
-      expect(progress.scores, {'q-rebase': 10});
-      expect(await appPreferences.loadTheme(), AppThemePreference.light);
-      expect(await appPreferences.loadAiDisabled(), isTrue);
-      final restoredAi = await settings.load();
+      expect(model.progress.scores, {'q-rebase': 10});
+      expect(progress.stored, {'q-rebase': 10});
+      expect(
+        (await appPreferences.loadTheme()).valueOrNull,
+        AppThemePreference.light,
+      );
+      expect((await appPreferences.loadAiDisabled()).valueOrNull, isTrue);
+      final restoredAi = (await settings.load()).valueOrNull!;
       expect(restoredAi.baseUrl, 'https://backup.example/v1');
       expect(restoredAi.model, 'backup-model');
       expect(restoredAi.apiKey, 'secret-key');
@@ -1323,11 +1438,17 @@ void main() {
       expect(http.questions.single.prompt, 'What is 404?');
       // Merge keeps IDs fresh for imported questions, so their backup
       // progress is not applied; existing questions keep the best score.
-      expect(model.scores[docker.questions.single.id], 10);
-      expect(model.scores.containsKey(http.questions.single.id), isFalse);
-      final ai = await settings.load();
+      expect(model.progress.scores[docker.questions.single.id], 10);
+      expect(
+        model.progress.scores.containsKey(http.questions.single.id),
+        isFalse,
+      );
+      final ai = (await settings.load()).valueOrNull!;
       expect(ai.baseUrl, 'https://current.example/v1');
-      expect(await appPreferences.loadTheme(), AppThemePreference.dark);
+      expect(
+        (await appPreferences.loadTheme()).valueOrNull,
+        AppThemePreference.dark,
+      );
       expect(
         find.textContaining('Topics added. Existing questions'),
         findsOneWidget,
@@ -1355,7 +1476,7 @@ void main() {
       );
 
       expect(catalog.topics.any((topic) => topic.title == 'Kotlin'), isTrue);
-      expect(model.points, 10);
+      expect(model.progress.points, 10);
     });
 
     testWidgets('a foreign file shows a clear error and changes nothing', (
@@ -1368,10 +1489,10 @@ void main() {
 
       expect(find.textContaining('Not a Devmate backup file'), findsOneWidget);
       expect(catalog.topicById('topic-1'), isNull);
-      expect(model.points, 10);
+      expect(model.progress.points, 10);
     });
 
-    testWidgets('a broken catalog inside a valid backup shows details', (
+    testWidgets('a broken catalog inside a valid backup shows a safe error', (
       tester,
     ) async {
       final broken = jsonEncode({
@@ -1389,11 +1510,11 @@ void main() {
       await tester.tap(find.text('Import backup'));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('Invalid topic'), findsOneWidget);
+      expect(find.text('Not a Devmate backup file'), findsOneWidget);
       // Nothing changed: built-ins plus the user topic from setUp remain.
       expect(catalog.topics.length, 11);
       expect(catalog.topics.where((topic) => topic.title == 'Git'), isEmpty);
-      expect(model.points, 10);
+      expect(model.progress.points, 10);
     });
   });
 }

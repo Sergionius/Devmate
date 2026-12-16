@@ -350,6 +350,12 @@ abstract class AppLocalizations {
   /// **'Не удалось сохранить вопросы. Проверьте тему и повторите попытку.'**
   String get vacancySaveError;
 
+  /// No description provided for @vacancyDestinationMissing.
+  ///
+  /// In ru, this message translates to:
+  /// **'Выбранная тема больше недоступна. Выберите другое место сохранения.'**
+  String get vacancyDestinationMissing;
+
   /// No description provided for @vacancyInstruction.
   ///
   /// In ru, this message translates to:
@@ -470,6 +476,18 @@ abstract class AppLocalizations {
   /// **'Не удалось импортировать вопросы'**
   String get importFailed;
 
+  /// No description provided for @questionImportPartialFailure.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось импортировать вопросы. Часть каталога могла измениться.'**
+  String get questionImportPartialFailure;
+
+  /// No description provided for @questionsExportFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось экспортировать вопросы.'**
+  String get questionsExportFailed;
+
   /// No description provided for @resetTopicProgress.
   ///
   /// In ru, this message translates to:
@@ -536,6 +554,12 @@ abstract class AppLocalizations {
   /// **'Не удалось завершить сброс'**
   String get resetFailed;
 
+  /// No description provided for @resetPartialFailure.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось завершить сброс. Часть данных могла измениться.'**
+  String get resetPartialFailure;
+
   /// No description provided for @cancelAction.
   ///
   /// In ru, this message translates to:
@@ -583,6 +607,12 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Полный бэкап'**
   String get backupSectionTitle;
+
+  /// No description provided for @backupExportFailed.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось создать бэкап.'**
+  String get backupExportFailed;
 
   /// No description provided for @backupHint.
   ///
@@ -643,6 +673,12 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Не удалось восстановить бэкап'**
   String get backupImportFailed;
+
+  /// No description provided for @backupImportPartialFailure.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось восстановить бэкап. Часть данных могла измениться.'**
+  String get backupImportPartialFailure;
 
   /// No description provided for @pageNotFound.
   ///
@@ -1187,8 +1223,8 @@ abstract class AppLocalizations {
   /// No description provided for @chatSettingsReadError.
   ///
   /// In ru, this message translates to:
-  /// **'Не удалось прочитать настройки: {error}'**
-  String chatSettingsReadError(String error);
+  /// **'Не удалось загрузить настройки чата. Проверьте настройки и попробуйте снова.'**
+  String get chatSettingsReadError;
 
   /// No description provided for @llmKeyRejected.
   ///
@@ -1315,6 +1351,18 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Название'**
   String get editTopicNameLabel;
+
+  /// No description provided for @editTopicNameRequired.
+  ///
+  /// In ru, this message translates to:
+  /// **'Введите название темы.'**
+  String get editTopicNameRequired;
+
+  /// No description provided for @editDuplicateTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Тема с таким названием уже существует.'**
+  String get editDuplicateTitle;
 
   /// No description provided for @addTopicTitleRequired.
   ///
@@ -1663,6 +1711,84 @@ abstract class AppLocalizations {
   /// In ru, this message translates to:
   /// **'Веб-поиск ({provider}): HTTP {status}'**
   String searchTestHttpError(String provider, String status);
+
+  /// No description provided for @failureStorageRead.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось прочитать сохранённые данные.'**
+  String get failureStorageRead;
+
+  /// No description provided for @failureStorageWrite.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось сохранить изменения.'**
+  String get failureStorageWrite;
+
+  /// No description provided for @failureStorageUnavailable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сохранённые данные временно недоступны.'**
+  String get failureStorageUnavailable;
+
+  /// No description provided for @failureInvalidInput.
+  ///
+  /// In ru, this message translates to:
+  /// **'Введённые данные некорректны.'**
+  String get failureInvalidInput;
+
+  /// No description provided for @failureNetworkRequest.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось выполнить сетевой запрос.'**
+  String get failureNetworkRequest;
+
+  /// No description provided for @failureNetworkTimeout.
+  ///
+  /// In ru, this message translates to:
+  /// **'Время ожидания ответа истекло.'**
+  String get failureNetworkTimeout;
+
+  /// No description provided for @failureNetworkResponse.
+  ///
+  /// In ru, this message translates to:
+  /// **'Сервис вернул некорректный ответ.'**
+  String get failureNetworkResponse;
+
+  /// No description provided for @failureNetworkUnavailable.
+  ///
+  /// In ru, this message translates to:
+  /// **'Нет подключения к сети.'**
+  String get failureNetworkUnavailable;
+
+  /// No description provided for @failureConfigurationMissing.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не заданы обязательные настройки.'**
+  String get failureConfigurationMissing;
+
+  /// No description provided for @failureConfigurationInvalid.
+  ///
+  /// In ru, this message translates to:
+  /// **'Текущие настройки некорректны.'**
+  String get failureConfigurationInvalid;
+
+  /// No description provided for @failureCancelled.
+  ///
+  /// In ru, this message translates to:
+  /// **'Операция отменена.'**
+  String get failureCancelled;
+
+  /// No description provided for @startupErrorTitle.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось запустить Devmate'**
+  String get startupErrorTitle;
+
+  /// No description provided for @startupErrorMessage.
+  ///
+  /// In ru, this message translates to:
+  /// **'Не удалось загрузить данные приложения. Сохранённые данные не изменены.'**
+  String get startupErrorMessage;
 }
 
 class _AppLocalizationsDelegate

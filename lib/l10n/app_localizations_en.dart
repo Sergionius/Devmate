@@ -150,6 +150,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t save the questions. Check the destination and try again.';
 
   @override
+  String get vacancyDestinationMissing =>
+      'The selected topic is no longer available. Choose another destination.';
+
+  @override
   String get vacancyInstruction =>
       'Create technical interview practice questions based on the job description. Write in English. Focus on requirements and technologies actually mentioned; do not invent unrelated requirements. Return exactly one JSON object, without Markdown or commentary: title (a short topic title), description (a brief summary), and questions (an array of 4–10 objects, each with a non-empty prompt and answer). Each reference answer should be accurate and 2–4 sentences long. Avoid duplicate questions. If the description is vague, cover only the requirements it explicitly states.';
 
@@ -213,6 +217,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importFailed => 'Failed to import questions';
 
   @override
+  String get questionImportPartialFailure =>
+      'Import failed. Some catalog data may already have changed.';
+
+  @override
+  String get questionsExportFailed => 'Failed to export questions.';
+
+  @override
   String get resetTopicProgress => 'Reset topic progress';
 
   @override
@@ -250,6 +261,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get resetFailed => 'Failed to complete the reset';
 
   @override
+  String get resetPartialFailure =>
+      'Reset failed. Some data may already have changed.';
+
+  @override
   String get cancelAction => 'Cancel';
 
   @override
@@ -273,6 +288,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get backupSectionTitle => 'Full backup';
+
+  @override
+  String get backupExportFailed => 'Failed to create the backup.';
 
   @override
   String get backupHint =>
@@ -307,6 +325,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get backupImportFailed => 'Failed to restore the backup';
+
+  @override
+  String get backupImportPartialFailure =>
+      'Backup restore failed. Some data may already have changed.';
 
   @override
   String get pageNotFound => 'This page does not exist.';
@@ -607,9 +629,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatInputHint => 'Ask anything…';
 
   @override
-  String chatSettingsReadError(String error) {
-    return 'Failed to read settings: $error';
-  }
+  String get chatSettingsReadError =>
+      'Could not load chat settings. Check your settings and try again.';
 
   @override
   String get llmKeyRejected =>
@@ -694,6 +715,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get editTopicNameLabel => 'Title';
+
+  @override
+  String get editTopicNameRequired => 'Enter a topic title.';
+
+  @override
+  String get editDuplicateTitle => 'A topic with this title already exists.';
 
   @override
   String get addTopicTitleRequired => 'Enter a topic title.';
@@ -907,4 +934,46 @@ class AppLocalizationsEn extends AppLocalizations {
   String searchTestHttpError(String provider, String status) {
     return 'Web search ($provider): HTTP $status';
   }
+
+  @override
+  String get failureStorageRead => 'Could not read saved data.';
+
+  @override
+  String get failureStorageWrite => 'Could not save your changes.';
+
+  @override
+  String get failureStorageUnavailable =>
+      'Saved data is temporarily unavailable.';
+
+  @override
+  String get failureInvalidInput => 'The provided information is invalid.';
+
+  @override
+  String get failureNetworkRequest => 'The network request failed.';
+
+  @override
+  String get failureNetworkTimeout => 'The request timed out.';
+
+  @override
+  String get failureNetworkResponse =>
+      'The service returned an invalid response.';
+
+  @override
+  String get failureNetworkUnavailable => 'No network connection is available.';
+
+  @override
+  String get failureConfigurationMissing => 'Required settings are missing.';
+
+  @override
+  String get failureConfigurationInvalid => 'The current settings are invalid.';
+
+  @override
+  String get failureCancelled => 'The operation was cancelled.';
+
+  @override
+  String get startupErrorTitle => 'Couldn\'t start Devmate';
+
+  @override
+  String get startupErrorMessage =>
+      'Application data couldn\'t be loaded. Your saved data is unchanged.';
 }

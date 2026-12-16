@@ -1,10 +1,14 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:devmate/data/topic_catalog.dart';
+import 'package:devmate/core/design_system/design_system.dart';
+import 'package:devmate/core/errors/app_failure.dart';
+import 'package:devmate/core/result/result.dart';
+import 'package:devmate/core/widgets/platform_ui.dart';
+import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
+import 'package:devmate/features/catalog/presentation/cubit/edit_topic_cubit.dart';
+import 'package:devmate/features/catalog/presentation/screens/edit_topic_screen.dart';
 import 'package:devmate/l10n/app_localizations.dart';
-import 'package:devmate/ui/design_system.dart';
-import 'package:devmate/ui/edit_topic_screen.dart';
-import 'package:devmate/ui/platform_ui.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -17,19 +21,23 @@ void main() {
 
   Future<String> pumpScreen(
     WidgetTester tester, {
-    TopicCatalog? catalog,
+    CatalogRepositoryImpl? catalog,
   }) async {
-    final effectiveCatalog = catalog ?? TopicCatalog();
-    final topic = await effectiveCatalog.addUserTopic('Docker', 'Containers', [
+    final effectiveCatalog = catalog ?? CatalogRepositoryImpl();
+    final topic = (await effectiveCatalog.createTopic('Docker', 'Containers', [
       ('What is an image?', 'A template.'),
-    ]);
+    ])).valueOrNull!;
     await tester.pumpWidget(
       MaterialApp(
         theme: devmateTheme(),
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: EditTopicScreen(catalog: effectiveCatalog, topicId: topic.id),
+        home: BlocProvider(
+          create: (_) =>
+              EditTopicCubit(effectiveCatalog, effectiveCatalog, topic.id),
+          child: const EditTopicScreen(),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -52,8 +60,75 @@ void main() {
     }
   }
 
+  testWidgets('topic metadata is saved and duplicate titles are rejected', (
+    tester,
+  ) async {
+    final catalog = CatalogRepositoryImpl();
+    final topicId = await pumpScreen(tester, catalog: catalog);
+    expect(
+      (await catalog.createTopic('Already used', '', [])).isSuccess,
+      isTrue,
+    );
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Title'),
+      'Already used',
+    );
+    await tester.tap(find.text('Save topic'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('A topic with this title already exists.'),
+      findsOneWidget,
+    );
+    expect(catalog.topicById(topicId)!.title, 'Docker');
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Title'),
+      'Renamed Docker',
+    );
+    await tester.tap(find.text('Save topic'));
+    await tester.pumpAndSettle();
+    expect(find.text('Saved'), findsOneWidget);
+    expect(catalog.topicById(topicId)!.title, 'Renamed Docker');
+  });
+
+  testWidgets('failed metadata save keeps the entered form values', (
+    tester,
+  ) async {
+    final catalog = _BrokenCatalog();
+    final topicId = await pumpScreen(tester, catalog: catalog);
+
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Title'),
+      'Unsaved title',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Description'),
+      'Unsaved description',
+    );
+    await tester.tap(find.text('Save topic'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Failed to save the topic. Try again.'), findsOneWidget);
+    expect(
+      tester
+          .widget<TextField>(find.widgetWithText(TextField, 'Title'))
+          .controller!
+          .text,
+      'Unsaved title',
+    );
+    expect(
+      tester
+          .widget<TextField>(find.widgetWithText(TextField, 'Description'))
+          .controller!
+          .text,
+      'Unsaved description',
+    );
+    expect(catalog.topicById(topicId)!.title, 'Docker');
+  });
+
   testWidgets('creating a question validates inline and saves', (tester) async {
-    final catalog = TopicCatalog();
+    final catalog = CatalogRepositoryImpl();
     final topicId = await pumpScreen(tester, catalog: catalog);
 
     await tester.tap(find.text('Add question'));
@@ -86,7 +161,7 @@ void main() {
   });
 
   testWidgets('cancel closes the form without changes', (tester) async {
-    final catalog = TopicCatalog();
+    final catalog = CatalogRepositoryImpl();
     final topicId = await pumpScreen(tester, catalog: catalog);
 
     await tester.tap(find.text('Add question'));
@@ -106,7 +181,7 @@ void main() {
   testWidgets('editing keeps the existing text and updates the question', (
     tester,
   ) async {
-    final catalog = TopicCatalog();
+    final catalog = CatalogRepositoryImpl();
     final topicId = await pumpScreen(tester, catalog: catalog);
 
     await tester.tap(find.text('What is an image?'));
@@ -211,7 +286,7 @@ void main() {
     tester,
   ) async {
     await withPlatform(tester, TargetPlatform.iOS, () async {
-      final catalog = TopicCatalog();
+      final catalog = CatalogRepositoryImpl();
       final topicId = await pumpScreen(tester, catalog: catalog);
 
       await tester.tap(find.byTooltip('Delete'));
@@ -237,7 +312,7 @@ void main() {
     tester,
   ) async {
     await withPlatform(tester, TargetPlatform.android, () async {
-      final catalog = TopicCatalog();
+      final catalog = CatalogRepositoryImpl();
       final topicId = await pumpScreen(tester, catalog: catalog);
 
       await tester.tap(find.byTooltip('Delete'));
@@ -263,7 +338,7 @@ void main() {
   ) async {
     debugDevmateSimulateWeb = true;
     await withPlatform(tester, TargetPlatform.macOS, () async {
-      final catalog = TopicCatalog();
+      final catalog = CatalogRepositoryImpl();
       final topicId = await pumpScreen(tester, catalog: catalog);
 
       await tester.tap(find.text('Add question'));
@@ -310,15 +385,20 @@ void main() {
   });
 }
 
-/// Catalog whose question updates always fail, to exercise the inline
-/// error path of the edit form.
-class _BrokenCatalog extends TopicCatalog {
+/// Catalog whose edits always fail, to exercise the inline error paths
+/// of the metadata and question forms.
+class _BrokenCatalog extends CatalogRepositoryImpl {
   @override
-  Future<void> updateQuestion(
+  Future<Result<void>> editTopic(
+    String topicId,
+    String title,
+    String description,
+  ) async => const Result.failure(StorageFailure.write());
+
+  @override
+  Future<Result<void>> editQuestion(
     String questionId,
     String prompt,
     String answer,
-  ) async {
-    throw Exception('save failed');
-  }
+  ) async => const Result.failure(StorageFailure.write());
 }

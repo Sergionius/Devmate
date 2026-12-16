@@ -1,12 +1,7 @@
-import 'dart:async';
-
-import 'package:devmate/data/llm_settings.dart';
-import 'package:devmate/data/progress_repository.dart';
-import 'package:devmate/data/question_catalog.dart';
-import 'package:devmate/data/topic_catalog.dart';
-import 'package:devmate/main.dart';
-import 'package:devmate/ui/practice_screen.dart';
-import 'package:devmate/ui/training_view_model.dart';
+import 'package:devmate/app/bootstrap.dart';
+import 'package:devmate/app/di/injection.dart';
+import 'package:devmate/features/practice/presentation/screens/practice_screen.dart';
+import 'package:devmate/features/training/domain/repositories/progress_repository.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -21,28 +16,18 @@ void main() {
   testWidgets('launch, practice a question, progress is saved', (tester) async {
     final preferences = SharedPreferencesAsync();
     await preferences.clear();
-    final catalog = TopicCatalog(
-      userTopicsRepository: LocalUserTopicsRepository(preferences),
-      baseTopics: questionCatalogFor('en'),
-    );
-    await catalog.load();
-    final model = TrainingViewModel(
-      LocalProgressRepository(preferences),
-      catalogRepository: catalog,
-    );
+    await preferences.setString('app.locale', 'en');
+    final app = await bootstrap();
+    addTearDown(() async {
+      // The startup cubit owns the router; the container reset disposes it
+      // exactly once together with the repositories.
+      await getIt.reset();
+    });
+    // Progress is resolved through the application composition boundary
+    // (the repository bootstrap registered), not through the app widget.
+    final progress = getIt<ProgressReader>();
 
-    unawaited(model.load());
-
-    await tester.pumpWidget(
-      DevmateApp(
-        viewModel: model,
-        llmSettings: LlmSettingsRepository(),
-        catalog: catalog,
-        // Pin English: the assertions below match the en strings and must
-        // not depend on the host device's system locale.
-        locale: const Locale('en'),
-      ),
-    );
+    await tester.pumpWidget(app);
     await tester.pumpAndSettle();
 
     // Home shows the intro first; the library section builds lazily,
@@ -85,8 +70,6 @@ void main() {
       'an HTTP request, the server responds with HTML, the browser renders '
       'the page and runs JavaScript.',
     );
-    // Dismiss the simulator keyboard so drag targets and hit testing are
-    // not affected by the shrunken viewport.
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
@@ -106,14 +89,13 @@ void main() {
     await tester.tap(find.text('Knew it · +10 XP'));
 
     // The score is persisted (10 XP for a confident answer).
-    await _waitFor(tester, () => model.points == 10);
-    expect(model.points, 10);
-    expect(model.completed, 1);
+    await _waitFor(tester, () => progress.progress.points == 10);
+    expect(progress.progress.points, 10);
+    expect(progress.progress.completed, 1);
   });
 }
 
-/// Integration tests run on a real event loop, so plain pumpAndSettle does
-/// not wait for plugin work (SharedPreferences) — poll until [condition].
+/// Polls plugin work that is not covered by a fake-async frame clock.
 Future<void> _waitFor(WidgetTester tester, bool Function() condition) async {
   for (var i = 0; i < 50 && !condition(); i++) {
     await Future<void>.delayed(const Duration(milliseconds: 100));

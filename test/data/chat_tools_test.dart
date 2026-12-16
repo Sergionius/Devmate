@@ -1,26 +1,22 @@
 import 'dart:convert';
 
-import 'package:devmate/data/chat_tools.dart';
-import 'package:devmate/data/progress_repository.dart';
-import 'package:devmate/data/topic_catalog.dart';
-import 'package:devmate/domain/question.dart';
+import 'package:devmate/features/ai_settings/domain/entities/search_configuration.dart';
+import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
+import 'package:devmate/features/catalog/domain/entities/interview_question.dart';
+import 'package:devmate/features/catalog/domain/entities/interview_topic.dart';
+import 'package:devmate/features/chat/data/datasources/chat_tools.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-class _Progress implements ProgressRepository {
-  @override
-  Future<Map<String, int>> load() async => {'q1': 5};
-  @override
-  Future<void> save(Map<String, int> scores) async {}
-}
+import '../support/fake_progress_repository.dart';
 
 void main() {
-  final catalog = TopicCatalog(
+  final catalog = CatalogRepositoryImpl(
     baseTopics: [
-      const InterviewTopic('t1', 'Dart', 'Language', [
-        InterviewQuestion(
+      InterviewTopic('t1', 'Dart', 'Language', [
+        const InterviewQuestion(
           'q1',
           'What is an isolate?',
           'A separate Dart memory heap.',
@@ -34,8 +30,7 @@ void main() {
     () async {
       final tools = ChatTools(
         catalog: catalog,
-        exaKey: '',
-        progress: _Progress(),
+        progress: FakeProgressRepository()..stored = {'q1': 5},
         allowedEditQuestionId: 'q1',
       );
       addTearDown(tools.dispose);
@@ -105,17 +100,49 @@ void main() {
     },
   );
 
+  test('progress tool is omitted when progress is unavailable', () async {
+    final tools = ChatTools(catalog: catalog);
+    addTearDown(tools.dispose);
+    expect(
+      tools.definitions.map((tool) => tool.function.name),
+      isNot(contains('get_progress')),
+    );
+    final result = jsonDecode(await tools.execute('get_progress', '{}'));
+    expect(result['error'], isNotNull);
+  });
+
+  test(
+    'get_progress deliberately rereads storage after initialization',
+    () async {
+      final progress = FakeProgressRepository()..stored = {'q1': 5};
+      final tools = ChatTools(
+        catalog: catalog,
+        progress: progress,
+        allowedEditQuestionId: 'q1',
+      );
+      addTearDown(tools.dispose);
+      await progress.ensureInitialized();
+      expect(progress.loadCalls, 1);
+
+      // The AI progress query keeps its deliberate fresh read: scores
+      // persisted after initialization are observed on the next call.
+      progress.stored = {'q1': 10};
+      final scores =
+          jsonDecode(await tools.execute('get_progress', '{}')) as List;
+      expect(scores.single['completed'], 1);
+      expect(scores.single['reviewed'], 0);
+      expect(progress.loadCalls, 2);
+    },
+  );
+
   test('completion tool is scoped to the current practice question', () async {
-    var calls = 0;
-    final otherChat = ChatTools(catalog: catalog, exaKey: '');
+    final progress = FakeProgressRepository();
+    await progress.load();
+    final otherChat = ChatTools(catalog: catalog);
     final tools = ChatTools(
       catalog: catalog,
-      exaKey: '',
       allowedCompleteQuestionId: 'q1',
-      completeQuestion: () async {
-        calls++;
-        return true;
-      },
+      answerRecorder: progress,
     );
     addTearDown(otherChat.dispose);
     addTearDown(tools.dispose);
@@ -132,15 +159,11 @@ void main() {
     );
     expect(result['status'], 'completed');
     expect(result['question_id'], 'q1');
-    expect(calls, 1);
+    expect(progress.stored['q1'], 10);
     final denied = ChatTools(
       catalog: catalog,
-      exaKey: '',
       allowedCompleteQuestionId: 'unknown',
-      completeQuestion: () async {
-        calls++;
-        return true;
-      },
+      answerRecorder: progress,
     );
     addTearDown(denied.dispose);
     expect(
@@ -149,17 +172,18 @@ void main() {
       )['error'],
       isNotNull,
     );
-    expect(calls, 1);
+    expect(progress.stored['q1'], 10);
   });
 
   test(
     'completion tool reports failed persistence without claiming success',
     () async {
+      final progress = FakeProgressRepository(failSave: true);
+      await progress.load();
       final tools = ChatTools(
         catalog: catalog,
-        exaKey: '',
         allowedCompleteQuestionId: 'q1',
-        completeQuestion: () async => false,
+        answerRecorder: progress,
       );
       addTearDown(tools.dispose);
       final result = jsonDecode(
@@ -207,7 +231,10 @@ void main() {
           200,
         );
       });
-      final tools = ChatTools(exaKey: 'sample-key', client: client);
+      final tools = ChatTools(
+        searchConfiguration: const SearchConfiguration(exaKey: 'sample-key'),
+        client: client,
+      );
       addTearDown(client.close);
       expect(
         jsonDecode(
@@ -255,9 +282,10 @@ void main() {
       );
     });
     final tools = ChatTools(
-      exaKey: '',
-      braveKey: 'brave-key',
-      searchProvider: 'brave',
+      searchConfiguration: const SearchConfiguration(
+        provider: SearchProvider.brave,
+        braveKey: 'brave-key',
+      ),
       client: client,
     );
     addTearDown(client.close);
@@ -294,9 +322,10 @@ void main() {
       );
     });
     final tools = ChatTools(
-      exaKey: '',
-      tavilyKey: 'tavily-key',
-      searchProvider: 'tavily',
+      searchConfiguration: const SearchConfiguration(
+        provider: SearchProvider.tavily,
+        tavilyKey: 'tavily-key',
+      ),
       client: client,
     );
     addTearDown(client.close);
@@ -310,7 +339,10 @@ void main() {
     final client = MockClient(
       (_) async => http.Response('invalid secret', 401),
     );
-    final tools = ChatTools(exaKey: 'private-key', client: client);
+    final tools = ChatTools(
+      searchConfiguration: const SearchConfiguration(exaKey: 'private-key'),
+      client: client,
+    );
     addTearDown(client.close);
     final messages = <String>[];
     final previous = debugPrint;

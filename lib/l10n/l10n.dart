@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 
-import '../data/llm_chat_provider.dart';
-import '../data/llm_settings.dart';
+import '../features/ai_settings/domain/entities/llm_error_kind.dart';
+import '../features/ai_settings/domain/entities/llm_settings.dart';
 import 'app_localizations.dart';
 
 extension L10n on BuildContext {

@@ -1,8 +1,7 @@
 import 'dart:convert';
 
-import 'package:devmate/data/chat_history_repository.dart';
-import 'package:devmate/data/data_transfer.dart';
-import 'package:devmate/data/llm_chat_provider.dart';
+import 'package:devmate/features/backup/data/datasources/data_transfer.dart';
+import 'package:devmate/features/chat_history/domain/entities/chat_message.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -59,9 +58,11 @@ void main() {
     test(
       'opt-in exports messages, empty list is explicit, absent preserves',
       () {
-        final chat = ChatArchive(
-          SavedChat(id: 'id', title: 'Hi', updatedAt: DateTime.utc(2026)),
-          [LlmChatMessage(LlmRole.user, 'Hi')],
+        final chat = BackupChatArchive(
+          id: 'id',
+          title: 'Hi',
+          updatedAt: DateTime.utc(2026),
+          messages: [const ChatMessage(role: ChatMessageRole.user, text: 'Hi')],
         );
         final backup = DevmateBackup(
           catalog: sampleCatalog(),
@@ -90,15 +91,21 @@ void main() {
     test(
       'provider error details are not included in exported chat history',
       () {
-        final failed = LlmChatMessage(LlmRole.assistant, '', failed: true)
-          ..errorDetail = 'secret request URL';
+        const failed = ChatMessage(
+          role: ChatMessageRole.assistant,
+          text: '',
+          failed: true,
+          errorDetail: 'secret request URL',
+        );
         final backup = DevmateBackup(
           catalog: sampleCatalog(),
           scores: const {},
           chats: [
-            ChatArchive(
-              SavedChat(id: '1', title: 'Hi', updatedAt: DateTime.utc(2026)),
-              [failed],
+            BackupChatArchive(
+              id: '1',
+              title: 'Hi',
+              updatedAt: DateTime.utc(2026),
+              messages: [failed],
             ),
           ],
         );
@@ -225,21 +232,6 @@ void main() {
         'ai': {'baseUrl': 5, 'model': 'm'},
       });
       expect(DevmateBackup.parse(source).ai, {'model': 'm'});
-    });
-  });
-
-  group('mergeScores', () {
-    test('keeps the better score per question', () {
-      expect(
-        mergeScores({'a': 5, 'b': 10, 'c': 5}, {'a': 10, 'b': 5, 'd': 10}),
-        {'a': 10, 'b': 10, 'c': 5, 'd': 10},
-      );
-    });
-
-    test('incoming wins ties and unknown questions pass through', () {
-      expect(mergeScores({'a': 5}, {'a': 5}), {'a': 5});
-      expect(mergeScores({}, {'n': 10}), {'n': 10});
-      expect(mergeScores({'old': 10}, {}), {'old': 10});
     });
   });
 

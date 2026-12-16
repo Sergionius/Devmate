@@ -1,5 +1,6 @@
-import 'package:devmate/data/topic_draft.dart';
-import 'package:devmate/ui/reply_preview.dart';
+import 'package:devmate/features/chat/data/datasources/topic_draft_parser.dart';
+import 'package:devmate/features/chat/data/repositories/chat_reply_parser_impl.dart';
+import 'package:devmate/features/chat/presentation/widgets/reply_preview.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -10,7 +11,10 @@ void main() {
 
   group('replyPreviewMarkdown', () {
     test('a topic draft as one JSON object renders as a readable preview', () {
-      final preview = replyPreviewMarkdown(draftJson);
+      final preview = replyPreviewMarkdown(
+        draftJson,
+        const ChatReplyParserImpl(),
+      );
       expect(preview, isNotNull);
       expect(preview, contains('### Git basics'));
       expect(preview, contains('A version control system'));
@@ -24,7 +28,10 @@ void main() {
     test(
       'a fenced JSON block spanning the whole reply also gets a preview',
       () {
-        final preview = replyPreviewMarkdown('```json\n$draftJson\n```');
+        final preview = replyPreviewMarkdown(
+          '```json\n$draftJson\n```',
+          const ChatReplyParserImpl(),
+        );
         expect(preview, isNotNull);
         expect(preview, contains('**1. What is a commit?**'));
       },
@@ -34,7 +41,7 @@ void main() {
       const text =
           '{"action":"update_answer","prompt":"What is BuildContext?",'
           '"answer":"A handle to the widget in the tree."}';
-      final preview = replyPreviewMarkdown(text);
+      final preview = replyPreviewMarkdown(text, const ChatReplyParserImpl());
       expect(preview, isNotNull);
       expect(preview, contains('**What is BuildContext?**'));
       expect(preview, contains('A handle to the widget in the tree.'));
@@ -43,31 +50,34 @@ void main() {
 
     test('a plain text reply stays unchanged', () {
       const text = 'Clarify: junior or middle level?';
-      expect(replyPreviewMarkdown(text), isNull);
+      expect(replyPreviewMarkdown(text, const ChatReplyParserImpl()), isNull);
     });
 
     test('prose with a JSON fragment is not replaced by a preview', () {
       const text = 'Here is a sketch: {"a": 1} — what do you think?';
-      expect(replyPreviewMarkdown(text), isNull);
+      expect(replyPreviewMarkdown(text, const ChatReplyParserImpl()), isNull);
     });
 
     test('prose around a fenced JSON block yields no preview', () {
       final text = 'Here is a topic:\n```json\n$draftJson\n```\nWorks for you?';
-      expect(replyPreviewMarkdown(text), isNull);
+      expect(replyPreviewMarkdown(text, const ChatReplyParserImpl()), isNull);
     });
 
     test('JSON without valid questions yields no preview', () {
       const text = '{"title":"Git","questions":[{"prompt":"","answer":""}]}';
-      expect(replyPreviewMarkdown(text), isNull);
+      expect(replyPreviewMarkdown(text, const ChatReplyParserImpl()), isNull);
     });
 
     test('an empty question list yields no preview (raw JSON)', () {
       const text = '{"title":"Git","questions":[]}';
-      expect(replyPreviewMarkdown(text), isNull);
+      expect(replyPreviewMarkdown(text, const ChatReplyParserImpl()), isNull);
     });
 
     test('an uppercase fence tag is unwrapped too', () {
-      final preview = replyPreviewMarkdown('```JSON\n$draftJson\n```');
+      final preview = replyPreviewMarkdown(
+        '```JSON\n$draftJson\n```',
+        const ChatReplyParserImpl(),
+      );
       expect(preview, isNotNull);
       expect(preview, contains('**1. What is a commit?**'));
     });

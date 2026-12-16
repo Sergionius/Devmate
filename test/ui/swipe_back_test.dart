@@ -1,20 +1,21 @@
 import 'dart:async';
 
-import 'package:devmate/data/chat_history_repository.dart';
-import 'package:devmate/data/llm_chat_provider.dart';
-import 'package:devmate/data/llm_settings.dart';
-import 'package:devmate/data/progress_repository.dart';
-import 'package:devmate/data/topic_catalog.dart';
+import 'package:devmate/core/design_system/design_system.dart';
+import 'package:devmate/features/ai_settings/data/repositories/llm_settings_repository.dart';
+import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
+import 'package:devmate/features/chat/data/datasources/llm_chat_provider.dart';
+import 'package:devmate/features/chat/data/mappers/chat_message_mapper.dart';
+import 'package:devmate/features/chat_history/data/repositories/chat_history_repository.dart';
 import 'package:devmate/l10n/app_localizations.dart';
-import 'package:devmate/router.dart';
-import 'package:devmate/ui/design_system.dart';
-import 'package:devmate/ui/training_view_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sembast/sembast_memory.dart';
 
+import '../support/fake_progress_repository.dart';
 import '../support/memory_secure_storage.dart';
+import '../support/result_helpers.dart';
+import '../support/test_app.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -24,34 +25,32 @@ void main() {
     ..values['llm.model'] = 'test-model'
     ..values['llm.apiKey'] = 'test-key';
 
-  testWidgets('edge swipe from the left pops the pushed route on iOS', (
+  testAppWidgets('edge swipe from the left pops the pushed route on iOS', (
     tester,
+    harness,
   ) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     try {
-      final model = TrainingViewModel(
-        _MemoryProgressRepository(),
-        catalogRepository: TopicCatalog(),
-      );
-
-      unawaited(model.load());
+      final catalog = CatalogRepositoryImpl();
+      final progress = FakeProgressRepository();
+      await progress.load();
       final history = ChatHistoryRepository(
         openDatabase: () =>
             databaseFactoryMemory.openDatabase('swipe-back-test'),
       );
       await tester.runAsync(() async {
-        final chat = await history.create();
+        final chat = await requireSuccess(history.create());
         await history.saveMessages(chat.id, [
-          LlmChatMessage(LlmRole.user, 'Existing conversation'),
+          toChatMessage(LlmChatMessage(LlmRole.user, 'Existing conversation')),
         ]);
       });
-      final router = createRouter(
-        model,
-        LlmSettingsRepository(storage: storage),
-        TopicCatalog(),
-        chatHistory: history,
+      await harness.createApp(
+        catalog: catalog,
+        progressRepository: progress,
+        aiSettingsRepository: LlmSettingsRepository(storage: storage),
+        chatHistoryRepository: history,
       );
-      addTearDown(router.dispose);
+      final router = harness.app.router;
       await tester.pumpWidget(
         MaterialApp.router(
           theme: devmateTheme(),
@@ -87,16 +86,4 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
     }
   });
-}
-
-class _MemoryProgressRepository implements ProgressRepository {
-  Map<String, int> scores = {};
-
-  @override
-  Future<Map<String, int>> load() async => {...scores};
-
-  @override
-  Future<void> save(Map<String, int> scores) async {
-    this.scores = {...scores};
-  }
 }

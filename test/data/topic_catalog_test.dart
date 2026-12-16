@@ -1,10 +1,50 @@
 import 'dart:async';
 
-import 'package:devmate/data/question_catalog.dart';
-import 'package:devmate/data/topic_catalog.dart';
+import 'package:devmate/core/result/result.dart';
+import 'package:devmate/features/catalog/data/datasources/question_catalog.dart';
+import 'package:devmate/features/catalog/data/datasources/user_topics_local_datasource.dart';
+import 'package:devmate/features/catalog/data/repositories/catalog_codec_impl.dart';
+import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
+import 'package:devmate/features/catalog/domain/entities/interview_topic.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-class MemoryUserTopics implements UserTopicsRepository {
+const _catalogCodec = CatalogCodecImpl();
+
+String _exportCatalog(CatalogRepositoryImpl catalog) =>
+    _catalogCodec.encodeSnapshot(catalog.exportSnapshot());
+
+Future<void> _importCatalog(
+  CatalogRepositoryImpl catalog,
+  String source,
+) async {
+  final result = await catalog.replaceWithImport(
+    _catalogCodec.decodeImport(source),
+  );
+  expect(result.isSuccess, isTrue);
+}
+
+Future<void> _mergeCatalog(CatalogRepositoryImpl catalog, String source) async {
+  final result = await catalog.mergeImport(_catalogCodec.decodeImport(source));
+  expect(result.isSuccess, isTrue);
+}
+
+Future<void> _restoreCatalog(
+  CatalogRepositoryImpl catalog,
+  String source,
+) async {
+  final result = await catalog.restoreSnapshot(
+    _catalogCodec.decodeSnapshot(source),
+  );
+  expect(result.isSuccess, isTrue);
+}
+
+/// Loads a fixture catalog, asserting the typed read succeeded so a broken
+/// fixture fails loudly instead of leaving the repository uninitialized.
+Future<void> _load(CatalogRepositoryImpl catalog) async {
+  expect((await catalog.loadSnapshot()).isSuccess, isTrue);
+}
+
+class MemoryUserTopics implements UserTopicsDataSource {
   List<Map<String, dynamic>> stored = [];
   Map<String, List<Map<String, dynamic>>> extraStored = {};
 
@@ -81,10 +121,14 @@ void main() {
 
   test('reset waits for an in-flight topic save', () async {
     final repo = PausedUserTopics();
-    final catalog = TopicCatalog(userTopicsRepository: repo, baseTopics: []);
-    final adding = catalog.addUserTopic('Temporary', '', []);
+    final catalog = CatalogRepositoryImpl(
+      userTopicsRepository: repo,
+      baseTopics: [],
+    );
+    await _load(catalog);
+    final adding = catalog.createTopic('Temporary', '', []);
     await repo.started.future;
-    final resetting = catalog.reset();
+    final resetting = catalog.resetCatalog();
     repo.gate.complete();
     await Future.wait([adding, resetting]);
     expect(catalog.topics, isEmpty);
@@ -93,43 +137,47 @@ void main() {
 
   test('empty manual topic survives reload and JSON export/import', () async {
     final repo = MemoryUserTopics();
-    final catalog = TopicCatalog(userTopicsRepository: repo);
-    final added = await catalog.addUserTopic(
+    final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
+    await _load(catalog);
+    final added = (await catalog.createTopic(
       'Empty',
       'Add questions later',
       [],
-    );
-    final reloaded = TopicCatalog(userTopicsRepository: repo);
-    await reloaded.load();
+    )).valueOrNull!;
+    final reloaded = CatalogRepositoryImpl(userTopicsRepository: repo);
+    await _load(reloaded);
     expect(reloaded.topicById(added.id)?.questions, isEmpty);
-    final imported = TopicCatalog();
-    await imported.importJson(reloaded.exportJson());
+    final imported = CatalogRepositoryImpl();
+    await _importCatalog(imported, _exportCatalog(reloaded));
     expect(imported.topics.last.title, 'Empty');
     expect(imported.topics.last.questions, isEmpty);
   });
 
   test('parallel topic creations retain both saved topics', () async {
     final repo = MemoryUserTopics();
-    final catalog = TopicCatalog(userTopicsRepository: repo);
-    await Future.wait([
-      catalog.addUserTopic('First', '', []),
-      catalog.addUserTopic('Second', '', []),
+    final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
+    await _load(catalog);
+    final created = await Future.wait([
+      catalog.createTopic('First', '', []),
+      catalog.createTopic('Second', '', []),
     ]);
+    expect(created, everyElement(isA<Success<InterviewTopic>>()));
     expect(repo.stored.map((topic) => topic['title']), ['First', 'Second']);
-    final reloaded = TopicCatalog(userTopicsRepository: repo);
-    await reloaded.load();
+    final reloaded = CatalogRepositoryImpl(userTopicsRepository: repo);
+    await _load(reloaded);
     expect(reloaded.hasTitle('First'), isTrue);
     expect(reloaded.hasTitle('Second'), isTrue);
   });
 
   test('failed writes do not change the visible catalog', () async {
     final repo = FailingUserTopics();
-    final catalog = TopicCatalog(userTopicsRepository: repo);
+    final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
+    await _load(catalog);
     final original = catalog.topics.first;
-    await expectLater(catalog.addUserTopic('New', '', []), throwsStateError);
+    await expectLater(catalog.createTopic('New', '', []), throwsStateError);
     expect(catalog.hasTitle('New'), isFalse);
     await expectLater(
-      catalog.addQuestionsToTopic(original.id, [('New?', 'Answer')]),
+      catalog.appendQuestions(original.id, [('New?', 'Answer')]),
       throwsStateError,
     );
     expect(
@@ -137,12 +185,12 @@ void main() {
       original.questions.length,
     );
     await expectLater(
-      catalog.updateTopicMeta(original.id, 'Changed', ''),
+      catalog.editTopic(original.id, 'Changed', ''),
       throwsStateError,
     );
     expect(catalog.topicById(original.id)!.title, original.title);
     await expectLater(
-      catalog.updateQuestion(original.questions.first.id, 'Changed?', 'Answer'),
+      catalog.editQuestion(original.questions.first.id, 'Changed?', 'Answer'),
       throwsStateError,
     );
     expect(
@@ -150,7 +198,7 @@ void main() {
       original.questions.first.prompt,
     );
     await expectLater(
-      catalog.deleteQuestion(original.questions.first.id),
+      catalog.removeQuestion(original.questions.first.id),
       throwsStateError,
     );
     expect(
@@ -159,28 +207,24 @@ void main() {
     );
 
     repo.fail = false;
-    final userTopic = await catalog.addUserTopic('Own', '', [
+    final userTopic = (await catalog.createTopic('Own', '', [
       ('Own?', 'Answer'),
-    ]);
+    ])).valueOrNull!;
     repo.fail = true;
     await expectLater(
-      catalog.addQuestionsToTopic(userTopic.id, [('Extra?', 'Answer')]),
+      catalog.appendQuestions(userTopic.id, [('Extra?', 'Answer')]),
       throwsStateError,
     );
     await expectLater(
-      catalog.updateQuestion(
-        userTopic.questions.first.id,
-        'Changed?',
-        'Answer',
-      ),
+      catalog.editQuestion(userTopic.questions.first.id, 'Changed?', 'Answer'),
       throwsStateError,
     );
     await expectLater(
-      catalog.deleteQuestion(userTopic.questions.first.id),
+      catalog.removeQuestion(userTopic.questions.first.id),
       throwsStateError,
     );
     await expectLater(
-      catalog.updateTopicMeta(userTopic.id, 'Renamed', ''),
+      catalog.editTopic(userTopic.id, 'Renamed', ''),
       throwsStateError,
     );
     expect(catalog.topicById(userTopic.id)!.title, 'Own');
@@ -212,29 +256,33 @@ void main() {
 
   test('JSON roundtrip replaces catalog, rejects malformed input, reset restores builtins', () async {
     final repo = MemoryUserTopics();
-    final catalog = TopicCatalog(userTopicsRepository: repo);
-    await catalog.load();
+    final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
+    await _load(catalog);
     final original = catalog.topicById('frontend')!;
-    await catalog.addUserTopic('Docker', 'Containers', [
-      ('Image?', 'A template.'),
-    ]);
-    final json = catalog.exportJson();
-    await catalog.importJson(json);
+    expect(
+      (await catalog.createTopic('Docker', 'Containers', [
+        ('Image?', 'A template.'),
+      ])).isSuccess,
+      isTrue,
+    );
+    final json = _exportCatalog(catalog);
+    await _importCatalog(catalog, json);
     expect(catalog.topics.length, 11);
     expect(catalog.topics.first.title, 'Frontend');
     expect(
       catalog.topics.first.questions.first.prompt,
       original.questions.first.prompt,
     );
-    final before = catalog.exportJson();
+    final before = _exportCatalog(catalog);
     await expectLater(
-      catalog.importJson(
+      _importCatalog(
+        catalog,
         '{"version":1,"topics":[{"title":"X","description":"D","questions":[{"prompt":"P"}]}]}',
       ),
       throwsFormatException,
     );
-    expect(catalog.exportJson(), before);
-    await catalog.reset();
+    expect(_exportCatalog(catalog), before);
+    expect((await catalog.resetCatalog()).isSuccess, isTrue);
     expect(catalog.topics.length, 10);
     expect(
       catalog.topicById('frontend')!.questions.length,
@@ -243,30 +291,35 @@ void main() {
     expect(repo.stored, isEmpty);
     expect(repo.extraStored, isEmpty);
     expect(repo.overridesStored, isEmpty);
-    final reloaded = TopicCatalog(userTopicsRepository: repo);
-    await reloaded.load();
+    final reloaded = CatalogRepositoryImpl(userTopicsRepository: repo);
+    await _load(reloaded);
     expect(reloaded.topics.length, 10);
   });
 
   test('exporting a topic without description imports back fine', () async {
-    final catalog = TopicCatalog();
-    await catalog.addUserTopic('Docker', '', [('Image?', 'A template.')]);
-    final json = catalog.exportJson();
-    final restored = TopicCatalog();
-    await restored.importJson(json);
+    final catalog = CatalogRepositoryImpl();
+    expect(
+      (await catalog.createTopic('Docker', '', [
+        ('Image?', 'A template.'),
+      ])).isSuccess,
+      isTrue,
+    );
+    final json = _exportCatalog(catalog);
+    final restored = CatalogRepositoryImpl();
+    await _importCatalog(restored, json);
     expect(restored.topics.last.description, isEmpty);
     expect(restored.topics.last.questions.single.prompt, 'Image?');
   });
 
-  test('addUserTopic builds unique u-prefixed ids and persists', () async {
+  test('createTopic builds unique u-prefixed ids and persists', () async {
     final repo = MemoryUserTopics();
-    final catalog = TopicCatalog(userTopicsRepository: repo);
-    await catalog.load();
+    final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
+    await _load(catalog);
 
-    final added = await catalog.addUserTopic('Docker', 'Container basics', [
+    final added = (await catalog.createTopic('Docker', 'Container basics', [
       ('What is an image?', 'A filesystem template.'),
       ('How is a container different from a VM?', 'A shared kernel.'),
-    ]);
+    ])).valueOrNull!;
 
     expect(added.questions.first.id, isNot(added.id));
     expect(catalog.topics.first.id, 'frontend');
@@ -298,8 +351,8 @@ void main() {
       },
       {'broken': true},
     ];
-    final catalog = TopicCatalog(userTopicsRepository: repo);
-    await catalog.load();
+    final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
+    await _load(catalog);
 
     expect(catalog.topicById('u123_t0'), isNotNull);
     final topic = catalog.topicById('u123_t0')!;
@@ -309,17 +362,20 @@ void main() {
   });
 
   test(
-    'addQuestionsToTopic extends a built-in topic and persists extras',
+    'appendQuestions extends a built-in topic and persists extras',
     () async {
       final repo = MemoryUserTopics();
-      final catalog = TopicCatalog(userTopicsRepository: repo);
-      await catalog.load();
+      final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
+      await _load(catalog);
       final before = catalog.topicById('frontend')!;
 
-      await catalog.addQuestionsToTopic('frontend', [
-        ('A new question?', 'A new answer.'),
-        ('Another question?', 'Another answer.'),
-      ]);
+      expect(
+        (await catalog.appendQuestions('frontend', [
+          ('A new question?', 'A new answer.'),
+          ('Another question?', 'Another answer.'),
+        ])).isSuccess,
+        isTrue,
+      );
 
       final merged = catalog.topicById('frontend')!;
       expect(merged.questions, hasLength(before.questions.length + 2));
@@ -331,8 +387,8 @@ void main() {
 
       expect(repo.extraStored['frontend'], hasLength(2));
 
-      final second = TopicCatalog(userTopicsRepository: repo);
-      await second.load();
+      final second = CatalogRepositoryImpl(userTopicsRepository: repo);
+      await _load(second);
       expect(
         second.topicById('frontend')!.questions,
         hasLength(before.questions.length + 2),
@@ -344,16 +400,19 @@ void main() {
     'overrides edit built-in questions and topics, and delete questions',
     () async {
       final repo = MemoryUserTopics();
-      final catalog = TopicCatalog(userTopicsRepository: repo);
-      await catalog.load();
+      final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
+      await _load(catalog);
 
       final frontendBefore = catalog.topicById('frontend')!;
       final builtinPrompt = frontendBefore.questions.first.prompt;
 
-      await catalog.updateQuestion(
-        'fe-1',
-        'An edited question',
-        'An edited answer',
+      expect(
+        (await catalog.editQuestion(
+          'fe-1',
+          'An edited question',
+          'An edited answer',
+        )).isSuccess,
+        isTrue,
       );
       final frontend = catalog.topicById('frontend')!;
       final edited = frontend.questions.firstWhere((q) => q.id == 'fe-1');
@@ -375,20 +434,30 @@ void main() {
           .firstWhere((t) => t.id == 'frontend')
           .questions
           .firstWhere((q) => q.id == 'fe-1');
-      await catalog.updateQuestion(
-        'fe-1',
-        baseQuestion.prompt,
-        baseQuestion.answer,
+      expect(
+        (await catalog.editQuestion(
+          'fe-1',
+          baseQuestion.prompt,
+          baseQuestion.answer,
+        )).isSuccess,
+        isTrue,
       );
       final editsAfter = repo.overridesStored['questionEdits'] as Map?;
       expect(editsAfter?['fe-1'], isNull);
 
-      await catalog.deleteQuestion('fe-2');
+      expect((await catalog.removeQuestion('fe-2')).isSuccess, isTrue);
       final afterDelete = catalog.topicById('frontend')!;
       expect(afterDelete.questions.map((q) => q.id), isNot(contains('fe-2')));
       expect(repo.overridesStored['deletedQuestionIds'], contains('fe-2'));
 
-      await catalog.updateTopicMeta('frontend', 'Frontend (edited)', 'Updated');
+      expect(
+        (await catalog.editTopic(
+          'frontend',
+          'Frontend (edited)',
+          'Updated',
+        )).isSuccess,
+        isTrue,
+      );
       expect(catalog.topicById('frontend')!.title, 'Frontend (edited)');
       expect(repo.overridesStored['topicEdits'], isNotNull);
     },
@@ -396,25 +465,34 @@ void main() {
 
   test('overrides apply to questions added to a built-in topic', () async {
     final repo = MemoryUserTopics();
-    final catalog = TopicCatalog(userTopicsRepository: repo);
-    await catalog.load();
+    final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
+    await _load(catalog);
 
-    await catalog.addQuestionsToTopic('frontend', [
-      ('An extra cache question', 'An extra cache answer.'),
-    ]);
+    expect(
+      (await catalog.appendQuestions('frontend', [
+        ('An extra cache question', 'An extra cache answer.'),
+      ])).isSuccess,
+      isTrue,
+    );
     final withExtra = catalog.topicById('frontend')!;
     expect(withExtra.questions.last.prompt, 'An extra cache question');
 
-    await catalog.updateQuestion(
-      withExtra.questions.last.id,
-      'An edited extra question',
-      'An edited extra answer.',
+    expect(
+      (await catalog.editQuestion(
+        withExtra.questions.last.id,
+        'An edited extra question',
+        'An edited extra answer.',
+      )).isSuccess,
+      isTrue,
     );
     final merged = catalog.topicById('frontend')!;
     expect(merged.questions.last.prompt, 'An edited extra question');
     expect(merged.questions.last.answer, 'An edited extra answer.');
 
-    await catalog.deleteQuestion(merged.questions.last.id);
+    expect(
+      (await catalog.removeQuestion(merged.questions.last.id)).isSuccess,
+      isTrue,
+    );
     final afterDelete = catalog.topicById('frontend')!;
     expect(
       afterDelete.questions.map((q) => q.prompt),
@@ -424,16 +502,19 @@ void main() {
 
   test('editing a user question writes straight into the topic', () async {
     final repo = MemoryUserTopics();
-    final catalog = TopicCatalog(userTopicsRepository: repo);
-    await catalog.load();
-    final created = await catalog.addUserTopic('My topic', '', [
+    final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
+    await _load(catalog);
+    final created = (await catalog.createTopic('My topic', '', [
       ('Question before the edit', 'Answer before the edit'),
-    ]);
+    ])).valueOrNull!;
 
-    await catalog.updateQuestion(
-      created.questions.first.id,
-      'Question after the edit',
-      'Answer after the edit',
+    expect(
+      (await catalog.editQuestion(
+        created.questions.first.id,
+        'Question after the edit',
+        'Answer after the edit',
+      )).isSuccess,
+      isTrue,
     );
 
     final stored = repo.stored.single;
@@ -447,13 +528,18 @@ void main() {
 
   test('knownQuestionIds covers catalog questions and extras', () async {
     final repo = MemoryUserTopics();
-    final catalog = TopicCatalog(userTopicsRepository: repo);
-    await catalog.load();
+    final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
+    await _load(catalog);
 
     final known = catalog.knownQuestionIds;
     expect(known, contains('fe-1'));
 
-    await catalog.addQuestionsToTopic('frontend', [('One more', 'Yes')]);
+    expect(
+      (await catalog.appendQuestions('frontend', [
+        ('One more', 'Yes'),
+      ])).isSuccess,
+      isTrue,
+    );
     final frontend = catalog.topicById('frontend')!;
     final addedId = frontend.questions.last.id;
     expect(catalog.knownQuestionIds, contains(addedId));
@@ -461,13 +547,21 @@ void main() {
 
   test('two appends into one topic accumulate without duplicates', () async {
     final repo = MemoryUserTopics();
-    final catalog = TopicCatalog(userTopicsRepository: repo);
-    await catalog.load();
+    final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
+    await _load(catalog);
 
-    await catalog.addQuestionsToTopic('frontend', [('First pair', 'Answer 1')]);
-    await catalog.addQuestionsToTopic('frontend', [
-      ('Second pair', 'Answer 2'),
-    ]);
+    expect(
+      (await catalog.appendQuestions('frontend', [
+        ('First pair', 'Answer 1'),
+      ])).isSuccess,
+      isTrue,
+    );
+    expect(
+      (await catalog.appendQuestions('frontend', [
+        ('Second pair', 'Answer 2'),
+      ])).isSuccess,
+      isTrue,
+    );
 
     final merged = catalog.topicById('frontend')!;
     final prompts = merged.questions.map((q) => q.prompt).toList();
@@ -478,53 +572,70 @@ void main() {
     expect(repo.extraStored['frontend'], hasLength(2));
   });
 
-  test('addQuestionsToTopic in a user topic keeps original questions and skips extras', () async {
-    final repo = MemoryUserTopics();
-    final catalog = TopicCatalog(userTopicsRepository: repo);
-    await catalog.load();
-    final created = await catalog.addUserTopic('My topic', '', [
-      ('Original question', 'Original answer'),
-    ]);
+  test(
+    'appendQuestions in a user topic keeps original questions and skips extras',
+    () async {
+      final repo = MemoryUserTopics();
+      final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
+      await _load(catalog);
+      final created = (await catalog.createTopic('My topic', '', [
+        ('Original question', 'Original answer'),
+      ])).valueOrNull!;
 
-    await catalog.addQuestionsToTopic(created.id, [
-      ('Added question', 'Added answer'),
-    ]);
+      expect(
+        (await catalog.appendQuestions(created.id, [
+          ('Added question', 'Added answer'),
+        ])).isSuccess,
+        isTrue,
+      );
 
-    final topic = catalog.topicById(created.id)!;
-    expect(topic.questions, hasLength(2));
-    expect(topic.questions.map((q) => q.prompt), [
-      'Original question',
-      'Added question',
-    ]);
+      final topic = catalog.topicById(created.id)!;
+      expect(topic.questions, hasLength(2));
+      expect(topic.questions.map((q) => q.prompt), [
+        'Original question',
+        'Added question',
+      ]);
 
-    expect(repo.extraStored[created.id], isNull);
+      expect(repo.extraStored[created.id], isNull);
 
-    final second = TopicCatalog(userTopicsRepository: repo);
-    await second.load();
-    final restored = second.topicById(created.id)!;
-    expect(restored.questions.map((q) => q.prompt), [
-      'Original question',
-      'Added question',
-    ]);
-  });
+      final second = CatalogRepositoryImpl(userTopicsRepository: repo);
+      await _load(second);
+      final restored = second.topicById(created.id)!;
+      expect(restored.questions.map((q) => q.prompt), [
+        'Original question',
+        'Added question',
+      ]);
+    },
+  );
 
   test(
     'addJson appends to built-in, extends user topic and creates new one',
     () async {
       final repo = MemoryUserTopics();
-      final catalog = TopicCatalog(userTopicsRepository: repo);
-      await catalog.load();
-      final docker = await catalog.addUserTopic('Docker', 'Container basics', [
+      final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
+      await _load(catalog);
+      final docker = (await catalog.createTopic('Docker', 'Container basics', [
         ('Original docker question', 'Original docker answer'),
-      ]);
-      await catalog.addQuestionsToTopic('frontend', [
-        ('Pre-existing extra', 'Pre-existing extra answer'),
-      ]);
-      await catalog.updateQuestion('fe-1', 'Edited prompt', 'Edited answer');
+      ])).valueOrNull!;
+      expect(
+        (await catalog.appendQuestions('frontend', [
+          ('Pre-existing extra', 'Pre-existing extra answer'),
+        ])).isSuccess,
+        isTrue,
+      );
+      expect(
+        (await catalog.editQuestion(
+          'fe-1',
+          'Edited prompt',
+          'Edited answer',
+        )).isSuccess,
+        isTrue,
+      );
       final frontendBefore = catalog.topicById('frontend')!;
       final dockerBefore = catalog.topicById(docker.id)!;
 
-      await catalog.addJson(
+      await _mergeCatalog(
+        catalog,
         '{"version":1,"topics":['
         '{"title":"  frontend  ","description":"Ignored","questions":['
         '{"id":"ignored-input-id","prompt":"Appended to built-in","answer":"Yes"}]},'
@@ -572,8 +683,8 @@ void main() {
       expect(catalog.topicById('javascript'), isNotNull);
 
       // Everything survives a reload into a fresh catalog.
-      final reloaded = TopicCatalog(userTopicsRepository: repo);
-      await reloaded.load();
+      final reloaded = CatalogRepositoryImpl(userTopicsRepository: repo);
+      await _load(reloaded);
       final restoredFrontend = reloaded.topicById('frontend')!;
       expect(
         restoredFrontend.questions,
@@ -597,10 +708,11 @@ void main() {
     'addJson handles duplicate titles sequentially against live catalog',
     () async {
       final repo = MemoryUserTopics();
-      final catalog = TopicCatalog(userTopicsRepository: repo);
-      await catalog.load();
+      final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
+      await _load(catalog);
 
-      await catalog.addJson(
+      await _mergeCatalog(
+        catalog,
         '{"version":1,"topics":['
         '{"title":"Docker","description":"First","questions":['
         '{"prompt":"Q1","answer":"A1"}]},'
@@ -628,32 +740,43 @@ void main() {
     'addJson rejects invalid JSON without touching catalog or storage',
     () async {
       final repo = MemoryUserTopics();
-      final catalog = TopicCatalog(userTopicsRepository: repo);
-      await catalog.load();
-      await catalog.addUserTopic('Docker', '', [('Q', 'A')]);
-      await catalog.addQuestionsToTopic('frontend', [
-        ('Extra', 'Extra answer'),
-      ]);
-      final beforeExport = catalog.exportJson();
+      final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
+      await _load(catalog);
+      expect(
+        (await catalog.createTopic('Docker', '', [('Q', 'A')])).isSuccess,
+        isTrue,
+      );
+      expect(
+        (await catalog.appendQuestions('frontend', [
+          ('Extra', 'Extra answer'),
+        ])).isSuccess,
+        isTrue,
+      );
+      final beforeExport = _exportCatalog(catalog);
       final beforeStored = List.of(repo.stored);
       final beforeExtra = Map.of(repo.extraStored);
       final beforeOverrides = Map.of(repo.overridesStored);
 
       await expectLater(
-        catalog.addJson(
+        _mergeCatalog(
+          catalog,
           '{"version":1,"topics":[{"title":"X","description":"D","questions":[{"prompt":"P"}]}]}',
         ),
         throwsFormatException,
       );
-      await expectLater(catalog.addJson('not json'), throwsFormatException);
       await expectLater(
-        catalog.addJson(
+        _mergeCatalog(catalog, 'not json'),
+        throwsFormatException,
+      );
+      await expectLater(
+        _mergeCatalog(
+          catalog,
           '{"version":2,"topics":[{"title":"X","description":"D","questions":[{"prompt":"P","answer":"A"}]}]}',
         ),
         throwsFormatException,
       );
 
-      expect(catalog.exportJson(), beforeExport);
+      expect(_exportCatalog(catalog), beforeExport);
       expect(repo.stored, beforeStored);
       expect(repo.extraStored, beforeExtra);
       expect(repo.overridesStored, beforeOverrides);
@@ -671,9 +794,9 @@ void main() {
 
     test('preserves topic and question IDs so progress stays valid', () async {
       final repo = MemoryUserTopics();
-      final catalog = TopicCatalog(userTopicsRepository: repo);
-      await catalog.load();
-      await catalog.restoreJson(payload);
+      final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
+      await _load(catalog);
+      await _restoreCatalog(catalog, payload);
       final topic = catalog.topicById('topic-1');
       expect(topic, isNotNull);
       expect(topic!.title, 'Docker');
@@ -685,30 +808,35 @@ void main() {
 
     test('persists IDs so a reload keeps them', () async {
       final repo = MemoryUserTopics();
-      final catalog = TopicCatalog(userTopicsRepository: repo);
-      await catalog.load();
-      await catalog.restoreJson(payload);
-      final reloaded = TopicCatalog(userTopicsRepository: repo);
-      await reloaded.load();
+      final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
+      await _load(catalog);
+      await _restoreCatalog(catalog, payload);
+      final reloaded = CatalogRepositoryImpl(userTopicsRepository: repo);
+      await _load(reloaded);
       expect(reloaded.topicById('topic-1')!.questions.single.id, 'q-image');
     });
 
     test('an empty topics list clears user topics', () async {
       final repo = MemoryUserTopics();
-      final catalog = TopicCatalog(userTopicsRepository: repo);
-      await catalog.load();
-      await catalog.addUserTopic('Docker', '', [('Image?', 'A template.')]);
-      await catalog.restoreJson('{"version":1,"topics":[]}');
+      final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
+      await _load(catalog);
+      expect(
+        (await catalog.createTopic('Docker', '', [
+          ('Image?', 'A template.'),
+        ])).isSuccess,
+        isTrue,
+      );
+      await _restoreCatalog(catalog, '{"version":1,"topics":[]}');
       expect(catalog.topics.where((topic) => topic.title == 'Docker'), isEmpty);
       expect(repo.stored, isEmpty);
     });
 
     test('rejects duplicate, empty or missing IDs without changes', () async {
       final repo = MemoryUserTopics();
-      final catalog = TopicCatalog(userTopicsRepository: repo);
-      await catalog.load();
-      await catalog.restoreJson(payload);
-      final before = catalog.exportJson();
+      final catalog = CatalogRepositoryImpl(userTopicsRepository: repo);
+      await _load(catalog);
+      await _restoreCatalog(catalog, payload);
+      final before = _exportCatalog(catalog);
       final beforeStored = List.of(repo.stored);
 
       const duplicateTopic =
@@ -735,10 +863,26 @@ void main() {
         emptyId,
         missingQuestionId,
       ]) {
-        await expectLater(catalog.restoreJson(source), throwsFormatException);
+        await expectLater(
+          _restoreCatalog(catalog, source),
+          throwsFormatException,
+        );
       }
-      expect(catalog.exportJson(), before);
+      expect(_exportCatalog(catalog), before);
       expect(repo.stored, beforeStored);
     });
+  });
+
+  test('built-in catalog has 10 topics x 12 questions with unique ids', () {
+    final ids = <String>{};
+    expect(questionCatalog.length, 10);
+    for (final topic in questionCatalog) {
+      expect(topic.questions.length, 12);
+      for (final question in topic.questions) {
+        expect(ids.add(question.id), isTrue);
+        expect(question.prompt.trim(), isNotEmpty);
+        expect(question.answer.trim(), isNotEmpty);
+      }
+    }
   });
 }

@@ -1,17 +1,27 @@
 import 'dart:async';
 
-import 'package:devmate/data/chat_history_repository.dart';
-import 'package:devmate/data/llm_chat_provider.dart';
-import 'package:devmate/data/llm_settings.dart';
-import 'package:devmate/data/progress_repository.dart';
-import 'package:devmate/data/topic_catalog.dart';
+import 'package:devmate/core/design_system/design_system.dart';
+import 'package:devmate/core/errors/app_failure.dart';
+import 'package:devmate/core/result/result.dart';
+import 'package:devmate/features/ai_settings/data/repositories/llm_settings_repository.dart';
+import 'package:devmate/features/ai_settings/domain/repositories/ai_settings_repository.dart';
+import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
+import 'package:devmate/features/chat/data/datasources/llm_chat_provider.dart';
+import 'package:devmate/features/chat/data/repositories/chat_reply_parser_impl.dart';
+import 'package:devmate/features/chat/data/repositories/chat_session_factory_impl.dart';
+import 'package:devmate/features/chat/domain/entities/chat_context.dart';
+import 'package:devmate/features/chat/domain/repositories/chat_reply_parser.dart';
+import 'package:devmate/features/chat/domain/repositories/chat_session_factory.dart';
+import 'package:devmate/features/chat/presentation/cubit/chat_cubit.dart';
+import 'package:devmate/features/chat/presentation/screens/chat_screen.dart';
+import 'package:devmate/features/chat_history/data/repositories/chat_history_repository.dart';
+import 'package:devmate/features/chat_history/domain/entities/chat_message.dart';
+import 'package:devmate/features/chat_history/domain/entities/chat_summary.dart';
+import 'package:devmate/features/chat_history/domain/repositories/chat_history_access.dart';
 import 'package:devmate/l10n/app_localizations.dart';
-import 'package:devmate/router.dart';
-import 'package:devmate/ui/chat_screen.dart';
-import 'package:devmate/ui/design_system.dart';
-import 'package:devmate/ui/training_view_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,7 +30,52 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sembast/sembast_memory.dart';
 import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 
+import '../support/fake_progress_repository.dart';
 import '../support/memory_secure_storage.dart';
+import '../support/test_app.dart';
+import '../support/test_chat_session.dart';
+
+class _UnusedChatHistory implements ChatHistoryAccess {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+Widget _chatScreen({
+  required String title,
+  ChatContext chatContext = const NewTopicCreationContext(),
+  required String systemPrompt,
+  required AiSettingsRepository settingsRepository,
+  required ChatSessionFactory sessionFactory,
+  required ChatReplyParser replyParser,
+  required String intro,
+  List<String> suggestions = const [],
+  String? initialQuestion,
+  String? initialInput,
+  ChatHistoryAccess? historyRepository,
+}) {
+  final catalog = CatalogRepositoryImpl(baseTopics: []);
+  final progress = FakeProgressRepository();
+  return BlocProvider(
+    create: (_) => ChatCubit(
+      ChatCubitParameters(context: chatContext, systemPrompt: systemPrompt),
+      settingsRepository: settingsRepository,
+      sessionFactory: sessionFactory,
+      catalog: catalog,
+      catalogEditor: catalog,
+      progress: progress,
+      answerRecorder: progress,
+      historyRepository: historyRepository ?? _UnusedChatHistory(),
+      replyParser: replyParser,
+    )..loadSettings(),
+    child: ChatScreen(
+      title: title,
+      intro: intro,
+      suggestions: suggestions,
+      initialQuestion: initialQuestion,
+      initialInput: initialInput,
+    ),
+  );
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -33,24 +88,53 @@ void main() {
   LlmSettingsRepository repoWith(FlutterSecureStorage storage) =>
       LlmSettingsRepository(storage: storage);
 
-  testWidgets('chat CTA opens the AI settings section and reloads on return', (
+  testWidgets('settings read failures are localized and hide raw diagnostics', (
     tester,
   ) async {
-    final model = TrainingViewModel(
-      _MemoryProgressRepository(),
-      catalogRepository: TopicCatalog(),
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: _chatScreen(
+          replyParser: const ChatReplyParserImpl(),
+          title: 'AI',
+          systemPrompt: 'sys',
+          intro: 'Intro',
+          settingsRepository: repoWith(_ThrowingSettingsStorage()),
+          sessionFactory: const ChatSessionFactoryImpl(),
+        ),
+      ),
     );
+    await tester.pumpAndSettle();
 
-    unawaited(model.load());
-    final router = createRouter(
-      model,
-      LlmSettingsRepository(storage: MemorySecureStorage()),
-      TopicCatalog(),
-      chatHistory: ChatHistoryRepository(
+    expect(
+      find.text(
+        'Could not load chat settings. Check your settings and try again.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('sensitive-sentinel'), findsNothing);
+  });
+
+  testAppWidgets('chat CTA opens the AI settings section and reloads on return', (
+    tester,
+    harness,
+  ) async {
+    final catalog = CatalogRepositoryImpl();
+    final progress = FakeProgressRepository();
+    await progress.load();
+    await harness.createApp(
+      catalog: catalog,
+      progressRepository: progress,
+      aiSettingsRepository: LlmSettingsRepository(
+        storage: MemorySecureStorage(),
+      ),
+      chatHistoryRepository: ChatHistoryRepository(
         openDatabase: () => databaseFactoryMemory.openDatabase('chat-cta-test'),
       ),
     );
-    addTearDown(router.dispose);
+    final router = harness.app.router;
     await tester.pumpWidget(
       MaterialApp.router(
         theme: devmateTheme(),
@@ -61,7 +145,13 @@ void main() {
       ),
     );
     unawaited(router.push('/chat/free'));
-    await tester.pumpAndSettle();
+    // Let history load before settling: an empty history automatically creates
+    // a chat, and its in-flight spinner intentionally keeps scheduling frames.
+    await tester.pump();
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pump();
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 100)),
     );
@@ -109,12 +199,15 @@ void main() {
         routes: [
           GoRoute(
             path: '/chat',
-            builder: (context, _) => ChatScreen(
+            builder: (context, _) => _chatScreen(
+              replyParser: const ChatReplyParserImpl(),
               title: 'AI',
               systemPrompt: 'sys',
               intro: 'Intro',
               settingsRepository: repoWith(configuredStorage),
-              sessionFactory: (_, _) => _FakeSession('Reply'),
+              sessionFactory: TestSessionFactory(
+                (_, _) => _FakeSession('Reply'),
+              ),
             ),
           ),
           GoRoute(
@@ -165,13 +258,15 @@ void main() {
         routes: [
           GoRoute(
             path: '/chat',
-            builder: (context, _) => ChatScreen(
+            builder: (context, _) => _chatScreen(
+              replyParser: const ChatReplyParserImpl(),
               title: 'AI',
               systemPrompt: 'sys',
               intro: 'Intro',
               settingsRepository: repoWith(configuredStorage),
-              sessionFactory: (_, _) =>
-                  creations++ == 0 ? active : _FakeSession('New'),
+              sessionFactory: TestSessionFactory(
+                (_, _) => creations++ == 0 ? active : _FakeSession('New'),
+              ),
             ),
           ),
           GoRoute(
@@ -223,14 +318,15 @@ void main() {
           locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: ChatScreen(
+          home: _chatScreen(
+            replyParser: const ChatReplyParserImpl(),
             title: 'Question 1',
             systemPrompt: 'sys',
             intro: 'Intro',
             settingsRepository: repoWith(configuredStorage),
             initialQuestion: 'What is a widget?',
             initialInput: 'My draft answer',
-            sessionFactory: (_, _) => session,
+            sessionFactory: TestSessionFactory((_, _) => session),
           ),
         ),
       );
@@ -257,11 +353,13 @@ void main() {
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: ChatScreen(
+        home: _chatScreen(
+          replyParser: const ChatReplyParserImpl(),
           title: 'AI',
           systemPrompt: 'sys',
           intro: 'Intro',
           settingsRepository: repo,
+          sessionFactory: const ChatSessionFactoryImpl(),
         ),
       ),
     );
@@ -280,12 +378,13 @@ void main() {
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: ChatScreen(
+        home: _chatScreen(
+          replyParser: const ChatReplyParserImpl(),
           title: 'AI',
           systemPrompt: 'sys',
           intro: 'Intro',
           settingsRepository: repoWith(configuredStorage),
-          sessionFactory: (_, _) => session,
+          sessionFactory: TestSessionFactory((_, _) => session),
         ),
       ),
     );
@@ -338,12 +437,13 @@ void main() {
             locale: const Locale('en'),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
-            home: ChatScreen(
+            home: _chatScreen(
+              replyParser: const ChatReplyParserImpl(),
               title: 'AI',
               systemPrompt: 'sys',
               intro: 'Intro',
               settingsRepository: repoWith(configuredStorage),
-              sessionFactory: (_, _) => session,
+              sessionFactory: TestSessionFactory((_, _) => session),
             ),
           ),
         );
@@ -401,11 +501,13 @@ void main() {
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: ChatScreen(
+        home: _chatScreen(
+          replyParser: const ChatReplyParserImpl(),
           title: 'AI',
           systemPrompt: 'sys',
           intro: 'Intro',
           settingsRepository: repoWith(configuredStorage),
+          sessionFactory: const ChatSessionFactoryImpl(),
         ),
       ),
     );
@@ -441,12 +543,15 @@ void main() {
             locale: const Locale('en'),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
-            home: ChatScreen(
+            home: _chatScreen(
+              replyParser: const ChatReplyParserImpl(),
               title: 'AI',
               systemPrompt: 'sys',
               intro: 'Intro',
               settingsRepository: repoWith(configuredStorage),
-              sessionFactory: (_, _) => _FakeSession(reply, splitChunks: false),
+              sessionFactory: TestSessionFactory(
+                (_, _) => _FakeSession(reply, splitChunks: false),
+              ),
             ),
           ),
         );
@@ -484,12 +589,15 @@ void main() {
             locale: const Locale('en'),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
-            home: ChatScreen(
+            home: _chatScreen(
+              replyParser: const ChatReplyParserImpl(),
               title: 'AI',
               systemPrompt: 'sys',
               intro: 'Intro',
               settingsRepository: repoWith(configuredStorage),
-              sessionFactory: (_, _) => _FakeSession(reply, splitChunks: false),
+              sessionFactory: TestSessionFactory(
+                (_, _) => _FakeSession(reply, splitChunks: false),
+              ),
             ),
           ),
         );
@@ -534,13 +642,15 @@ void main() {
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: ChatScreen(
+        home: _chatScreen(
+          replyParser: const ChatReplyParserImpl(),
           title: 'AI',
           systemPrompt: 'sys',
           intro: 'Intro',
           settingsRepository: repoWith(configuredStorage),
           historyRepository: history,
-          chatId: 'chat',
+          sessionFactory: const ChatSessionFactoryImpl(),
+          chatContext: const FreeConversationContext(chatId: 'chat'),
         ),
       ),
     );
@@ -567,6 +677,44 @@ void main() {
     expect(find.text('Could not save this conversation'), findsOneWidget);
   });
 
+  testWidgets(
+    'provider failures show localized errors without raw diagnostics or a save notice',
+    (tester) async {
+      final session = _ErroringSession();
+      final repo = repoWith(configuredStorage);
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: _chatScreen(
+            replyParser: const ChatReplyParserImpl(),
+            title: 'AI',
+            systemPrompt: 'sys',
+            intro: 'Intro',
+            settingsRepository: repo,
+            sessionFactory: TestSessionFactory((_, _) => session),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), 'hello');
+      await tester.pump();
+      await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+      await tester.pumpAndSettle();
+
+      // The typed error kind renders its localized explanation...
+      expect(find.textContaining('Key rejected (401)'), findsWidgets);
+      // ...never the raw provider diagnostic...
+      expect(find.textContaining('raw provider diagnostic'), findsNothing);
+      expect(find.textContaining('provider outage'), findsNothing);
+      // ...and a provider failure is not misreported as a history save error.
+      expect(find.text('Could not save this conversation'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('model JSON reply renders as a readable list', (tester) async {
     const reply =
         '{"questions":[{"prompt":"What is a commit?",'
@@ -578,12 +726,13 @@ void main() {
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: ChatScreen(
+        home: _chatScreen(
+          replyParser: const ChatReplyParserImpl(),
           title: 'AI',
           systemPrompt: 'sys',
           intro: 'Intro',
           settingsRepository: repo,
-          sessionFactory: (_, _) => session,
+          sessionFactory: TestSessionFactory((_, _) => session),
         ),
       ),
     );
@@ -610,12 +759,13 @@ void main() {
           locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: ChatScreen(
+          home: _chatScreen(
+            replyParser: const ChatReplyParserImpl(),
             title: 'AI',
             systemPrompt: 'sys',
             intro: 'Intro',
             settingsRepository: repo,
-            sessionFactory: (_, _) => session,
+            sessionFactory: TestSessionFactory((_, _) => session),
           ),
         ),
       );
@@ -649,12 +799,13 @@ void main() {
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: ChatScreen(
+        home: _chatScreen(
+          replyParser: const ChatReplyParserImpl(),
           title: 'AI',
           systemPrompt: 'sys',
           intro: 'Intro',
           settingsRepository: repoWith(configuredStorage),
-          sessionFactory: (_, _) => session,
+          sessionFactory: TestSessionFactory((_, _) => session),
         ),
       ),
     );
@@ -703,12 +854,13 @@ void main() {
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: ChatScreen(
+        home: _chatScreen(
+          replyParser: const ChatReplyParserImpl(),
           title: 'AI',
           systemPrompt: 'sys',
           intro: 'Intro',
           settingsRepository: repoWith(configuredStorage),
-          sessionFactory: (_, _) => session,
+          sessionFactory: TestSessionFactory((_, _) => session),
         ),
       ),
     );
@@ -737,12 +889,13 @@ void main() {
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: ChatScreen(
+        home: _chatScreen(
+          replyParser: const ChatReplyParserImpl(),
           title: 'AI',
           systemPrompt: 'sys',
           intro: 'Intro',
           settingsRepository: repoWith(configuredStorage),
-          sessionFactory: (_, _) => session,
+          sessionFactory: TestSessionFactory((_, _) => session),
         ),
       ),
     );
@@ -782,12 +935,13 @@ void main() {
           locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: ChatScreen(
+          home: _chatScreen(
+            replyParser: const ChatReplyParserImpl(),
             title: 'AI',
             systemPrompt: 'sys',
             intro: 'Intro',
             settingsRepository: repoWith(configuredStorage),
-            sessionFactory: (_, _) => session,
+            sessionFactory: TestSessionFactory((_, _) => session),
           ),
         ),
       );
@@ -823,12 +977,13 @@ void main() {
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: ChatScreen(
+        home: _chatScreen(
+          replyParser: const ChatReplyParserImpl(),
           title: 'AI',
           systemPrompt: 'sys',
           intro: 'Intro',
           settingsRepository: repoWith(configuredStorage),
-          sessionFactory: (_, _) => session,
+          sessionFactory: TestSessionFactory((_, _) => session),
         ),
       ),
     );
@@ -863,12 +1018,13 @@ void main() {
           locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: ChatScreen(
+          home: _chatScreen(
+            replyParser: const ChatReplyParserImpl(),
             title: 'AI',
             systemPrompt: 'sys',
             intro: 'Intro',
             settingsRepository: repoWith(configuredStorage),
-            sessionFactory: (_, _) => session,
+            sessionFactory: TestSessionFactory((_, _) => session),
           ),
         ),
       );
@@ -906,12 +1062,13 @@ void main() {
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: ChatScreen(
+        home: _chatScreen(
+          replyParser: const ChatReplyParserImpl(),
           title: 'AI',
           systemPrompt: 'sys',
           intro: 'Intro',
           settingsRepository: repoWith(configuredStorage),
-          sessionFactory: (_, _) => session,
+          sessionFactory: TestSessionFactory((_, _) => session),
         ),
       ),
     );
@@ -954,12 +1111,13 @@ void main() {
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: ChatScreen(
+        home: _chatScreen(
+          replyParser: const ChatReplyParserImpl(),
           title: 'AI',
           systemPrompt: 'sys',
           intro: 'Intro',
           settingsRepository: repoWith(configuredStorage),
-          sessionFactory: (_, _) => session,
+          sessionFactory: TestSessionFactory((_, _) => session),
         ),
       ),
     );
@@ -1030,7 +1188,7 @@ class _TestUrlLauncher extends UrlLauncherPlatform {
   }
 }
 
-class _ScrollSession extends ChangeNotifier implements ChatSession {
+class _ScrollSession extends ChangeNotifier implements TestLegacySession {
   final _history = <LlmChatMessage>[
     for (var i = 0; i < 28; i++) ...[
       LlmChatMessage(LlmRole.user, 'Archived question $i'),
@@ -1071,7 +1229,7 @@ class _ScrollSession extends ChangeNotifier implements ChatSession {
   }
 }
 
-class _FailingSession extends ChangeNotifier implements ChatSession {
+class _FailingSession extends ChangeNotifier implements TestLegacySession {
   final _history = <LlmChatMessage>[];
   var attempts = 0;
 
@@ -1101,7 +1259,7 @@ class _FailingSession extends ChangeNotifier implements ChatSession {
   }
 }
 
-class _SlowStartSession extends ChangeNotifier implements ChatSession {
+class _SlowStartSession extends ChangeNotifier implements TestLegacySession {
   final List<LlmChatMessage> _history = [];
   Completer<void>? _gate;
 
@@ -1129,33 +1287,59 @@ class _SlowStartSession extends ChangeNotifier implements ChatSession {
   }
 }
 
+class _ThrowingSettingsStorage extends MemorySecureStorage {
+  @override
+  Future<String?> read({
+    required String key,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async => throw PlatformException(
+    code: 'storage-read-failed',
+    message: 'sensitive-sentinel',
+  );
+}
+
 class _FailingChatHistoryRepository extends ChatHistoryRepository {
   @override
-  Future<SavedChat?> get(String id) async =>
-      SavedChat(id: id, title: '', updatedAt: DateTime.now());
+  Future<Result<ChatSummary?>> get(String id) async =>
+      Result.success(ChatSummary(id: id, title: '', updatedAt: DateTime.now()));
 
   @override
-  Future<List<LlmChatMessage>> loadMessages(String id) async => [];
+  Future<Result<List<ChatMessage>>> loadMessages(String id) async =>
+      const Result.success([]);
 
   @override
-  Future<void> saveMessages(String id, List<LlmChatMessage> messages) async {
-    throw StateError('Storage unavailable');
+  Future<Result<void>> saveMessages(
+    String id,
+    List<ChatMessage> messages,
+  ) async => const Result.failure(StorageFailure.write());
+}
+
+class _ErroringSession extends ChangeNotifier implements TestLegacySession {
+  final _history = <LlmChatMessage>[];
+
+  @override
+  List<LlmChatMessage> get history => List.unmodifiable(_history);
+
+  @override
+  Stream<String> sendMessageStream(String prompt, {bool retry = false}) async* {
+    _history
+      ..add(LlmChatMessage(LlmRole.user, prompt))
+      ..add(
+        LlmChatMessage(LlmRole.assistant, '')
+          ..failed = true
+          ..errorKind = LlmErrorKind.keyRejected,
+      );
+    notifyListeners();
+    throw Exception('raw provider diagnostic: api-key=sk-secret-123');
   }
 }
 
-class _MemoryProgressRepository implements ProgressRepository {
-  Map<String, int> scores = {};
-
-  @override
-  Future<Map<String, int>> load() async => {...scores};
-
-  @override
-  Future<void> save(Map<String, int> scores) async {
-    this.scores = {...scores};
-  }
-}
-
-class _FakeSession extends ChangeNotifier implements ChatSession {
+class _FakeSession extends ChangeNotifier implements TestLegacySession {
   _FakeSession(this._reply, {this.splitChunks = true});
 
   final String _reply;

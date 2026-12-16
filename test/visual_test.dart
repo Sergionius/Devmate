@@ -1,25 +1,27 @@
-import 'package:devmate/data/llm_settings.dart';
-import 'package:devmate/data/progress_repository.dart';
-import 'package:devmate/data/question_catalog.dart';
-import 'package:devmate/data/topic_catalog.dart';
+import 'package:devmate/core/design_system/design_system.dart';
+import 'package:devmate/features/ai_settings/data/repositories/llm_settings_repository.dart';
+import 'package:devmate/features/catalog/data/datasources/question_catalog.dart';
+import 'package:devmate/features/catalog/data/repositories/catalog_repository_impl.dart';
+import 'package:devmate/features/chat/data/repositories/chat_reply_parser_impl.dart';
+import 'package:devmate/features/chat/data/repositories/chat_session_factory_impl.dart';
+import 'package:devmate/features/chat/domain/entities/chat_context.dart';
+import 'package:devmate/features/chat/presentation/cubit/chat_cubit.dart';
+import 'package:devmate/features/chat/presentation/screens/chat_screen.dart';
+import 'package:devmate/features/chat_history/data/repositories/chat_history_repository.dart';
+import 'package:devmate/features/home/presentation/cubit/home_cubit.dart';
+import 'package:devmate/features/home/presentation/screens/home_screen.dart';
+import 'package:devmate/features/practice/presentation/cubit/practice_cubit.dart';
+import 'package:devmate/features/practice/presentation/screens/practice_screen.dart';
+import 'package:devmate/features/training/presentation/cubit/topic_cubit.dart';
+import 'package:devmate/features/training/presentation/screens/topic_screen.dart';
 import 'package:devmate/l10n/app_localizations.dart';
-import 'package:devmate/ui/chat_screen.dart';
-import 'package:devmate/ui/design_system.dart';
-import 'package:devmate/ui/home_screen.dart';
-import 'package:devmate/ui/practice_screen.dart';
-import 'package:devmate/ui/topic_screen.dart';
-import 'package:devmate/ui/training_view_model.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:sembast/sembast_memory.dart';
 
+import 'support/fake_progress_repository.dart';
 import 'support/memory_secure_storage.dart';
-
-class _EmptyProgress implements ProgressRepository {
-  @override
-  Future<Map<String, int>> load() async => {};
-  @override
-  Future<void> save(Map<String, int> scores) async {}
-}
 
 void main() {
   Future<void> pumpCompactAtLargerText(
@@ -51,14 +53,13 @@ void main() {
   testWidgets('practice screen fits compact layout at larger text scale', (
     tester,
   ) async {
-    final model = TrainingViewModel(_EmptyProgress());
-    await model.load();
+    final progress = FakeProgressRepository();
     await pumpCompactAtLargerText(
       tester,
-      PracticeScreen(
-        topic: questionCatalog.first,
-        initialIndex: 0,
-        viewModel: model,
+      BlocProvider(
+        create: (_) =>
+            PracticeCubit(questionCatalog.first, 0, progress, progress),
+        child: const PracticeScreen(),
       ),
     );
     expect(find.byKey(const Key('answer-field')), findsOneWidget);
@@ -67,14 +68,13 @@ void main() {
   testWidgets('Done dismisses the answer keyboard without losing the draft', (
     tester,
   ) async {
-    final model = TrainingViewModel(_EmptyProgress());
-    await model.load();
+    final progress = FakeProgressRepository();
     await pumpCompactAtLargerText(
       tester,
-      PracticeScreen(
-        topic: questionCatalog.first,
-        initialIndex: 0,
-        viewModel: model,
+      BlocProvider(
+        create: (_) =>
+            PracticeCubit(questionCatalog.first, 0, progress, progress),
+        child: const PracticeScreen(),
       ),
     );
     final field = find.byKey(const Key('answer-field'));
@@ -93,20 +93,14 @@ void main() {
   testWidgets('home screen fits compact layout at larger text scale', (
     tester,
   ) async {
-    final catalog = TopicCatalog();
-    final model = TrainingViewModel(
-      _EmptyProgress(),
-      catalogRepository: catalog,
-    );
-    await model.load();
+    final catalog = CatalogRepositoryImpl();
+    final progress = FakeProgressRepository();
+    await progress.load();
     await pumpCompactAtLargerText(
       tester,
-      HomeScreen(
-        viewModel: model,
-        catalog: catalog,
-        settingsRepository: LlmSettingsRepository(
-          storage: MemorySecureStorage(),
-        ),
+      BlocProvider(
+        create: (_) => HomeCubit(catalog, catalog, progress)..loadProgress(),
+        child: const HomeScreen(),
       ),
     );
     await tester.scrollUntilVisible(
@@ -126,16 +120,16 @@ void main() {
   testWidgets('topic screen fits compact layout at larger text scale', (
     tester,
   ) async {
-    final catalog = TopicCatalog();
+    final catalog = CatalogRepositoryImpl();
     final topic = catalog.topics.first;
-    final model = TrainingViewModel(
-      _EmptyProgress(),
-      catalogRepository: catalog,
-    );
-    await model.load();
+    final progress = FakeProgressRepository();
+    await progress.load();
     await pumpCompactAtLargerText(
       tester,
-      TopicScreen(topic: topic, viewModel: model, catalog: catalog),
+      BlocProvider(
+        create: (_) => TopicCubit(catalog, progress, progress, topic.id),
+        child: const TopicScreen(),
+      ),
     );
     expect(find.text(topic.title), findsOneWidget);
   });
@@ -147,14 +141,34 @@ void main() {
       ..values['llm.baseUrl'] = 'https://example.com/v1'
       ..values['llm.model'] = 'test-model'
       ..values['llm.apiKey'] = 'test-key';
+    final settings = LlmSettingsRepository(storage: storage);
+    final catalog = CatalogRepositoryImpl();
+    final progress = FakeProgressRepository();
+    final history = ChatHistoryRepository(
+      openDatabase: () => databaseFactoryMemory.openDatabase('visual-chat'),
+    );
     await pumpCompactAtLargerText(
       tester,
-      ChatScreen(
-        title: 'AI',
-        systemPrompt: 'sys',
-        intro: 'Intro',
-        settingsRepository: LlmSettingsRepository(storage: storage),
-        suggestions: const ['First suggestion', 'Second suggestion'],
+      BlocProvider(
+        create: (_) => ChatCubit(
+          const ChatCubitParameters(
+            context: NewTopicCreationContext(),
+            systemPrompt: 'sys',
+          ),
+          settingsRepository: settings,
+          sessionFactory: const ChatSessionFactoryImpl(),
+          catalog: catalog,
+          catalogEditor: catalog,
+          progress: progress,
+          answerRecorder: progress,
+          historyRepository: history,
+          replyParser: const ChatReplyParserImpl(),
+        )..loadSettings(),
+        child: const ChatScreen(
+          title: 'AI',
+          intro: 'Intro',
+          suggestions: ['First suggestion', 'Second suggestion'],
+        ),
       ),
     );
     expect(find.byType(TextField), findsOneWidget);

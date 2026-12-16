@@ -43,6 +43,7 @@
   "vacancyGenerationError": "Couldn't generate questions. Check your connection and try again.",
   "vacancyInvalidReply": "The AI response didn't include a valid list of questions. Try generating again.",
   "vacancySaveError": "Couldn't save the questions. Check the destination and try again.",
+  "vacancyDestinationMissing": "The selected topic is no longer available. Choose another destination.",
   "vacancyInstruction": "Create technical interview practice questions based on the job description. Write in English. Focus on requirements and technologies actually mentioned; do not invent unrelated requirements. Return exactly one JSON object, without Markdown or commentary: title (a short topic title), description (a brief summary), and questions (an array of 4–10 objects, each with a non-empty prompt and answer). Each reference answer should be accurate and 2–4 sentences long. Avoid duplicate questions. If the description is vague, cover only the requirements it explicitly states.",
   "searchTitle": "Search",
   "searchHint": "Search topics and questions",
@@ -63,6 +64,8 @@
   "questionsImported": "Catalog replaced from JSON, progress reset",
   "questionsAppended": "Questions added; existing topics and progress are kept",
   "importFailed": "Failed to import questions",
+  "questionImportPartialFailure": "Import failed. Some catalog data may already have changed.",
+  "questionsExportFailed": "Failed to export questions.",
   "resetProgress": "Reset progress only",
   "resetProgressWarning": "Delete all training results and points? Questions, topics and AI settings will be kept. This action cannot be undone.",
   "resetProgressDone": "Progress reset",
@@ -74,6 +77,7 @@
   "resetWarning": "Delete user topics, questions, edits, progress and AI settings? Built-in questions will return to their original state. This action cannot be undone.",
   "resetDone": "Original state restored",
   "resetFailed": "Failed to complete the reset",
+  "resetPartialFailure": "Reset failed. Some data may already have changed.",
   "cancelAction": "Cancel",
   "agentJsonInstruction": "Agent instruction: create valid JSON without Markdown. The root object must have version set to 1 and a non-empty topics array. Each topic has a non-empty title, a string description (may be empty) and a non-empty questions array. Every question has non-empty prompt and answer. For each topic prepare 4–12 distinct questions; answers should be precise, 2–4 sentences each. Don't include IDs — the app will generate them on import.",
   "shareInstruction": "Share instruction",
@@ -82,6 +86,7 @@
   "importQuestionsFile": "Import from file",
   "fileReadFailed": "Couldn't read the file",
   "backupSectionTitle": "Full backup",
+  "backupExportFailed": "Failed to create the backup.",
   "backupHint": "A single JSON file with your topics, progress, and settings — handy when moving to another device. API keys are never included. Replace everything restores exactly what the file contains. Merge adds topics on top of your current ones: questions that already exist on this device keep their best score, while progress for newly added topics starts fresh. Settings are left untouched.",
   "exportBackup": "Export everything",
   "importBackup": "Import backup",
@@ -98,6 +103,7 @@
   "backupImportedMerge": "Topics added. Existing questions keep their best score; progress for newly added topics starts fresh",
   "backupInvalid": "Not a Devmate backup file",
   "backupImportFailed": "Failed to restore the backup",
+  "backupImportPartialFailure": "Backup restore failed. Some data may already have changed.",
   "pageNotFound": "This page does not exist.",
   "goHome": "Home",
   "aiSettings": "AI settings",
@@ -215,14 +221,7 @@
   "topicChatIntro": "I'll prep you for the interview: explaining, guiding, and checking as we go.",
   "questionChatIntro": "Write your answer or ask a question about it.",
   "chatInputHint": "Ask anything…",
-  "chatSettingsReadError": "Failed to read settings: {error}",
-  "@chatSettingsReadError": {
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
+  "chatSettingsReadError": "Could not load chat settings. Check your settings and try again.",
   "llmKeyRejected": "Key rejected (401). Check the API key in settings.",
   "llmNotFound": "Address or model not found (404). Check the base URL and model name.",
   "llmRateLimited": "Too many requests (429). Wait or check your quota.",
@@ -292,6 +291,8 @@
   "editTopicButton": "Edit",
   "editTopicTitle": "Edit topic",
   "editTopicNameLabel": "Title",
+  "editTopicNameRequired": "Enter a topic title.",
+  "editDuplicateTitle": "A topic with this title already exists.",
   "addTopicTitleRequired": "Enter a topic title.",
   "editTopicDescLabel": "Description",
   "editSaveTopic": "Save topic",
@@ -407,5 +408,18 @@
       "provider": {"type": "String"},
       "status": {"type": "String"}
     }
-  }
+  },
+  "failureStorageRead": "Could not read saved data.",
+  "failureStorageWrite": "Could not save your changes.",
+  "failureStorageUnavailable": "Saved data is temporarily unavailable.",
+  "failureInvalidInput": "The provided information is invalid.",
+  "failureNetworkRequest": "The network request failed.",
+  "failureNetworkTimeout": "The request timed out.",
+  "failureNetworkResponse": "The service returned an invalid response.",
+  "failureNetworkUnavailable": "No network connection is available.",
+  "failureConfigurationMissing": "Required settings are missing.",
+  "failureConfigurationInvalid": "The current settings are invalid.",
+  "failureCancelled": "The operation was cancelled.",
+  "startupErrorTitle": "Couldn't start Devmate",
+  "startupErrorMessage": "Application data couldn't be loaded. Your saved data is unchanged."
 }

@@ -14,7 +14,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the layer map and the decisions behin
 > [`cupertino_ui`](https://pub.dev/packages/cupertino_ui) — official packages from the
 > [flutter/packages](https://github.com/flutter/packages) monorepo, adopted early while Flutter
 > moves these libraries out of the SDK into packages. The app layers its own design tokens
-> (colors, spacing, radii, typography) on top of them in `lib/ui/design_system.dart`.
+> (colors, spacing, radii, typography) on top of them in `lib/core/design_system/design_system.dart`.
 
 ## Features
 
@@ -25,7 +25,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the layer map and the decisions behin
 - Your own topics: create and edit topics by hand, save a topic the AI drafted in chat, or import topics as JSON — pasted from the clipboard or picked from a file (add or replace). Export copies the catalog to JSON or hands it to the share sheet as a file ("Save to Files", including iCloud Drive, on iOS); Windows uses a Save As dialog for JSON files. **Share instruction** gives your AI agent the exact JSON format to fill.
 - Full backup: one JSON file with your topics, training progress, and settings (no API keys) to move to another device. Restore replaces everything from the file or merges it — imported topics are added and existing questions keep their best score.
 - Interface language: system default, English, or Russian — switched in settings. The UI applies immediately; question content reloads on the next app start.
-- AI chat per topic and per question (optional): OpenAI-compatible APIs with streaming replies — presets for z.ai GLM Coding (subscription), z.ai API, OpenAI, OpenRouter, DeepSeek, Groq, Ollama — plus a custom endpoint (BYOK). When the model returns a topic as JSON, the app detects it and offers to save it as your own. The chat is built on `openai_dart`; the conversation stays in memory only while its screen is open.
+- AI chat per topic and per question (optional): OpenAI-compatible APIs with streaming replies — presets for z.ai GLM Coding (subscription), z.ai API, OpenAI, OpenRouter, DeepSeek, Groq, Ollama — plus a custom endpoint (BYOK). When the model returns a topic as JSON, the app detects it and offers to save it as your own. The chat is built on `openai_dart`; conversations can be saved to local chat history and are never sent through a Devmate backend.
 
 ## Getting started
 
@@ -42,7 +42,7 @@ flutter run -d windows   # Windows: requires Windows and Visual Studio with Desk
 
 Windows builds require a Windows host with Flutter 3.50.x (Dart 3.14) and Visual Studio's **Desktop development with C++** workload. Run `flutter doctor -v`, then `flutter build windows` on Windows; a Mac cannot build the Windows runner. A Windows build and launch have been confirmed on a developer machine. The intended minimum is 64-bit Windows 10 version 1809 (build 17763), but that version remains **unverified** until the app runs on it; a successful build on newer Windows does not verify compatibility with 1809.
 
-Checks: `flutter analyze` and `flutter test`. Web build: `flutter build web`.
+Checks (offline, excluding optional real-provider tests): `dart format --output=none --set-exit-if-changed lib test tools integration_test`, `flutter analyze`, `dart run tools/check_architecture.dart`, and `flutter test --coverage $(find test -name '*_test.dart' ! -path 'test/manual/*')`. Web build: `flutter build web`.
 
 ## AI chat and keys
 
@@ -86,7 +86,7 @@ The GLM Coding Plan subscription works through a separate endpoint, `https://api
 
 On native iOS, Android, macOS, and Windows, requests are not subject to browser CORS because native HTTP requests skip browser preflight. Provider availability and credentials still need to be verified on each platform. To use z.ai endpoints in a browser, you need your own proxy server.
 
-Questions live in `assets/data/questions.json` — the single source of truth. After editing the JSON, run `python3 tools/generate_catalog.py` and it will rebuild `lib/data/question_catalog.dart` (the generated file is not meant to be edited by hand). Models are in `lib/domain/`, progress storage in `lib/data/progress_repository.dart`, state and screens in `lib/ui/`. There is no automatic scoring of free-form answers yet: the user compares their answer against the reference on their own.
+Questions live in `assets/data/questions.json` and `assets/data/questions_en.json`. After editing them, run `python3 tools/generate_catalog.py` to rebuild `lib/features/catalog/data/datasources/question_catalog.dart`; do not edit the generated file by hand. Code is organized by feature under `lib/features/`. Domain contracts are Dart-only, features depend on other features only through public Domain contracts, and the dependency graph is checked in CI by the semantic Dart architecture checker (`dart run tools/check_architecture.dart`). Shared repositories are app-scoped; route-scoped Cubits are factory-created through Injectable and owned by `BlocProvider`. Catalog loading gates normal startup: a failed initial read shows a blocking error with explicit retry, while progress recovery remains independent. See [ARCHITECTURE.md](ARCHITECTURE.md) for dependency directions, registration patterns, startup behavior, and local validation. There is no automatic scoring of free-form answers yet: the user compares their answer against the reference on their own.
 
 ## Icons
 

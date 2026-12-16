@@ -1,23 +1,28 @@
-import 'package:devmate/data/catalog_search.dart';
-import 'package:devmate/domain/question.dart';
+import 'package:devmate/features/catalog/domain/entities/interview_question.dart';
+import 'package:devmate/features/catalog/domain/entities/interview_topic.dart';
+import 'package:devmate/features/search/domain/usecases/search_catalog.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  const catalog = [
+  final catalog = [
     InterviewTopic('flutter', 'Flutter', 'Mobile UI', [
-      InterviewQuestion(
+      const InterviewQuestion(
         'q1',
         'What is a Widget?',
         'An immutable UI description.',
       ),
-      InterviewQuestion(
+      const InterviewQuestion(
         'q2',
         'What is a State?',
         'A mutable part of a widget.',
       ),
     ]),
     InterviewTopic('other', 'Algorithms', 'Data structures', [
-      InterviewQuestion('q3', 'What is a tree?', 'A hierarchical structure.'),
+      const InterviewQuestion(
+        'q3',
+        'What is a tree?',
+        'A hierarchical structure.',
+      ),
     ]),
   ];
 
