@@ -194,7 +194,7 @@ class OpenAiCompatibleProvider {
       if (!controller.isClosed) unawaited(controller.close());
     }
 
-    void fail(Object error) {
+    void fail(Object error, StackTrace stackTrace) {
       if (identical(_abort, abort)) _abort = null;
       if (identical(_controller, controller)) _controller = null;
 
@@ -204,6 +204,10 @@ class OpenAiCompatibleProvider {
           ..errorKind = classifyLlmError(error)
           ..errorDetail = llmErrorDetail(error);
         _notify();
+        // A genuine provider failure is surfaced as a stream error so the
+        // session adapter can classify it. Consumer cancellation (abort
+        // completed) and disposal (_active false) stay error-free.
+        if (!controller.isClosed) controller.addError(error, stackTrace);
       }
       closeBridge();
     }
@@ -246,7 +250,7 @@ class OpenAiCompatibleProvider {
               onDone: () {
                 if (identical(_abort, abort)) _abort = null;
                 if (identical(_controller, controller)) _controller = null;
-                if (_active && !received) {
+                if (_active && !received && !assistant.failed) {
                   assistant
                     ..failed = true
                     ..errorKind = LlmErrorKind.emptyReply;
@@ -286,7 +290,7 @@ class OpenAiCompatibleProvider {
               if (identical(_abort, abort)) _abort = null;
               if (identical(_controller, controller)) _controller = null;
               if (_active) {
-                if (!received) {
+                if (!received && !assistant.failed) {
                   assistant
                     ..failed = true
                     ..errorKind = LlmErrorKind.emptyReply;
@@ -296,8 +300,8 @@ class OpenAiCompatibleProvider {
               closeBridge();
             },
           );
-        } catch (error) {
-          fail(error);
+        } catch (error, stackTrace) {
+          fail(error, stackTrace);
         }
       },
 

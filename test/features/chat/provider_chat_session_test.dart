@@ -121,7 +121,8 @@ void main() {
     final result = adapter.send('question').toList();
     await Future<void>.delayed(Duration.zero);
     session.controller.addError(StateError('failure'));
-    await expectLater(result, throwsStateError);
+    // The raw provider error is adapted to the typed Domain failure.
+    await expectLater(result, throwsA(isA<ChatStreamFailure>()));
     expect(events.whereType<ChatSessionFailed>(), hasLength(1));
     expect(events.whereType<ChatSessionInterrupted>(), isEmpty);
     adapter.dispose();

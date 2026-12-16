@@ -7,6 +7,22 @@ import '../entities/chat_context.dart';
 import '../repositories/chat_session.dart';
 
 /// Persists pending/final turns around a streaming provider request.
+///
+/// Send outcomes are fully typed:
+///
+/// - Expected provider failures arrive as a thrown [ChatStreamFailure] after
+///   the session emitted `ChatSessionFailed` and published the failed
+///   immutable message snapshot; the transcript already shows the classified
+///   error. The failure is also returned as the operation result so an
+///   absent chat history cannot turn it into a successful send.
+/// - Interrupted generation is not a failure: when [isInterrupted] reports
+///   true, the pending assistant message is replaced with an interrupted
+///   marker through `saveInterruptedIfPending`.
+/// - History persistence trouble returns the typed storage failure so
+///   callers can distinguish save problems from provider problems.
+/// - Any other thrown object is an unexpected session programming error
+///   (misuse or a broken session) and propagates with its original stack
+///   trace.
 class SendChatMessage {
   const SendChatMessage({this.historyRepository});
 
@@ -45,17 +61,34 @@ class SendChatMessage {
     }
     onAccepted?.call();
 
+    ChatStreamFailure? streamFailure;
     try {
       await for (final _ in session.send(prompt, retry: retry)) {}
-    } catch (_) {
-      // Provider failures are reflected by the session's immutable message.
+    } on ChatStreamFailure catch (failure) {
+      // Expected provider failure: represented by the failed message
+      // snapshot and the ChatSessionFailed event; reported as the result.
+      streamFailure = failure;
+    }
+    // Interruption is decided after the stream ended: the owner can close
+    // or cancel the session while the reply is in flight.
+    final interrupted = isInterrupted?.call() ?? false;
+    if (streamFailure == null && !interrupted) {
+      // A session can also complete normally with the failure represented
+      // only in the immutable snapshot (for example an empty reply): such a
+      // provider failure must not become a successful send.
+      final streamed = session.messages;
+      if (streamed.isNotEmpty &&
+          streamed.last.role == ChatMessageRole.assistant &&
+          streamed.last.failed) {
+        streamFailure = const ChatStreamFailure();
+      }
     }
 
     if (history == null || conversationId == null) {
+      if (streamFailure != null) return Result.failure(streamFailure);
       return Result.voidSuccess();
     }
 
-    final interrupted = isInterrupted?.call() ?? false;
     var messages = session.messages;
     if (interrupted &&
         messages.isNotEmpty &&
@@ -85,9 +118,12 @@ class SendChatMessage {
         final result = await history.saveMessages(conversationId, messages);
         if (result.isFailure) return result;
       }
-      return Result.voidSuccess();
     } on Exception {
       return const Result.failure(StorageFailure.write());
     }
+    // Persistence trouble outranks reporting the provider failure: the
+    // failed snapshot already shows it, while the save problem is actionable.
+    if (streamFailure != null) return Result.failure(streamFailure);
+    return Result.voidSuccess();
   }
 }

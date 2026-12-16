@@ -50,7 +50,10 @@ class ProviderChatSession implements ChatSessionPort {
       ) {
         failed = true;
         if (!_disposed) _events.add(const ChatSessionFailed());
-        Error.throwWithStackTrace(error, stack);
+        // Expected provider failure: adapt the raw provider error to the
+        // typed Domain failure while preserving the original stack trace;
+        // the immutable snapshot already carries the classified error kind.
+        Error.throwWithStackTrace(const ChatStreamFailure(), stack);
       });
       completed = true;
       if (!_disposed) {

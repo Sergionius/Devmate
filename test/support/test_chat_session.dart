@@ -70,7 +70,9 @@ class TestSessionAdapter implements ChatSessionPort {
       ) {
         failed = true;
         if (!_disposed) _events.add(const ChatSessionFailed());
-        Error.throwWithStackTrace(error, stack);
+        // Same boundary adaptation as ProviderChatSession: raw provider
+        // errors become the typed Domain failure with the original stack.
+        Error.throwWithStackTrace(const ChatStreamFailure(), stack);
       });
       completed = true;
       if (!_disposed) {

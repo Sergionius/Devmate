@@ -201,9 +201,8 @@ class ChatCubit extends Cubit<ChatState> {
     _streamInterrupted = false;
     _replyInFlight = true;
     _emit(state.copyWith(streaming: true, persistenceError: false));
-    Result<void> result;
     try {
-      result = await _sendMessage(
+      final result = await _sendMessage(
         context: context,
         session: session,
         prompt: text,
@@ -211,10 +210,22 @@ class ChatCubit extends Cubit<ChatState> {
         onAccepted: onAccepted,
         isInterrupted: () => _streamInterrupted,
       );
+      // Only history persistence trouble is a persistence error; a provider
+      // failure is already visible as the failed reply in the transcript.
+      _emit(
+        state.copyWith(
+          persistenceError: result.failureOrNull is StorageFailure,
+          streaming: false,
+        ),
+      );
+    } catch (error, stackTrace) {
+      // Unexpected session programming errors must not leave the reply
+      // in flight: clear the presentation state before propagating.
+      _emit(state.copyWith(streaming: false));
+      Error.throwWithStackTrace(error, stackTrace);
     } finally {
       _replyInFlight = false;
     }
-    _emit(state.copyWith(persistenceError: result.isFailure, streaming: false));
     if (_reloadPending && !_disposed) {
       _reloadPending = false;
       await reloadSettings();

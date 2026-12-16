@@ -107,6 +107,7 @@ class _FakeSession extends ChangeNotifier implements TestLegacySession {
 
   Stream<String> _streamReply(Object reply) async* {
     if (reply is Exception) throw reply;
+    if (reply is Error) throw reply;
     for (final chunk in (reply as String).split('|')) {
       _history.last.text += chunk;
       notifyListeners();
@@ -650,6 +651,26 @@ void main() {
       await viewModel.send('question');
       expect(viewModel.state.messages, hasLength(2));
       expect(viewModel.state.streaming, isFalse);
+      // A provider failure is never reported as a history persistence error.
+      expect(viewModel.state.persistenceError, isFalse);
+    },
+  );
+
+  test(
+    'a non-exception provider stream error is adapted as a provider failure',
+    () async {
+      final repo = await _configuredRepo();
+      final session = _FakeSession([StateError('provider bug')]);
+      final viewModel = _chatCubit(settingsRepository: repo, session: session);
+      await viewModel.loadSettings();
+
+      await viewModel.send('question');
+      // The session adapter wraps every raw provider stream error into the
+      // typed Domain failure, so send completes without a persistence error.
+      expect(viewModel.state.messages, hasLength(2));
+      expect(viewModel.state.streaming, isFalse);
+      expect(viewModel.state.persistenceError, isFalse);
+      await viewModel.close();
     },
   );
 

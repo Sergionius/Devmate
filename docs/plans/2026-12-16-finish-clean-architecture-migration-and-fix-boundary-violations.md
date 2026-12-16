@@ -546,23 +546,23 @@ Treat these results as a baseline for comparison, not as proof that the remainin
 - Modify: `test/ui/vacancy_view_model_test.dart`
 - Create: `test/features/chat/send_chat_message_test.dart`
 
-- [ ] Trace provider failure events, failed message snapshots, thrown stream errors, cancellation, and persistence failures through the existing session contract.
-- [ ] Define one consistent distinction between expected provider failures, interrupted generation, persistence failures, and unexpected session programming errors.
-- [ ] Remove the unconditional `catch (_)` that currently suppresses all errors from `session.send`.
-- [ ] Preserve expected provider failures through existing typed message information, typed session events, or typed operation failures as appropriate.
-- [ ] Ensure an unrepresented provider failure cannot become a successful send merely because chat history is absent.
-- [ ] Propagate unexpected programming errors with their original stack traces.
-- [ ] Preserve legitimate cancellation and disposal behavior without misclassifying normal interruption as a programming error.
-- [ ] Ensure unexpected failures clear in-flight presentation state through reliable cleanup before propagating.
-- [ ] Prevent a generic failed send result from being incorrectly classified as a history persistence failure in `ChatCubit`.
-- [ ] Preserve pending-message persistence before a new send.
-- [ ] Preserve retry behavior without duplicating pending messages.
-- [ ] Preserve final persistence, conditional interrupted-message replacement, and existing interrupted conversation recovery.
-- [ ] Preserve incremental streaming events and avoid buffering complete responses.
-- [ ] Preserve cancellation, deferred settings reload, session replacement, and stale asynchronous completion protection.
-- [ ] Update Vacancy generation where required by shared session failure contract changes.
-- [ ] Test expected provider failure with and without history, history write failure, cancellation, disposed-session misuse, overlapping send misuse, retry, and unexpected thrown errors.
-- [ ] Verify that user-visible failures never expose credentials, raw provider payloads, or sensitive diagnostics.
+- [x] Trace provider failure events, failed message snapshots, thrown stream errors, cancellation, and persistence failures through the existing session contract.
+- [x] Define one consistent distinction between expected provider failures, interrupted generation, persistence failures, and unexpected session programming errors.
+- [x] Remove the unconditional `catch (_)` that currently suppresses all errors from `session.send`.
+- [x] Preserve expected provider failures through existing typed message information, typed session events, or typed operation failures as appropriate.
+- [x] Ensure an unrepresented provider failure cannot become a successful send merely because chat history is absent.
+- [x] Propagate unexpected programming errors with their original stack traces.
+- [x] Preserve legitimate cancellation and disposal behavior without misclassifying normal interruption as a programming error.
+- [x] Ensure unexpected failures clear in-flight presentation state through reliable cleanup before propagating.
+- [x] Prevent a generic failed send result from being incorrectly classified as a history persistence failure in `ChatCubit`.
+- [x] Preserve pending-message persistence before a new send.
+- [x] Preserve retry behavior without duplicating pending messages.
+- [x] Preserve final persistence, conditional interrupted-message replacement, and existing interrupted conversation recovery.
+- [x] Preserve incremental streaming events and avoid buffering complete responses.
+- [x] Preserve cancellation, deferred settings reload, session replacement, and stale asynchronous completion protection.
+- [x] Update Vacancy generation where required by shared session failure contract changes.
+- [x] Test expected provider failure with and without history, history write failure, cancellation, disposed-session misuse, overlapping send misuse, retry, and unexpected thrown errors.
+- [x] Verify that user-visible failures never expose credentials, raw provider payloads, or sensitive diagnostics.
 
 ### Task 11: Complete typed backup failure handling and remove exception-based UI control flow
 
@@ -1202,6 +1202,22 @@ Migration note: `_FailingThemeDatasource.writeThemeCode` in `settings_cubit_test
 Validation: `dart run build_runner build` deterministic (second run wrote 0 outputs); `dart format --output=none --set-exit-if-changed` 223 files, 0 changed; `flutter analyze --no-pub` no issues; `dart run tools/check_architecture.dart` verified (142 production Dart files); affected suites — `result_test.dart` + `ai_settings_cubit_test.dart` + `settings_cubit_test.dart` + `chat_history_cubit_test.dart` 40 passed, `chat_history_screen_test.dart` 4 passed, `settings_screen_test.dart` 32 passed; offline suite `flutter test $(find test -name '*_test.dart' ! -path 'test/manual/*')` — 462 passed, 1 skipped (Task 8 baseline 450+1; +12 new tests, no pre-existing failures). Localization declarations did not change, so `flutter gen-l10n` was not required.
 
 Limitations: `integration_test/app_smoke_test.dart` requires a device/emulator and was not run; the Chrome keyboard scenario was not run (chat streaming failure semantics are Task 10 scope; chat platform behavior untouched). The settings screen intentionally keeps its existing no-visual-feedback persistence-failure behavior (documented in the screen's class doc); surfacing it would be a product change outside this task. The failed-creation widget test covers the notice-and-stay behavior; recovery from a later successful retry is covered at the cubit level.
+
+### Task 10 verification (2026-12-16)
+
+Implementation:
+
+- Session contract (`chat_session.dart`): new typed `ChatStreamFailure extends NetworkFailure` (code `networkRequestFailed`, no payload — user-facing detail stays in the message snapshot) documents the four-way distinction: expected provider failures arrive as this typed failure after `ChatSessionFailed` + failed snapshot; interrupted generation is event-based and never a failure; persistence trouble flows through typed `Result`s; every other thrown object is a programming error that must propagate. `ChatSessionPort.send` documentation updated accordingly.
+- Data adaptation: `OpenAiCompatibleProvider.sendMessageStream` now surfaces genuine provider failures as stream errors (`fail()` adds the error to the bridge before closing), gated on the same condition that marks the message (`_active && !abort.isCompleted`), so consumer cancellation and dispose-mid-stream stay error-free (both cancel tests unchanged and passing). This exposed and fixed a pre-existing classification bug: the `onDone` empty-reply marking overwrote the `fail()`-marked error kind when a failing SDK stream closed normally (401 responses arrived as `emptyReply`, not `keyRejected`); onDone now marks `emptyReply` only when the reply is not already failed. `ProviderChatSession.send` adapts raw provider stream errors into `ChatStreamFailure` with `Error.throwWithStackTrace` (original stack preserved); session-misuse `StateError`s (disposed/overlapping/invalid retry) still propagate raw.
+- `SendChatMessage`: the unconditional `catch (_)` is gone. Only `on ChatStreamFailure` is caught; anything else propagates with its original stack trace. The provider failure is returned as the typed operation result even when chat history is absent (previously an unconditional `voidSuccess`). An additional snapshot check (after the stream ends, before interrupted replacement, skipped when interrupted) catches failures represented only by a marked snapshot (e.g. empty replies) so they cannot become successful sends either. Persistence trouble keeps priority over reporting the provider failure; pending persistence, retry dedup, final persistence, `saveInterruptedIfPending` replacement, and interruption timing (`isInterrupted` is evaluated after the stream ends, preserving close-during-reply semantics) are unchanged.
+- `ChatCubit.send`: `persistenceError` is now `result.failureOrNull is StorageFailure`, so `ChatStreamFailure` results never trigger the history-save-error notice; unexpected session programming errors clear `streaming` via `_emit` before rethrowing with `Error.throwWithStackTrace` (previously the state stayed `streaming: true` on such a crash); `_replyInFlight` reset stays in `finally`. `chat_state.dart`, `chat_screen.dart`, and `initialize_chat_session.dart` needed no change (the screen's `persistenceError`-driven notice and the typed initialization path were already correct under the new contract).
+- Vacancy: `GenerateVacancyQuestions` catches only `on ChatStreamFailure` (the broad `on Exception` is removed — programming errors propagate to `VacancyCubit.generate`, which already rethrows with cleanup) and keeps the failed-snapshot check; `VacancyCubit` needed no change.
+- `TestSessionAdapter` mirrors the production adaptation, so legacy notifier-backed fakes behave like real sessions.
+- New/updated regression coverage (16 new tests): `test/features/chat/send_chat_message_test.dart` (10: provider failure with/without history, snapshot-only failure, pending write failure preventing the send, persistence-failure priority, interrupted replacement, retry dedup, disposed/overlapping misuse propagation, unexpected error propagating with a sentinel stack trace object); `chat_cubit_test.dart` (+2: provider failure never sets persistenceError and persists the failed turn; unexpected session error clears streaming, keeps persistenceError false, and propagates); `provider_chat_session_test.dart` (the provider-stream-throw test now asserts `throwsA(isA<ChatStreamFailure>())`); `llm_chat_provider_cancel_test.dart` (+1: real-server 401 failure surfaces the raw `AuthenticationException` from `sendMessageStream` and marks the answer `keyRejected`); `llm_chat_provider_test.dart` (3 tests updated to expect the failing stream error while keeping marking/retry/context-exclusion assertions); `chat_view_model_test.dart` (+1: raw non-Exception provider stream error is adapted as a provider failure; the stream-failure test now asserts `persistenceError` is false); `vacancy_view_model_test.dart` (+1: provider stream failure yields `VacancyGenerationFailure`/`VacancyFailure.generation` with busy state released); `chat_screen_test.dart` (+1: provider failure renders the localized key-rejected message, never the raw diagnostic string, never the history-save notice, no exception).
+
+Validation: `dart format --output=none --set-exit-if-changed` 224 files, 0 changed; `flutter analyze --no-pub` no issues; `dart run tools/check_architecture.dart` verified (142 production Dart files); affected suites (`send_chat_message_test`, `chat_cubit_test`, `provider_chat_session_test`, `llm_chat_provider_test`, `llm_chat_provider_cancel_test`, `llm_tool_loop_test`, `chat_view_model_test`, `vacancy_view_model_test`, `chat_screen_test`) all passed; offline suite `flutter test $(find test -name '*_test.dart' ! -path 'test/manual/*')` — 478 passed, 1 skipped (Task 9 baseline 462+1; +16 new tests, no pre-existing failures); Chrome keyboard scenario `flutter test --platform chrome test/ui/chat_screen_test.dart --plain-name 'web Enter sends and Shift+Enter keeps a multiline draft'` passed. No Injectable or Freezed declarations changed, so `build_runner`/`gen-l10n` were not required.
+
+Limitations: `integration_test/app_smoke_test.dart` requires a device/emulator and was not run (it exercises unchanged bootstrap/launch paths). Real-network send failures are covered by the loopback-HTTP 401 test and the unreachable-endpoint tests; no test asserts behavior against a live provider.
 
 ### Obsolete Cubit inventory (Task 6 targets)
 

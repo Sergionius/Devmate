@@ -114,9 +114,12 @@ void main() {
         settings: _unreachable,
         systemPrompt: 'sys',
       );
-      final chunks = await provider.sendMessageStream('Question').toList();
-
-      expect(chunks, isEmpty);
+      // A genuine provider failure surfaces as a stream error for the
+      // session adapter to classify.
+      await expectLater(
+        provider.sendMessageStream('Question').toList(),
+        throwsA(isA<Exception>()),
+      );
 
       final history = provider.history;
       expect(history.length, 2);
@@ -135,9 +138,15 @@ void main() {
       settings: _unreachable,
       systemPrompt: 'sys',
     );
-    await provider.sendMessageStream('First').toList();
+    await expectLater(
+      provider.sendMessageStream('First').toList(),
+      throwsA(isA<Exception>()),
+    );
     expect(provider.history.last.failed, isTrue);
-    await provider.sendMessageStream('First', retry: true).toList();
+    await expectLater(
+      provider.sendMessageStream('First', retry: true).toList(),
+      throwsA(isA<Exception>()),
+    );
     expect(provider.history.length, 2);
     expect(provider.history.first.text, 'First');
     expect(provider.history.last.failed, isTrue);
@@ -152,8 +161,14 @@ void main() {
       settings: _unreachable,
       systemPrompt: 'sys',
     );
-    await provider.sendMessageStream('First').toList();
-    await provider.sendMessageStream('Second').toList();
+    await expectLater(
+      provider.sendMessageStream('First').toList(),
+      throwsA(isA<Exception>()),
+    );
+    await expectLater(
+      provider.sendMessageStream('Second').toList(),
+      throwsA(isA<Exception>()),
+    );
 
     final history = provider.history;
     expect(history.length, 4);

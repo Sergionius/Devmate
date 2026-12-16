@@ -677,6 +677,44 @@ void main() {
     expect(find.text('Could not save this conversation'), findsOneWidget);
   });
 
+  testWidgets(
+    'provider failures show localized errors without raw diagnostics or a save notice',
+    (tester) async {
+      final session = _ErroringSession();
+      final repo = repoWith(configuredStorage);
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: _chatScreen(
+            replyParser: const ChatReplyParserImpl(),
+            title: 'AI',
+            systemPrompt: 'sys',
+            intro: 'Intro',
+            settingsRepository: repo,
+            sessionFactory: TestSessionFactory((_, _) => session),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), 'hello');
+      await tester.pump();
+      await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+      await tester.pumpAndSettle();
+
+      // The typed error kind renders its localized explanation...
+      expect(find.textContaining('Key rejected (401)'), findsWidgets);
+      // ...never the raw provider diagnostic...
+      expect(find.textContaining('raw provider diagnostic'), findsNothing);
+      expect(find.textContaining('provider outage'), findsNothing);
+      // ...and a provider failure is not misreported as a history save error.
+      expect(find.text('Could not save this conversation'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('model JSON reply renders as a readable list', (tester) async {
     const reply =
         '{"questions":[{"prompt":"What is a commit?",'
@@ -1279,6 +1317,26 @@ class _FailingChatHistoryRepository extends ChatHistoryRepository {
     String id,
     List<ChatMessage> messages,
   ) async => const Result.failure(StorageFailure.write());
+}
+
+class _ErroringSession extends ChangeNotifier implements TestLegacySession {
+  final _history = <LlmChatMessage>[];
+
+  @override
+  List<LlmChatMessage> get history => List.unmodifiable(_history);
+
+  @override
+  Stream<String> sendMessageStream(String prompt, {bool retry = false}) async* {
+    _history
+      ..add(LlmChatMessage(LlmRole.user, prompt))
+      ..add(
+        LlmChatMessage(LlmRole.assistant, '')
+          ..failed = true
+          ..errorKind = LlmErrorKind.keyRejected,
+      );
+    notifyListeners();
+    throw Exception('raw provider diagnostic: api-key=sk-secret-123');
+  }
 }
 
 class _FakeSession extends ChangeNotifier implements TestLegacySession {

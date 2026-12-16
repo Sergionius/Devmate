@@ -70,6 +70,19 @@ class _Session implements ChatSessionPort {
     _response.add(text);
   }
 
+  /// Simulates the adapted session contract: the last reply is marked
+  /// failed and the send stream completes with the given error.
+  void failWith(Object error) {
+    _messages[_messages.length - 1] = const ChatMessage(
+      role: ChatMessageRole.assistant,
+      text: '',
+      failed: true,
+      errorKind: LlmErrorKind.keyRejected,
+    );
+    _events.add(ChatSessionUpdated(_messages));
+    _response.addError(error);
+  }
+
   @override
   void dispose() {
     disposed = true;
@@ -312,6 +325,36 @@ void main() {
     expect(cubit.state.answerUpdate?.answer, 'New');
     expect(await cubit.replaceAnswer(), ChatSaveOutcome.answerReplaced);
     expect(catalog.topicById('t1')!.questions.single.answer, 'New');
+    await cubit.close();
+  });
+
+  test(
+    'provider failures never surface as history persistence errors',
+    () async {
+      final session = _Session();
+      final history = _History();
+      final cubit = await _makeCubit(session, history: history);
+      final sending = cubit.send('question');
+      await Future<void>.delayed(Duration.zero);
+      session.failWith(const ChatStreamFailure());
+      await sending;
+      expect(cubit.state.persistenceError, isFalse);
+      expect(cubit.state.streaming, isFalse);
+      expect(cubit.state.messages.last.failed, isTrue);
+      expect(history.saves.last.last.failed, isTrue);
+      await cubit.close();
+    },
+  );
+
+  test('unexpected session errors clear streaming and propagate', () async {
+    final session = _Session();
+    final cubit = await _makeCubit(session);
+    final sending = cubit.send('question');
+    await Future<void>.delayed(Duration.zero);
+    session.failWith(StateError('broken session'));
+    await expectLater(sending, throwsStateError);
+    expect(cubit.state.streaming, isFalse);
+    expect(cubit.state.persistenceError, isFalse);
     await cubit.close();
   });
 

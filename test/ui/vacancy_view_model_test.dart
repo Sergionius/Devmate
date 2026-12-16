@@ -55,6 +55,26 @@ class _GateSession extends ChangeNotifier implements TestLegacySession {
   }
 }
 
+class _ErroringSession extends ChangeNotifier implements TestLegacySession {
+  final _history = <LlmChatMessage>[];
+
+  @override
+  List<LlmChatMessage> get history => _history;
+
+  @override
+  Stream<String> sendMessageStream(String prompt, {bool retry = false}) async* {
+    _history
+      ..add(LlmChatMessage(LlmRole.user, prompt))
+      ..add(
+        LlmChatMessage(LlmRole.assistant, '')
+          ..failed = true
+          ..errorKind = LlmErrorKind.connection,
+      );
+    notifyListeners();
+    throw Exception('provider outage');
+  }
+}
+
 class _FailingCatalog extends CatalogRepositoryImpl {
   @override
   Future<Result<InterviewTopic>> createTopic(
@@ -166,6 +186,30 @@ void main() {
       );
 
       expect(model.phase, VacancyPhase.idle);
+    },
+  );
+
+  test(
+    'provider stream failures produce the typed generation failure',
+    () async {
+      final model = VacancyCubit(
+        settings: settings,
+        catalog: catalog,
+        catalogEditor: catalog,
+        sessionFactory: TestSessionFactory((_, _) => _ErroringSession()),
+        generateQuestions: const GenerateVacancyQuestions(
+          ChatReplyParserImpl(),
+        ),
+      );
+      addTearDown(model.close);
+
+      final result = await model.generate('job', 'instruction');
+
+      expect(result.failureOrNull, isA<VacancyGenerationFailure>());
+      expect(model.phase, VacancyPhase.idle);
+      expect(model.error, VacancyFailure.generation);
+      expect(model.draft, isNull);
+      expect(model.questions, isEmpty);
     },
   );
 
