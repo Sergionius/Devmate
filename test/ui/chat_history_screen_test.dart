@@ -161,6 +161,51 @@ void main() {
   });
 
   testWidgets(
+    'desktop tiles clip hover ink and keep vertical spacing between cards',
+    (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final history = ChatHistoryRepository(
+        openDatabase: () =>
+            databaseFactoryMemory.openDatabase('history-desktop-widget'),
+      );
+      await tester.runAsync(() async {
+        final chat = await requireSuccess(history.create());
+        await history.saveMessages(chat.id, [
+          toChatMessage(LlmChatMessage(LlmRole.user, 'Interview prep')),
+        ]);
+      });
+      final router = GoRouter(
+        routes: [
+          GoRoute(path: '/', builder: (_, _) => _historyScreen(history)),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        MaterialApp.router(
+          theme: devmateTheme(),
+          routerConfig: router,
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+        ),
+      );
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pumpAndSettle();
+
+      final card = tester.widget<Card>(find.byType(Card));
+      // Hover/press ink stays inside the rounded card shape.
+      expect(card.clipBehavior, Clip.antiAlias);
+      // The shared card theme zeroes the Card margin; the list keeps its
+      // own tile spacing so cards do not touch.
+      expect(card.margin, const EdgeInsets.symmetric(vertical: 4));
+      expect(find.text('Interview prep'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
     'iOS uses a compose action and swipe-to-delete without a trailing trash button',
     (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;

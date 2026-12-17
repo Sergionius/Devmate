@@ -112,7 +112,18 @@ class _ChatHistoryScreenState extends State<ChatHistoryScreen> {
               onPressed: () => _delete(chat),
             ),
     );
-    if (!_isIos(context)) return Card(child: tile);
+    if (!_isIos(context)) {
+      return Card(
+        // Desktop/web hover and press ink must stay inside the rounded card:
+        // without clipping the ListTile highlight paints square corners over
+        // the themed rounded shape.
+        clipBehavior: Clip.antiAlias,
+        // The shared card theme sets a zero margin, so desktop/web lists add
+        // their own tile spacing, matching the iOS branch below.
+        margin: const EdgeInsets.symmetric(vertical: 4),
+        child: tile,
+      );
+    }
 
     return Semantics(
       customSemanticsActions: {
